@@ -9,7 +9,12 @@ window.COURSE = {
   versions: { fabric: "Minecraft 26.3, Fabulously Optimized 15.0.0", neoforge: "Minecraft 1.21.1" },
   setup: "Prism Launcher on Windows 11 or macOS.",
   edges: {
-    known: ["Inheritance and overriding", "Server ticks are separate from rendered frames", "Dependency manifests (package.json) and the idea of bytecode"],
+    known: [
+      { text: "You’ve written small programs and can follow functions, arrays and objects. The Java examples build on familiar JavaScript patterns.", modules: ["java-for-others"] },
+      { text: "You know how a subclass can override a method it inherits.", modules: ["classes-interfaces", "inheritance-vs-ecs"] },
+      { text: "You’ve used a dependency manifest such as package.json and have a rough idea of what bytecode is.", modules: ["jvm", "builds", "how-mods-load"] },
+      { text: "You’ve played Minecraft and know that the world can keep ticking even when the frame rate drops.", modules: ["client-server-tick", "rendering", "profiling"] }
+    ],
     shaky: ["Garbage collection pauses"],
     new: ["Interfaces", "References and null", "Exceptions and stack traces", "Mixin"]
   },

@@ -37,9 +37,10 @@ Starting from the outcome, list what someone needs to understand to reach it, th
 
 Turn the tree into a linear sequence (every module after its prerequisites), grouped into parts if the course is long.
 
+- Use the intake to identify what readers should already know, including any reference language. Map each assumption to the modules that rely on it most for the linked Assumptions list on the course contents page.
 - Each module: title, one-line goal, 2–6 section titles, and whether it carries a widget or external exercise.
 - Mark optional **side modules** that branch off the main line (historical context, an alternative method, a deeper dive) and rejoin it. When the outcome genuinely splits into alternatives (two competing tools or schools), model them as parallel branches that rejoin, and say whether the learner needs one or both.
-- Propose a short course title derived from the outcome. It doubles as the folder name.
+- Propose a short course title derived from the outcome. Use a lowercase, hyphen-separated version for the course folder, such as `home-espresso/`. Keep the title readable in the page itself.
 - Before asking for the lock, ask every question that would otherwise block writing (for example, which language or software version exercises should target).
 - Present the outline, revise on request, and ask the learner to lock it. Once it's locked, create the course folder beside the repository’s root index and save its `course-data.js` (see `references/output.md`) before writing anything else.
 

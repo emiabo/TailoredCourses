@@ -40,7 +40,7 @@ var id = "create:cogwheel";
 <p>Each primitive has a matching wrapper class: <code>int</code> &harr; <code>Integer</code>, <code>long</code> &harr; <code>Long</code>, <code>double</code> &harr; <code>Double</code>, <code>boolean</code> &harr; <code>Boolean</code>, and so on. Java automatically converts between them when needed—called <strong>boxing</strong> (<code>int</code> &rarr; <code>Integer</code>) and <strong>unboxing</strong> (<code>Integer</code> &rarr; <code>int</code>). Two gotchas follow from this:</p>
 
 <ol>
-<li>Compare object contents with <code>.equals(...)</code>, never <code>==</code>. On two <code>String</code> objects or two <code>Integer</code> objects, <code>==</code> checks whether they are the exact same object in memory, not whether they hold the same text or number. (Java caches small <code>Integer</code> values from &minus;128 to 127, so <code>==</code> appears to work on small numbers and mysteriously fails on 128.)</li>
+<li>Compare object contents with <code>.equals(...)</code>, never <code>==</code>. On two <code>String</code> objects or two <code>Integer</code> objects, <code>==</code> checks whether they are the exact same object in memory, not whether they hold the same text or number. (Java caches small <code>Integer</code> values from &minus;128 to 127, so <code>==</code> appears to work on small numbers and can fail at 128 or above.)</li>
 <li>Unboxing a <code>null</code> wrapper throws a <code>NullPointerException</code>—even on a harmless-looking line like <code>int x = map.get(key);</code>.</li>
 </ol>
 
@@ -225,8 +225,8 @@ public class StairBlockMixin {
 
 <h2>Exercises</h2>
 <ol class="exercises">
-<li><p>Open <code>jshell</code> and define two small records and a helper method to imitate a chained Minecraft lookup: <code>record World(BlockEnt be) {}</code> and <code>record BlockEnt(String name) {}</code>. Create <code>var w = new World(null);</code> and evaluate <code>w.be().name().length()</code>. Confirm the output matches the JEP 358 helpful NPE format and names <code>World.be()</code> as the <code>null</code> return value.</p></li>
-<li><p>Still in <code>jshell</code>, test boxing equality: evaluate <code>Integer.valueOf(100) == Integer.valueOf(100)</code> and then <code>Integer.valueOf(200) == Integer.valueOf(200)</code>, followed by <code>Integer.valueOf(200).equals(Integer.valueOf(200))</code>. Notice how <code>==</code> changes behavior outside the cached byte range.</p></li>
+<li><p>Open <code>jshell</code> and define two small records to imitate a chained Minecraft lookup: <code>record World(BlockEnt be) {}</code> and <code>record BlockEnt(String name) {}</code>. Create <code>var w = new World(null);</code> and evaluate <code>w.be().name().length()</code>. Confirm the output matches the JEP 358 helpful NPE format and names <code>World.be()</code> as the <code>null</code> return value.</p></li>
+<li><p>Still in <code>jshell</code>, test boxing equality: evaluate <code>Integer.valueOf(100) == Integer.valueOf(100)</code> and then <code>Integer.valueOf(200) == Integer.valueOf(200)</code>, followed by <code>Integer.valueOf(200).equals(Integer.valueOf(200))</code>. The first and last comparisons must be true. The middle one is usually false, but a JVM can cache 200 too.</p></li>
 <li><p>Trigger a lambda stack trace in <code>jshell</code>: write <code>Arrays.asList("oak", null, "spruce").stream().map(s -&gt; s.toUpperCase()).toList();</code> (<code>List.of</code> would reject the <code>null</code> before the lambda ever runs). Look for the synthetic lambda frame in the printed stack trace.</p></li>
 </ol>
 

@@ -127,7 +127,7 @@ com.google.gson.JsonParseException: No key result in MapLike[{"type":"minecraft:
 <p>1) <code>pack.mcmeta</code> with <code>min_format: 121</code>, <code>max_format: 121</code> (matching the example above);<br>
 2) <code>data/test_pack/recipe/dirt_to_diamond.json</code> defining a valid shapeless crafting recipe turning 1 dirt into 1 diamond; and<br>
 3) <code>data/test_pack/tags/item/test_dirt.json</code> listing <code>minecraft:dirt</code>.</p>
-<p>Run <code>/reload</code> in game and confirm the recipe works in a crafting table and <code>#test_pack:test_dirt</code> autocompletes in <code>/give</code> or command arguments.</p></li>
+<p>With commands enabled, run <code>/reload</code> and check <code>/datapack list enabled</code> for your pack. Hold dirt in your main hand and run <code>/execute if items entity @s weapon.mainhand #test_pack:test_dirt</code>. Repeat with a stick as a negative test. Then craft the diamond.</p></li>
 <li><p>Now deliberately break <code>dirt_to_diamond.json</code> by renaming the <code>"result"</code> key to <code>"output"</code>, run <code>/reload</code>, and open <code>logs/latest.log</code> in your instance folder. Locate the exact DFU/codec error line naming your recipe and missing key, then fix it and reload again.</p></li>
 </ol>
 

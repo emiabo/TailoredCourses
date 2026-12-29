@@ -2,13 +2,13 @@
 
 ## Layout
 
-Create `<Course Title>/` at the root of the TailoredCourses checkout containing this skill. Remove unsafe filename characters and keep published paths stable. Link the title in the root `index.html` to `<Course Title>/index.html` with a short description of the problem the course addresses. Link back from the course contents to `../index.html`. Use relative links throughout so both GitHub Pages and local copies work.
+Create `<course-slug>/` at the root of the TailoredCourses checkout containing this skill. Use lowercase letters and digits with single hyphens between words, never spaces. Keep published paths stable. Link the title in the root `index.html` to `<course-slug>/index.html` with a short description of the problem the course addresses. Link back from the course contents to `../index.html`. Use relative links throughout so both GitHub Pages and local copies work.
 
 Treat every file as public. Describe the intended reader’s starting knowledge, goals and tools in general terms. Omit private details and conversation history.
 
 ```
-<Course Title>/
-  index.html        title, outcome, outline, progress map
+<course-slug>/
+  index.html        title, outcome, assumptions, outline, progress map
   01-<slug>.html    one page per module, numbered in main-line order
   s1-<slug>.html    side modules
   course.css
@@ -31,7 +31,9 @@ window.COURSE = {
   depth: "working",                // survey | working | deep
   created: "2026-12-28",
   edges: {                         // phase 2 findings
-    known: ["Pour-over brewing and grind size basics"],
+    known: [
+      { text: "You can adjust the grind on a burr grinder.", modules: ["extraction"] }
+    ],
     shaky: [],
     new: ["Pressure profiling"]
   },
@@ -47,6 +49,10 @@ window.COURSE = {
 };
 ```
 
+## Assumptions
+
+Before the outline on each course index, show an “Assumptions” list drawn from `edges.known`. State each skill or familiarity in reader-facing language and link to the modules that rely on it most by resolving their IDs to module numbers and files. Distinguish optional exercise setup from background needed to read. Check the links when revising the outline.
+
 ## Progress map
 
 A horizontal line of nodes in a slim top bar (or a narrow sidebar on wide screens if the course is long), present on every page. Its job is to show where the learner left off.
@@ -55,7 +61,7 @@ A horizontal line of nodes in a slim top bar (or a narrow sidebar on wide screen
 - The current module's node fills as the reader scrolls through it. This is a reading indicator only.
 - A module is marked complete only when the reader presses a "Mark complete" control at the end of the module. Completed nodes stay visually distinct; the control toggles.
 - Hovering or focusing a node shows its title; clicking navigates.
-- Store completion in `localStorage` under a key derived from the folder name and module `id`.
+- Store completion in `localStorage` under a key derived from the stable course key and module `id`.
 
 Every module must be accessible directly from the contents regardless of progress. Keep it unobtrusive: small, low contrast until hovered, never covering text.
 

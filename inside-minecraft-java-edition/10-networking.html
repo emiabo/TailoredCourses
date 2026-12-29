@@ -120,7 +120,7 @@ public record EnergySyncPayload(BlockPos pos, int energy) implements CustomPacke
 
 <h2>Exercises</h2>
 <ol class="exercises">
-<li><p><em>Optional:</em> In a creative test world, open the F3 debug screen and press <strong>F3 + 3</strong> to reveal the network/bandwidth charts (if available in single-player, notice traffic still flows over the local channel, or join a test LAN/local server if you have one). Stand still, then break blocks and fly into new chunks. Watch how chunk and entity updates drive packet rate and bytes received.</p></li>
+<li><p><em>Optional:</em> Connect to a multiplayer server and press <strong>F3 + 3</strong> to open the network charts. Compare the bandwidth while standing still with the bandwidth while moving into new terrain. A single-player world uses a local connection, so skip this exercise if you only have single-player available.</p></li>
 <li><p><em>Optional:</em> Search a mod's public issue tracker for <code>DecoderException</code> or <code>custom_payload</code>. Find one real disconnect log and identify the protocol direction (clientbound vs. serverbound), the failing payload ID, and whether the root cause was a mod version mismatch or a bug in the mod's codec.</p></li>
 </ol>
 

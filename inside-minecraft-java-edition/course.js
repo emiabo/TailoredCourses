@@ -178,6 +178,23 @@
   function outline() {
     const root = document.getElementById("outline");
     if (!root) return;
+    const assumptions = document.getElementById("assumptions");
+    for (const { text, modules } of C.edges.known) {
+      const li = document.createElement("li");
+      li.textContent = text;
+      const links = document.createElement("div");
+      for (const id of modules) {
+        const m = byId[id];
+        const link = document.createElement("a");
+        link.href = m.file;
+        link.textContent = "Module " + m.num;
+        link.title = m.title;
+        links.append(link);
+      }
+      li.append(links);
+      assumptions.append(li);
+    }
+
     C.parts.forEach((title, p) => {
       const h = document.createElement("h2");
       h.textContent = `Part ${p + 1}: ${title}`;

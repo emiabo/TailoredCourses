@@ -176,7 +176,7 @@ When this happens, you rarely need to read a stack trace—just check the mod ID
 <h2>Exercises</h2>
 <ol class="exercises">
 <li><p>Open the official Fabric Template Mod Generator at <code>https://fabricmc.net/develop/template/</code>, configure a minimal mod for Minecraft <strong>26.3</strong> with Java 25, download the zip, and open the folder in your IDE (or a terminal). Run <code>./gradlew genSources</code> (<code>.\gradlew genSources</code> on Windows; check first that <code>java -version</code> reports 25), then browse the generated sources to open <code>net.minecraft.world.entity.LivingEntity</code> and find <code>jumpFromGround</code>.</p></li>
-<li><p>In that generated project, locate the class implementing <code>ModInitializer</code> (declared under <code>"main"</code> in <code>fabric.mod.json</code>). Register a <code>ServerTickEvents.END_SERVER_TICK</code> callback that counts ticks and logs a message every 100 ticks via SLF4J. Run <code>./gradlew runClient</code>, create a throwaway superflat world, and verify your message appears roughly every five seconds in the game console and <code>logs/latest.log</code>.</p></li>
+<li><p>In that generated project, locate the class implementing <code>ModInitializer</code> (declared under <code>"main"</code> in <code>fabric.mod.json</code>). Register a <code>ServerTickEvents.END_SERVER_TICK</code> callback that counts ticks and logs a message every 100 ticks via SLF4J. Run <code>./gradlew runClient</code>, create a throwaway superflat world, and verify your message appears roughly every five seconds in the Gradle console and <code>run/logs/latest.log</code> under the project directory.</p></li>
 </ol>
 
 <h2>Further reading</h2>

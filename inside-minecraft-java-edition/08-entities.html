@@ -104,8 +104,8 @@
 <h2>Exercises</h2>
 <ol class="exercises">
 <li><p>Open a Creative superflat test world in your Fabulously Optimized 26.3 instance. Press <code>F3</code> (enabling the entity counter via <code>F3 + F6</code> if hidden) and <code>F3 + 2</code> to watch MSPT. Record the baseline entity count and MSPT with nothing spawned.</p></li>
-<li><p>Build a small fenced pen and spawn 300 chickens inside it (using a command such as <code>/summon minecraft:chicken</code> inside a quick loop or repeating command block). Let them settle for 20 seconds, then run <code>/tick query</code> and note the average, p95, and p99 MSPT.</p></li>
-<li><p>Remove the chickens (<code>/kill @e[type=minecraft:chicken]</code>), then build a row of 50 enclosed cells with one villager and one job site block (such as a lectern or smithing table) each—plus a few unreachable job sites behind walls if you want to trigger failed pathfinding. Run <code>/tick query</code> after 20 seconds and compare the MSPT per entity against the chickens. Delete the test world when finished.</p></li>
+<li><p>Fence off an area, set the time to day and save a copy of the world. Use spawn eggs to add 20 chickens, wait 30 seconds and record several <code>/tick query</code> readings from the same spot.</p></li>
+<li><p>Repeat with 20 villagers in the saved copy. Compare each group’s change from baseline. Add job sites during working hours and measure again. How much do readings vary between runs?</p></li>
 </ol>
 
 <h2>Further reading</h2>

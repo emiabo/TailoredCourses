@@ -365,7 +365,7 @@ void tick(BooleanSupplier hasTimeLeft) {
 </tbody>
 </table>
 
-<p>When a world feels sluggish, run <code>/tick query</code> before touching any video settings. If MSPT stays well below 50 ms, your problem lives on the client render loop (module 11). If MSPT climbs near or past 50 ms, your problem lives on the server tick—and module 15 shows how to profile exactly which mod or mechanic inside that tick is burning the budget.</p>
+<p>When a world feels sluggish, run <code>/tick query</code> before touching any video settings. At 20 ticks per second, the server has 50 ms per tick. A low average can hide spikes. Compare the tick and frame charts during a slowdown, and consider network delays in multiplayer. Module 15 covers profiling.</p>
 
 <h2>Check your understanding</h2>
 <ol class="questions">
@@ -379,7 +379,7 @@ void tick(BooleanSupplier hasTimeLeft) {
 <h2>Exercises</h2>
 <ol class="exercises">
 <li><p>Create a fresh Creative superflat test world in your Fabulously Optimized 26.3 instance (with commands enabled). Press <code>F3 + 2</code> to bring up the tick-time chart and run <code>/tick query</code> to record your baseline MSPT.</p></li>
-<li><p>Build a small enclosed pen and spawn roughly 300 mobs inside it (for example, using a repeating command block or running <code>/summon minecraft:zombie ~ ~ ~</code> repeatedly). Run <code>/tick query</code> again and watch how the MSPT bar and p95/p99 values respond. Check your FPS at the same time to see whether rendering, ticking, or both slowed down.</p></li>
+<li><p>Build a fenced pen and add cows with spawn eggs in batches of ten. Spread them out to avoid cramming. Run <code>/tick query</code> again and watch how the MSPT bar and p95/p99 values respond. Check your FPS at the same time to see whether rendering, ticking, or both slowed down.</p></li>
 <li><p>While the mobs are still crowding the pen, run <code>/tick freeze</code>. Fly around the pen, break and place a block, and check what the F3 tick chart looks like. Run <code>/tick step 1t</code> a few times and watch the mobs advance one discrete jump per command, then run <code>/tick unfreeze</code>. Delete the test world when finished.</p></li>
 </ol>
 

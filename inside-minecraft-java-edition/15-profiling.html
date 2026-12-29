@@ -542,7 +542,8 @@
 
 <pre><code>jps -l
 jcmd &lt;pid&gt; JFR.start duration=60s filename=mc-profile.jfr
-jfr summary mc-profile.jfr</code></pre>
+</code></pre>
+<p>Wait 60 seconds. A relative filename is resolved from the game process’s working directory. Use the path printed by <code>jcmd</code> or change to that directory before running <code>jfr summary mc-profile.jfr</code>.</p>
 
 <p>JFR uses the JVM's view of loaded classes, so in Minecraft 26.3 (which is unobfuscated) method names appear directly as Mojang names. NeoForge 1.21.1 also runs with Mojang names, so your Create instance reads the same way; vanilla or Fabric on 1.21.11 and older shows obfuscated or intermediary names that you map back as described in module 13. JMC is especially useful when spark reports little CPU time inside game code yet the game still stutters, because JMC surfaces safepoint pauses and GC phases directly on a timeline.</p>
 
@@ -582,9 +583,9 @@ jfr summary mc-profile.jfr</code></pre>
 
 <h2>Exercises</h2>
 <ol class="exercises">
-<li><p>In a copy of your Fabulously Optimized 26.3 instance (never your main world), add the matching Fabric build of <strong>spark</strong>. Create a creative test world, spawn roughly 200 mobs into a small walled pen, wait 60 seconds for warm-up, and run <code>/spark profiler start --timeout 60</code>. Open the resulting report (or save it locally with <code>--save-to-file</code> and drag it into <code>spark.lucko.me</code>) and identify the top three contributors on the <code>Server thread</code> by total and self time.</p></li>
+<li><p>In a copy of your Fabulously Optimized 26.3 instance (never your main world), add the matching Fabric build of <strong>spark</strong>. Create a creative test world, add mobs to a roomy pen and wait 60 seconds for warm-up. Run <code>/spark profiler start</code>. After a minute, run <code>/spark profiler stop --save-to-file</code> for a local recording or <code>/spark profiler stop</code> to upload it. Open the report and identify the top three contributors on the <code>Server thread</code> by total and self time.</p></li>
 <li><p>While standing next to that same pen with F3+2 open, record a second profile using <code>/sparkc profiler start --timeout 60</code> while rotating the camera slowly. Compare the hot path on the <code>Render thread</code> with the server profile.</p></li>
-<li><p>Capture a 30-second JDK Flight Recorder file from the running game using <code>jps -l</code> and <code>jcmd &lt;pid&gt; JFR.start duration=30s filename=test.jfr</code>, then run <code>jfr summary test.jfr</code> to see the event counts (including GC and execution samples).</p></li>
+<li><p>Capture a 30-second JDK Flight Recorder file from the running game using <code>jps -l</code> and <code>jcmd &lt;pid&gt; JFR.start duration=30s filename=test.jfr</code>, wait for the 30 seconds to elapse, then run <code>jfr summary test.jfr</code> from the recording directory to see the event counts (including GC and execution samples).</p></li>
 </ol>
 
 <h2>Further reading</h2>

@@ -110,9 +110,9 @@ stack.remove(DataComponents.CUSTOM_NAME);</code></pre>
 <h2>Exercises</h2>
 <ol class="exercises">
 <li><p>Download the official vanilla <code>server.jar</code> for Minecraft 26.3 (or 1.21.1) into a clean temporary folder outside your game instance. Run the built-in data generator to dump the reports:</p>
-<pre><code>java -DbundlerMainClass=net.minecraft.data.Main -jar server.jar --reports</code></pre>
+<pre><code>java "-DbundlerMainClass=net.minecraft.data.Main" -jar server.jar --reports</code></pre>
 <p>Open <code>generated/reports/blocks.json</code> and search for <code>minecraft:oak_stairs</code> (or a crop like <code>minecraft:wheat</code>). Count how many entries appear inside its <code>states</code> array, note which state has <code>"default": true</code>, and inspect <code>generated/reports/registries.json</code> to find <code>minecraft:data_component_type</code>.</p></li>
-<li><p>Launch a Creative test world in your Fabulously Optimized 26.3 instance. Press <code>F3 + F6</code> and ensure the targeted-block readout is set to <code>In Overlay</code>. Look at a stair block, a waterlogged slab, and a wheat block while pressing <code>F3</code>; watch how the bracketed block-state properties change live as you rotate or waterlog the block, and notice whether the block displays a block entity or only a state.</p></li>
+<li><p>Launch a Creative test world in your Fabulously Optimized 26.3 instance. Press <code>F3 + F6</code> and ensure the targeted-block readout is set to <code>In Overlay</code>. Look at a stair block, a waterlogged slab, and a wheat block while pressing <code>F3</code>; compare the facing of stairs placed from different directions and the waterlogged property of a slab before and after using a water bucket on it.</p></li>
 </ol>
 
 <h2>Further reading</h2>

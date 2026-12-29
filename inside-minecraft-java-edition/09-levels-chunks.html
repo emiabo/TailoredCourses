@@ -349,7 +349,7 @@
 
 <h2>Exercises</h2>
 <ol class="exercises">
-<li><p>In a creative test world inside your Fabulously Optimized 26.3 instance, open the F3 screen and run <code>/tick query</code>. Set Simulation Distance to 5, wait 30 seconds for ticks to settle, and record average MSPT and the loaded entity count. Raise Simulation Distance to 12, fly in a small circle until new chunks settle, and run <code>/tick query</code> again. You should see loaded chunks and usually MSPT climb sharply even without building anything.</p></li>
+<li><p>In a creative test world inside your Fabulously Optimized 26.3 instance, open the F3 screen and run <code>/tick query</code>. Keep Render Distance at 12 or higher and stay in one spot. Set Simulation Distance to 5, wait for chunks to settle, then take several <code>/tick query</code> readings. Repeat at 12. The ticking area grows, but the visible terrain can stay the same. Expect little change in MSPT if the extra chunks contain few active entities or machines.</p></li>
 <li><p>Open the same test world's folder inside your instance directory and inspect <code>region/</code>, <code>entities/</code>, and <code>poi/</code>. Note the <code>r.X.Z.mca</code> filenames present. Back in game, teleport to <code>1500 80 -1200</code>, save and quit, and refresh the folder listing. Verify that the newly created region filename matches <code>floor(1500 / 512)</code> and <code>floor(-1200 / 512)</code>.</p></li>
 </ol>
 
