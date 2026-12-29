@@ -42,7 +42,7 @@ Turn the tree into a linear sequence (every module after its prerequisites), gro
 - Mark optional **side modules** that branch off the main line (historical context, an alternative method, a deeper dive) and rejoin it. When the outcome genuinely splits into alternatives (two competing tools or schools), model them as parallel branches that rejoin, and say whether the learner needs one or both.
 - Propose a short course title derived from the outcome. Use a lowercase, hyphen-separated version for the course folder, such as `home-espresso/`. Keep the title readable in the page itself.
 - Before asking for the lock, ask every question that would otherwise block writing (for example, which language or software version exercises should target).
-- Present the outline, revise on request, and ask the learner to lock it. Once it's locked, create the course folder beside the repository’s root index and save its `course-data.js` (see `references/output.md`) before writing anything else.
+- Present the outline, revise on request, and ask the learner to lock it. Once it's locked, create the course folder beside the repository’s root index and save its `course-map.js` (see `references/output.md`) before writing anything else.
 
 ## Phase 4: Write the whole course
 
@@ -59,15 +59,15 @@ Write like a good textbook author, adjusted for an adult who chose this:
 Close each module (except very short bridging ones) with:
 
 1. **Check your understanding**: 3–6 optional questions that require applying the module, not recalling a sentence from it. No answers or hints; the learner can bring questions back to an agent or another resource.
-2. **Exercises** where the topic allows hands-on practice: optional tasks to do in the learner's own environment or with real tools, in the spirit of *The Missing Semester of Your CS Education*. Say what to do and what they should see, not every keystroke.
+2. **Exercises** where the topic allows hands-on practice: optional tasks to do in the learner's own environment or with real tools, in the spirit of *MIT's The Missing Semester of Your CS Education* (https://missing.csail.mit.edu/). Say what to do and what they should see, not every keystroke. If the topic doesn't lead itself to this format, skip it rather than creating simulations in an artificial environment.
 3. **Further reading**: 2–5 resources (books, courses, docs, papers, videos) with one line each on what it's good for, followed by a few search terms. Verify every link and title with web search when it's available. Never invent a resource; if you can't confirm one, give search terms instead.
 
 Build the files as described in `references/output.md`. Add the finished course to the repository’s root `index.html` and verify navigation in both directions. Then give the path to `index.html` and summarize the outline in a few lines.
 
 ## Revising a course
 
-The learner will come back citing a page and what needs changing. Read `course-data.js` and the cited page, re-enter whichever phase the change touches, and rewrite only the affected modules. Keep module IDs stable so saved progress survives.
+The learner will come back citing a page and what needs changing. Read `course-map.js` and the cited page, re-enter whichever phase the change touches, and rewrite only the affected modules. Keep module IDs stable so saved progress survives.
 
 ## Other formats
 
-Produce PDF or EPUB only on request. Replace each widget with a static figure or a short description of what it would show, and keep everything else.
+Produce PDF, EPUB, or other reading formats optionally on request. Replace each widget with a static figure or a short description of what it would show, and keep everything else.

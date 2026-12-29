@@ -4,39 +4,25 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tailored Courses</title>
+<link rel="stylesheet" href="reader/reader.css">
+<script src="reader/reader.js"></script>
 <style>
-  :root {
-    color-scheme: light dark;
-    --paper: #f2f3ec;
-    --ink: #1e231f;
-    --green: #33652f;
-    --rule: #c5cdbd;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --paper: #131714;
-      --ink: #dfe4dc;
-      --green: #9ad08a;
-      --rule: #394438;
-    }
-  }
+  html { background: var(--bg); color: var(--text); }
   body {
-    background: var(--paper);
-    color: var(--ink);
     max-width: 44rem;
     margin: clamp(3rem, 10vh, 7rem) auto;
-    padding: 0 1.35rem;
-    font: 1.18rem/1.55 Charter, Georgia, serif;
+    padding: 0 1.35rem 3rem;
+    font: 1.18rem/1.55 var(--body-font);
   }
-  h1 { margin: 0 0 .75em; font-size: clamp(2.25rem, 7vw, 4rem); line-height: 1.15; }
-  h2 { margin: 0; font: 650 clamp(1.25rem, 4vw, 1.5rem)/1.35 system-ui, sans-serif; }
-  a { color: var(--green); text-underline-offset: .2em; }
+  h1 { margin: 0 0 .75em; font-family: Charter, Georgia, serif; font-size: clamp(2.25rem, 7vw, 4rem); line-height: 1.15; }
+  h2 { margin: 0; font: 650 clamp(1.25rem, 4vw, 1.5rem)/1.35 var(--heading-font); }
+  a { color: var(--accent); text-underline-offset: .2em; }
   article { border-top: 1px solid var(--rule); }
   article a { display: block; padding: 1.6rem 0; text-decoration: none; }
   article a:is(:hover, :focus-visible) h2 { text-decoration: underline; }
   h2 span { float: right; margin-left: .7em; }
-  p { color: var(--ink); max-width: 54ch; margin: .5em 0 0; }
-  footer { border-top: 1px solid var(--rule); padding-top: 1.2rem; font: .95rem/1.5 system-ui, sans-serif; }
+  p { color: var(--text); max-width: 54ch; margin: .5em 0 0; }
+  footer { border-top: 1px solid var(--rule); padding-top: 1.2rem; font: .95rem/1.5 var(--sans); }
 </style>
 </head>
 <body>

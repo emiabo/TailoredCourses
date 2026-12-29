@@ -17,112 +17,122 @@
     } catch { /* storage unavailable: progress just won't persist */ }
   };
 
-  const SVG = "http://www.w3.org/2000/svg";
-  const svgEl = (name, attrs, parent) => {
-    const el = document.createElementNS(SVG, name);
-    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
-    if (parent) parent.appendChild(el);
-    return el;
-  };
-
-  // Progress map
-
-  const STEP = 30, ROW = 14, PAD = 11;
-  const pos = (m) => [PAD + m.col * STEP, PAD + m.row * ROW];
-  let ring = null;
-  const RING_R = 7.5;
-  const RING_C = 2 * Math.PI * RING_R;
-
   function drawMap() {
     const nav = document.querySelector(".course-map");
-    if (!nav) return;
-
-    const home = document.createElement("a");
-    home.className = "home";
-    home.href = "index.html";
-    home.textContent = "Contents";
-    nav.appendChild(home);
-
     const track = document.createElement("div");
-    track.className = "track";
-    nav.appendChild(track);
+    track.id = "module-map";
+    track.innerHTML = '<a class="map-home" href="index.html"><span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3.5h12M2 8h12M2 12.5h12"/></svg></span><b>Contents</b></a>';
+    const tree = document.createElement("div");
+    tree.className = "map-tree";
+    track.append(tree);
 
-    const maxCol = Math.max(...C.modules.map((m) => m.col));
-    const maxRow = Math.max(...C.modules.map((m) => m.row));
-    const w = PAD * 2 + maxCol * STEP;
-    const h = PAD * 2 + maxRow * ROW;
-    const svg = svgEl("svg", { width: w, height: h, viewBox: `0 0 ${w} ${h}`, role: "list" }, track);
-
-    const edge = (from, to, side) => {
-      const [x1, y1] = pos(from), [x2, y2] = pos(to);
-      const xm = (x1 + x2) / 2;
-      svgEl("path", {
-        class: side ? "map-edge side" : "map-edge",
-        d: `M${x1} ${y1} C${xm} ${y1} ${xm} ${y2} ${x2} ${y2}`,
-      }, svg);
-    };
-    for (const m of C.modules) {
-      for (const a of m.after) edge(byId[a], m, m.side);
-      if (m.rejoins) edge(m, byId[m.rejoins], true);
-    }
-
-    const tip = document.createElement("div");
-    tip.className = "map-tip";
-    tip.hidden = true;
-    document.body.appendChild(tip);
-
-    for (const m of C.modules) {
-      const [x, y] = pos(m);
-      const classes = ["map-node"];
-      if (m.side) classes.push("side");
-      if (isDone(m.id)) classes.push("done");
-      if (m === current) classes.push("current");
-
-      const label = `${m.num} · ${m.title}${m.side ? " (optional)" : ""}${isDone(m.id) ? " · completed" : ""}`;
-      const a = svgEl("a", { href: m.file, class: classes.join(" "), role: "listitem", "aria-label": label }, svg);
-      if (m === current) a.setAttribute("aria-current", "page");
-      a.dataset.id = m.id;
-      svgEl("circle", { cx: x, cy: y, r: 9, fill: "transparent" }, a); // larger hit target
-      svgEl("circle", { class: "dot", cx: x, cy: y, r: m.side ? 3.5 : 4.5 }, a);
-      if (m === current) {
-        ring = svgEl("circle", {
-          class: "ring", cx: x, cy: y, r: RING_R,
-          "stroke-dasharray": RING_C, "stroke-dashoffset": RING_C,
-          transform: `rotate(-90 ${x} ${y})`,
-        }, a);
+    const at = {}; // module id -> [lane, row centre]
+    let rows = 0;
+    C.parts.forEach((title, part) => {
+      const heading = document.createElement("div");
+      heading.className = "part-name";
+      heading.textContent = `${part + 1}. ${title}`;
+      tree.append(heading);
+      rows++;
+      for (const m of C.modules.filter((x) => x.part === part)) {
+        const a = document.createElement("a");
+        a.href = m.file;
+        a.className = "map-node";
+        a.dataset.id = m.id;
+        a.classList.toggle("done", isDone(m.id));
+        a.style.setProperty("--block", `var(--part-${part})`);
+        a.style.setProperty("--row", m.row);
+        if (m === current) a.setAttribute("aria-current", "page");
+        a.innerHTML = '<span class="cube" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><span class="caption"></span>';
+        a.querySelector(".caption").textContent = `${m.num} · ${m.title}`;
+        if (m.side) a.setAttribute("aria-label", `${m.num} · ${m.title} (optional)`);
+        tree.append(a);
+        at[m.id] = [m.row, rows + 0.5];
+        rows++;
       }
+    });
 
-      const show = () => {
-        const r = a.getBoundingClientRect();
-        tip.textContent = label;
-        tip.style.left = `${Math.min(Math.max(r.left + r.width / 2, 120), innerWidth - 120)}px`;
-        tip.style.top = `${r.bottom + 6}px`;
-        tip.hidden = false;
+    // Branches leave and rejoin through the outer lane, clear of nodes between.
+    const lanes = Math.max(...C.modules.map((m) => m.row)) || 1;
+    const edge = (from, to, side) => {
+      const [x1, y1] = at[from], [x2, y2] = at[to];
+      const path = x2 > x1 ? `C${x2} ${y1} ${x2} ${y1} ${x2} ${y2}` : `C${x1} ${y2} ${x1} ${y2} ${x2} ${y2}`;
+      return `<path class="${side ? "side" : ""}" d="M${x1} ${y1}${path}"/>`;
+    };
+    const first = C.modules[0].id;
+    const edges = [`<path d="M0 0V${at[first][1]}"/>`];
+    for (const m of C.modules) {
+      for (const id of m.after) edges.push(edge(id, m.id, m.side));
+      if (m.rejoins) edges.push(edge(m.id, m.rejoins, true));
+    }
+    tree.insertAdjacentHTML("afterbegin",
+      `<svg class="map-edges" viewBox="0 0 ${lanes} ${rows}" preserveAspectRatio="none" aria-hidden="true">${edges.join("")}</svg>`);
+    track.style.setProperty("--rows", rows);
+    track.style.setProperty("--lanes", lanes);
+
+    const markScrolled = () => document.documentElement.classList.toggle("scrolled", scrollY > 60);
+    addEventListener("scroll", markScrolled, { passive: true });
+    markScrolled();
+
+    const sections = document.createElement("div");
+    sections.id = "sections";
+    sections.innerHTML = "<strong>On this page</strong>";
+    for (const h of document.querySelectorAll("main > h2, main > h3, #outline > h2")) {
+      if (!h.id) {
+        const slug = h.textContent.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "section";
+        let id = slug;
+        for (let n = 2; document.getElementById(id); n++) id = slug + "-" + n;
+        h.id = id;
+      }
+      const a = document.createElement("a");
+      a.href = "#" + h.id;
+      a.textContent = h.textContent;
+      if (h.tagName === "H3") a.className = "subsection";
+      sections.append(a);
+    }
+
+    let open;
+    function close() {
+      open?.setAttribute("aria-expanded", "false");
+      open = null;
+    }
+    function toggle(label, panel) {
+      const button = document.createElement("button");
+      button.textContent = label;
+      button.setAttribute("aria-controls", panel.id);
+      button.setAttribute("aria-expanded", "false");
+      button.onclick = () => {
+        const expand = open !== button;
+        close();
+        if (!expand) return;
+        open = button;
+        button.setAttribute("aria-expanded", "true");
+        if (panel === track) centerMap(track);
+        else panel.scrollTop = 0;
       };
-      const hide = () => { tip.hidden = true; };
-      a.addEventListener("mouseenter", show);
-      a.addEventListener("focus", show);
-      a.addEventListener("mouseleave", hide);
-      a.addEventListener("blur", hide);
+      nav.append(button, panel);
     }
-
-    if (current) {
-      const [x] = pos(current);
-      track.scrollLeft = x - track.clientWidth / 2;
-    }
+    toggle("☰ Course", track);
+    toggle("On this page", sections);
+    centerMap(track);
+    matchMedia("(min-width: 60rem)").addEventListener("change", () => {
+      close();
+      centerMap(track);
+    });
+    sections.addEventListener("click", close);
+    nav.addEventListener("click", e => { if (e.target.closest(".gear")) close(); });
+    document.addEventListener("click", e => { if (!nav.contains(e.target)) close(); });
+    nav.addEventListener("keydown", e => {
+      if (open && e.key === "Escape") {
+        open.focus();
+        close();
+      }
+    });
   }
 
-  function trackScroll() {
-    const main = document.querySelector("main.module");
-    if (!ring || !main) return;
-    const update = () => {
-      const r = main.getBoundingClientRect();
-      const p = Math.min(1, Math.max(0, (innerHeight - r.top) / r.height));
-      ring.setAttribute("stroke-dashoffset", RING_C * (1 - p));
-    };
-    addEventListener("scroll", update, { passive: true });
-    addEventListener("resize", update);
-    update();
+  function centerMap(track) {
+    const node = track.querySelector("[aria-current]");
+    if (node) track.scrollTop = node.offsetTop - track.clientHeight / 2;
   }
 
   // End of module: completion toggle and previous/next
@@ -225,8 +235,7 @@
     });
   }
 
-  drawMap();
-  trackScroll();
-  moduleFooter();
   outline();
+  drawMap();
+  moduleFooter();
 })();

@@ -1,0 +1,173 @@
+@font-face { font-family: "Source Sans 3"; src: url("fonts/source-sans-3.woff2") format("woff2"); font-weight: 200 900; font-display: swap; }
+@font-face { font-family: "Source Serif 4"; src: url("fonts/source-serif-4.woff2") format("woff2"); font-weight: 200 900; font-display: swap; }
+@font-face { font-family: "Source Serif 4"; src: url("fonts/source-serif-4-italic.woff2") format("woff2"); font-weight: 200 900; font-style: italic; font-display: swap; }
+@font-face { font-family: "Work Sans"; src: url("fonts/work-sans.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Literata"; src: url("fonts/literata.woff2") format("woff2"); font-weight: 200 900; font-display: swap; }
+@font-face { font-family: "Literata"; src: url("fonts/literata-italic.woff2") format("woff2"); font-weight: 200 900; font-style: italic; font-display: swap; }
+@font-face { font-family: "Bitter"; src: url("fonts/bitter.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Figtree"; src: url("fonts/figtree.woff2") format("woff2"); font-weight: 300 900; font-display: swap; }
+@font-face { font-family: "Figtree"; src: url("fonts/figtree-italic.woff2") format("woff2"); font-weight: 300 900; font-style: italic; font-display: swap; }
+
+/* Typed so scripts can read resolved colors. */
+@property --bg { syntax: "<color>"; inherits: true; initial-value: #fff; }
+@property --surface { syntax: "<color>"; inherits: true; initial-value: #eee; }
+@property --text { syntax: "<color>"; inherits: true; initial-value: #000; }
+@property --accent { syntax: "<color>"; inherits: true; initial-value: #00c; }
+@property --muted { syntax: "<color>"; inherits: true; initial-value: #555; }
+@property --rule { syntax: "<color>"; inherits: true; initial-value: #ccc; }
+@property --code-bg { syntax: "<color>"; inherits: true; initial-value: #eee; }
+@property --accent-soft { syntax: "<color>"; inherits: true; initial-value: #eef; }
+@property --warn { syntax: "<color>"; inherits: true; initial-value: #a40; }
+
+/* Themes. Each rule sets only its base colors or fonts; the settings tiles
+   carry the same attributes, so every tile previews itself. */
+
+:where(:root), [data-palette="stone"] {
+  --bg: light-dark(#f3f1ee, #1c1b1a);
+  --surface: light-dark(#e7e4e0, #292725);
+  --text: light-dark(#242220, #e4e1dd);
+  --accent: light-dark(#2f5b80, #9cc3e4);
+}
+[data-palette="forest"] {
+  --bg: light-dark(#f2f3ec, #131714);
+  --surface: light-dark(#e6e9de, #1b211c);
+  --text: light-dark(#1e231f, #dfe4dc);
+  --accent: light-dark(#3b7336, #84bf73);
+}
+[data-palette="ocean"] {
+  --bg: light-dark(#edf6fc, #101b27);
+  --surface: light-dark(#dbeaf5, #1a2b3d);
+  --text: light-dark(#182530, #dde8f1);
+  --accent: light-dark(#175e87, #8ed4ff);
+}
+[data-palette="brick"] {
+  --bg: light-dark(#f7efec, #211816);
+  --surface: light-dark(#ecdfda, #322522);
+  --text: light-dark(#2b1f1c, #eadfdb);
+  --accent: light-dark(#9a382b, #f4a493);
+}
+[data-palette="heather"] {
+  --bg: light-dark(#f3f0f6, #1b1820);
+  --surface: light-dark(#e6e0ec, #29242f);
+  --text: light-dark(#25202b, #e4dfe9);
+  --accent: light-dark(#6b4687, #cdaee6);
+}
+[data-palette="contrast"] {
+  --bg: light-dark(#fff, #000);
+  --surface: light-dark(#ececec, #1f1f1f);
+  --text: light-dark(#000, #fff);
+  --accent: light-dark(#0043b0, #8fc1ff);
+}
+
+:where(:root), [data-fonts="system"] {
+  --heading-font: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  --body-font: "Iowan Old Style", Charter, "Bitstream Charter", "Palatino Linotype", Palatino, Georgia, serif;
+}
+[data-fonts="source"] { --heading-font: "Source Sans 3", sans-serif; --body-font: "Source Serif 4", serif; }
+[data-fonts="literata"] { --heading-font: "Work Sans", sans-serif; --body-font: "Literata", serif; }
+[data-fonts="bitter"] { --heading-font: "Bitter", serif; --body-font: "Figtree", sans-serif; }
+[data-fonts="sans"] {
+  --heading-font: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  --body-font: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+}
+
+:root {
+  color-scheme: light dark;
+  --muted: color-mix(in srgb, var(--text) 70%, var(--bg));
+  --rule: color-mix(in srgb, var(--text) 17%, var(--bg));
+  --code-bg: var(--surface);
+  --accent-soft: color-mix(in srgb, var(--accent) 16%, var(--bg));
+  --warn: light-dark(#a84b18, #e08a52);
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+}
+:root[data-mode="light"] { color-scheme: light; }
+:root[data-mode="dark"] { color-scheme: dark; }
+
+/* Settings button and menu */
+
+.gear, #reader-menu, #reader-menu * { box-sizing: border-box; }
+
+.gear {
+  position: fixed;
+  left: .75rem;
+  bottom: .75rem;
+  z-index: 12;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: .35rem;
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+}
+.gear:is(:hover, [aria-expanded="true"]) { color: var(--text); }
+.gear svg { width: 1.3rem; height: 1.3rem; fill: currentColor; }
+
+#reader-menu {
+  position: fixed;
+  inset: auto auto 3.5rem .75rem;
+  margin: 0;
+  width: min(21rem, 100vw - 1.5rem);
+  max-height: calc(100dvh - 5rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 1rem;
+  border: 1px solid var(--rule);
+  border-radius: .5rem;
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: 0 .4rem 1.75rem #0004;
+  font: .9rem/1.35 var(--sans);
+  transform-origin: 1rem 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #reader-menu { transition: transform .14s ease-out, opacity .14s; }
+  @starting-style { #reader-menu:popover-open { transform: scale(.85); opacity: 0; } }
+}
+#reader-menu fieldset { margin: 0 0 1.1rem; padding: 0; border: 0; min-width: 0; }
+#reader-menu legend { padding: 0; margin-bottom: .45rem; font-weight: 650; }
+#reader-menu .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+#reader-menu .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
+#reader-menu label { cursor: pointer; }
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: .4rem;
+  min-width: 0;
+  min-height: 3.6rem;
+  padding: .5rem .6rem;
+  border: 1px solid var(--rule);
+  border-radius: .35rem;
+  background: var(--bg);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.modes .tile { min-height: 2.25rem; text-align: center; }
+.tile input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.tile:has(:checked) { outline: 2px solid var(--accent); outline-offset: 1px; }
+.tile:has(:focus-visible) { outline: 3px solid var(--text); outline-offset: 2px; }
+.tile:hover { border-color: var(--text); }
+.tile .swatches { display: grid; grid-template-columns: 1fr 1fr 1fr; height: .8rem; }
+.tile .heading { font: 650 1rem/1.2 var(--heading-font); }
+.tile .body { font: .9rem/1.2 var(--body-font); }
+.tile .mono { font: .8rem/1.2 var(--mono); }
+.tile.add { align-items: center; font-size: 1.5rem; line-height: 1; }
+.tiles .tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.editor { display: grid; gap: .5rem; margin-top: .7rem; }
+.editor[hidden] { display: none; }
+.editor label { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.editor input[type="color"] { width: 3.5rem; height: 2rem; padding: 2px; border: 1px solid var(--rule); border-radius: .25rem; background: none; }
+.editor input[list] { width: 11.5rem; min-width: 0; padding: .35rem .5rem; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--rule); border-radius: .25rem; }
+.slider { display: grid; grid-template-columns: 1fr auto; margin-bottom: .8rem; }
+.slider input { grid-column: 1 / -1; width: 100%; margin: .4rem 0 0; accent-color: var(--accent); }
+.slider output { color: var(--muted); font-variant-numeric: tabular-nums; }
+#reader-menu .reset { padding: .4rem 0; border: 0; background: none; color: var(--accent); font: inherit; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+
+@media print { .gear, #reader-menu { display: none; } }
