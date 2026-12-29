@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reading a stack trace · Inside Minecraft Java Edition</title>
+<link rel="stylesheet" href="course.css">
+<script src="course-data.js" defer></script>
+<script src="course.js" defer></script>
+</head>
+<body data-module="stack-traces">
+<nav class="course-map" aria-label="Course progress"></nav>
+<main class="module">
+<h1><span class="num">4</span> Reading a stack trace</h1>
+
+<p>When a modded Minecraft instance crashes, the answer is almost always already printed in plain text. Reading a stack trace turns a wall of repeating package names into a short list of suspects: which thread died, what actually broke, and which mod's code was running right before it happened.</p>
+
+<h2>Call stacks and stack frames</h2>
+
+<p>Every running thread keeps a <strong>call stack</strong>—a last-in, first-out list of active method calls. Each time method <code>A</code> calls method <code>B</code>, the JVM pushes a new <strong>stack frame</strong> onto the top of that thread's stack containing <code>B</code>'s local variables, parameters, and the return address back to <code>A</code>. When <code>B</code> returns, its frame is popped off and execution resumes in <code>A</code>.</p>
+
+<p>When code encounters an unrecoverable problem—like dereferencing <code>null</code>, accessing index 5 of a 3-element list, or failing to parse JSON—it creates an <strong>exception</strong> object and throws it. If nothing catches that exception as it unwinds the stack, the JVM freezes a snapshot of the call stack from top to bottom and prints it as a <strong>stack trace</strong>.</p>
+
+<h2>Anatomy of a Java stack trace</h2>
+
+<p>Here is an illustrative (simplified) crash trace with every standard part labeled:</p>
+
+<pre><code>Exception in thread "Server thread" net.minecraft.ReportedException: Ticking block entity
+    at net.minecraft.server.level.ServerLevel.tick(ServerLevel.java:361)
+    at net.minecraft.server.MinecraftServer.tickChildren(MinecraftServer.java:994)
+    at net.minecraft.server.MinecraftServer.tickServer(MinecraftServer.java:891)
+    ...
+Caused by: java.lang.NullPointerException: Cannot invoke "String.length()" because "label" is null
+    at com.example.mymod.MachineBlockEntity.updateDisplay(MachineBlockEntity.java:84)
+    at com.example.mymod.MachineBlockEntity.tick(MachineBlockEntity.java:52)
+    at net.minecraft.world.level.chunk.LevelChunk$BoundTickingBlockEntity.tick(LevelChunk.java:689)
+    ... 3 more
+Suppressed: java.io.IOException: Failed to flush buffer
+    at com.example.mymod.BufferWriter.close(BufferWriter.java:29)
+    ... 5 more</code></pre>
+
+<p>Read each piece in order:</p>
+
+<ul>
+<li><strong>Thread line:</strong> <code>Exception in thread "Server thread"</code> tells you which thread crashed. <code>"Server thread"</code> means simulation logic (even in single-player); <code>"Render thread"</code> means client visuals, input, or UI; <code>"Worker-Main-#"</code> means background tasks like chunk generation.</li>
+<li><strong>Exception type and message:</strong> <code>ReportedException: Ticking block entity</code> is the outer wrapper exception Minecraft threw to attach world context. The message after the colon summarizes the symptom.</li>
+<li><strong>Frames, top down:</strong> each line starting with <code>at</code> has the form <code>package.Class.method(File.java:line)</code>. The <strong>top frame</strong> is where the exception actually surfaced (the most recent call). Every line below it is the caller that invoked the line above it. Note the <code>$</code> inside <code>LevelChunk$BoundTickingBlockEntity</code>: that separates an outer class from an inner class.</li>
+<li><strong><code>Caused by:</code> chains:</strong> Java code often catches a low-level error, wraps it inside a higher-level exception (like <code>ReportedException</code> or <code>RuntimeException</code>) to add context, and rethrows the wrapper. That creates a chain of <code>Caused by:</code> blocks. The <strong>last <code>Caused by:</code> at the bottom of the chain is usually the root cause</strong>—in the example above, the <code>NullPointerException</code> on line 84 of <code>MachineBlockEntity.java</code>.</li>
+<li><strong><code>... 3 more</code>:</strong> avoids repeating caller frames that were already printed in the section directly above. Read those 3 omitted frames as the tail of the previous trace (<code>ServerLevel.tick</code> &rarr; <code>tickChildren</code> &rarr; <code>tickServer</code>).</li>
+<li><strong><code>Suppressed:</code>:</strong> if a cleanup block (such as closing a file in a <code>try-with-resources</code> statement) throws a <em>second</em> exception while the first exception is already unwinding the stack, Java attaches the second one here so neither error is lost. Usually focus on the primary root cause first.</li>
+</ul>
+
+<p>Two special parenthesized markers show up instead of <code>File.java:line</code>:</p>
+
+<ul>
+<li><code>(Native Method)</code> means the frame is implemented in C/C++ inside the JVM or a native library (such as LWJGL or OpenGL calls), not Java bytecode.</li>
+<li><code>(Unknown Source)</code> means the class was compiled without line-number debug tables (or generated dynamically at runtime).</li>
+</ul>
+
+<h2>Distinguishing vanilla, lambda, and Mixin frames</h2>
+
+<p>Your first practical filter on any stack trace is package prefixes (from module 2):</p>
+
+<ul>
+<li><code>java.*</code>, <code>jdk.*</code>, <code>sun.*</code>: the standard library. Rarely the bug itself; check what called into it.</li>
+<li><code>net.minecraft.*</code>, <code>com.mojang.*</code>: vanilla Minecraft and Mojang libraries. May crash because a mod fed it bad data, or because a mod injected code into that method.</li>
+<li><code>com.simibubi.create.*</code>, <code>net.caffeinemc.mods.sodium.*</code>, etc.: third-party mod packages. The highest mod frame near the root cause is your primary suspect—<em>not</em> automatically guilty, because it might be reacting to another mod's bad data, so keep reading down and check related frames.</li>
+</ul>
+
+<p>Two kinds of synthetic method names appear regularly in modded traces:</p>
+
+<ul>
+<li><strong>Lambda frames:</strong> <code>lambda$methodName$0</code> is the compiler-generated method containing the body of a lambda expression written inside <code>methodName</code>. The file name and line number still point straight into the enclosing class.</li>
+<li><strong>Mixin-injected frames:</strong> SpongePowered Mixin injects mod code directly into vanilla target classes (module 13). When an injected handler runs or crashes, the frame keeps the <em>vanilla</em> class name on the left, while the method name reveals the Mixin injector and mod:
+<pre><code>// Illustrative Mixin handler frame shape
+at net.minecraft.world.level.block.StairBlock.handler$zbc000$mymod$onGetShape(StairBlock.java:512)</code></pre>
+The prefix indicates the injector type (<code>handler$</code>, <code>modify$</code>, <code>redirect$</code>, <code>wrap$</code>, and similar), followed by a generated collision-avoiding hash (<code>zbc000</code>), often the mod ID (<code>mymod</code>), and the handler method name (<code>onGetShape</code>). Even though the class says <code>StairBlock</code>, that line belongs to the mod—and the line number is synthetic (beyond the original vanilla file length).</li>
+</ul>
+
+<aside class="note">
+<p>On Minecraft 26.3 (Fabric) and Minecraft 1.21.1 (NeoForge), runtime stack traces use official Mojang class and method names directly—no Yarn or SRG lookup needed. Older Fabric reports (1.21.11 and earlier) often show <code>class_1234</code> / <code>method_5678</code> Intermediary names, and older Forge reports (1.20.1 and earlier) show SRG names like <code>m_12345_</code>. Module 13 shows how to translate those.</p>
+</aside>
+
+<h2>Minecraft crash reports and log files</h2>
+
+<p>Inside your instance folder (not the global Minecraft folder, if your launcher isolates instances), diagnostic text files live in two places. In Prism Launcher, select the instance and click <strong>Folder</strong>; the files below are inside its <code>minecraft</code> subfolder (<code>.minecraft</code> in older instances). On Windows, Prism keeps all instances under <code>%APPDATA%\PrismLauncher\instances\</code>.</p>
+
+<table>
+<thead><tr><th>File</th><th>What it contains</th><th>Loader note</th></tr></thead>
+<tbody>
+<tr><td><code>crash-reports/crash-YYYY-MM-DD_HH.MM.SS-client.txt</code> (or <code>-server.txt</code>)</td><td>Formatted snapshot generated when Minecraft catches a fatal crash (or when you force a debug crash).</td><td>Both Fabric and NeoForge write this.</td></tr>
+<tr><td><code>logs/latest.log</code></td><td>Standard log output from the most recent launch (startup messages, warnings, errors, chat, disconnects).</td><td>Both loaders write this; previous launches are compressed as <code>.log.gz</code> files.</td></tr>
+<tr><td><code>logs/debug.log</code></td><td>Verbose <code>DEBUG</code>/<code>TRACE</code> log showing mod discovery, registry steps, and Mixin details.</td><td>Generated by default on NeoForge/Forge; Fabric uses <code>latest.log</code> unless debug logging is enabled.</td></tr>
+</tbody>
+</table>
+
+<p>A Minecraft crash report follows a predictable top-to-bottom layout:</p>
+
+<ol>
+<li><strong>Header and <code>Description:</code></strong> — timestamp and a short summary (for example, <code>Ticking entity</code>, <code>Rendering screen</code>, or <code>Manually triggered debug crash</code>).</li>
+<li><strong>Head stack trace</strong> — the exception and frames directly under the description.</li>
+<li><strong><code>A detailed walkthrough of the error, its code path and all known details is as follows:</code></strong> — breaks the crash into contextual sections:
+  <ul>
+  <li><code>-- Head --</code>: the immediate call stack and thread.</li>
+  <li>Context sections matching what was running when it died—such as <code>-- Affected level --</code> (dimension, player position, chunk counts, nearby entities), or affected block/entity details.</li>
+  </ul>
+</li>
+<li><strong><code>-- System Details --</code></strong> — Minecraft version, Java version, operating system, CPU, GPU/driver details, JVM memory flags, loader version, and the complete list of loaded mods. Mod loaders also append extra diagnostic sections (such as the list of Mixins applied to the failing class) when relevant.</li>
+</ol>
+
+<p>Always check <code>latest.log</code> (or <code>debug.log</code> on NeoForge) too if a crash report is missing or looks truncated. Some startup failures—dependency errors, malformed JSON configs, or mod loader halts—finish before Minecraft creates a crash report file.</p>
+
+<h2>Native crashes: <code>hs_err_pid*.log</code></h2>
+
+<p>Java exceptions only happen while the JVM is still healthy enough to build an exception object and unwind the stack. Occasionally the process vanishes instantaneously with no Minecraft crash report at all—most commonly because of a bug in a native library (a graphics driver, OpenGL/LWJGL call, macOS windowing layer, or native audio library).</p>
+
+<p>When the HotSpot JVM itself terminates fatally from an OS signal (such as <code>SIGSEGV</code> on macOS/Linux or <code>EXCEPTION_ACCESS_VIOLATION</code> on Windows), it writes a fatal error log named <strong><code>hs_err_pid&lt;pid&gt;.log</code></strong> into the instance's working directory (or <code>/tmp</code> if it can't write there).</p>
+
+<p>An <code>hs_err_pid</code> file is organized differently from a Java crash report. Look at the top 30 lines first:</p>
+
+<ul>
+<li><strong>Signal / reason:</strong> e.g. <code>SIGSEGV (0xb)</code> (invalid memory access in native code).</li>
+<li><strong><code>Problematic frame:</code></strong> identifies the exact layer executing at the crash. A <code>C</code> frame names a native library (e.g., an OpenGL driver or <code>.dylib</code>/<code>.so</code>/<code>.dll</code>); a <code>J</code> frame means JIT-compiled Java code; a <code>V</code> frame means the JVM itself.</li>
+<li><strong>Active thread and native stack:</strong> tells you which thread crashed and lists the C/native stack and loaded dynamic libraries lower in the file.</li>
+</ul>
+
+<p>Because native crashes sit outside Java's exception model, removing random gameplay mods rarely fixes a <code>C</code> frame inside a GPU driver—updating the driver, checking shader/rendering mods, or adjusting macOS/windowing settings is usually the right lead. Module 16 returns to native crashes alongside other failure patterns.</p>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>A crash trace has an outer <code>ReportedException: Ticking entity</code>, a middle <code>Caused by: IllegalStateException</code>, and a bottom <code>Caused by: IndexOutOfBoundsException</code> inside a mod's inventory helper. Which block should you inspect first, and why?</li>
+<li>In a stack trace you see <code>at net.minecraft.client.renderer.LevelRenderer.handler$baf000$sodium$renderChunkLayer(...)</code>. Is that line running vanilla code or mod code? How do you know?</li>
+<li>Why does a single-player crash sometimes start with <code>Exception in thread "Server thread"</code> even though you aren't connected to an external server?</li>
+<li>Your game closes abruptly back to the launcher with no new file in <code>crash-reports/</code>, but a new <code>hs_err_pid48219.log</code> appears in your instance folder. What does that rule out, and which single line near the top of that file should you read first?</li>
+<li>Why does the line <code>... 12 more</code> appear at the bottom of a <code>Caused by:</code> block, and where do you look to see what those 12 frames are?</li>
+</ol>
+
+<h2>Exercises</h2>
+<ol class="exercises">
+<li><p>Launch your Fabulously Optimized 26.3 instance into a separate creative test world (never your main world). Hold <strong>F3 + C</strong> for 10 seconds until the chat countdown finishes and triggers a <code>Manually triggered debug crash</code>. Open the newest file in that instance's <code>crash-reports/</code> folder and locate each section: <code>Description:</code>, the head stack trace, <code>A detailed walkthrough of the error</code>, <code>-- Affected level --</code>, and <code>-- System Details --</code>. Confirm the Minecraft version, Java version, and mod list in <code>-- System Details --</code> match your setup.</p></li>
+<li><p>Find a real modded crash report published online—for example, an issue containing an <code>mclo.gs</code> link on the GitHub issue tracker for Create or Sodium. Without reading the comments first, write down: (a) the crashing thread, (b) the root <code>Caused by:</code> exception and message, (c) the highest mod package or Mixin handler frame near the root cause, and (d) the Java and loader versions from <code>-- System Details --</code>. Then compare your answer with the issue discussion.</p></li>
+</ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://mclo.gs/">mclo.gs</a> (Aternos). Standard log-sharing viewer used across Minecraft mod trackers; automatically highlights stack traces and strips sensitive paths.</li>
+<li><a href="https://github.com/SpongePowered/Mixin/wiki">SpongePowered Mixin Wiki</a> (SpongePowered). Primary reference for Mixin concepts and how injected handlers interact with target classes.</li>
+<li><a href="https://docs.oracle.com/en/java/javase/21/troubleshoot/fatal-error-log.html">Fatal Error Log</a> (Oracle, Java SE 21 Troubleshooting Guide). Official walkthrough of every section inside an <code>hs_err_pid*.log</code> file.</li>
+</ul>
+<p class="search-terms">Search terms: <span>java stack trace Caused by suppressed more</span>, <span>minecraft crash-reports walkthrough Affected level</span>, <span>hs_err_pid Problematic frame SIGSEGV</span>, <span>Mixin handler frame crash report</span></p>
+
+</main>
+</body>
+</html>

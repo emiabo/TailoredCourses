@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entities, players, and inventories · Inside Minecraft Java Edition</title>
+<link rel="stylesheet" href="course.css">
+<script src="course-data.js" defer></script>
+<script src="course.js" defer></script>
+</head>
+<body data-module="entities">
+<nav class="course-map" aria-label="Course progress"></nav>
+<main class="module">
+<h1><span class="num">8</span> Entities, players, and inventories</h1>
+
+<p>Mobs, dropped items, arrows, minecarts, and players all move off the block grid and tick dynamically, which makes them frequent suspects in both TPS drops and side-mismatch crashes. Tracing the entity hierarchy, AI systems, and inventory classes explains why villager halls lag harder than chicken pens and why casting the wrong player subclass crashes a client.</p>
+
+<h2>The entity class hierarchy</h2>
+<p>Every moving or non-grid world object descends from <code>Entity</code> (<code>net.minecraft.world.entity.Entity</code>). Minecraft layers capabilities down a deep inheritance tree (simplified to the main branches):</p>
+
+<ul>
+<li><code>Entity</code> — position, velocity, rotation, bounding box, collisions, dimension tracking, and save data. Direct non-living subclasses include dropped items, arrows, falling blocks, boats, and minecarts.
+  <ul>
+  <li><code>LivingEntity</code> — health, damage, armor, status effects, attributes, and equipment slots. Note that <code>ArmorStand</code> sits here so it inherits damage and equipment behavior without being an AI mob.
+    <ul>
+    <li><code>Mob</code> — autonomous creatures with AI hooks, navigation, look/jump controls, and leashing.
+      <ul>
+      <li><code>PathfinderMob</code> — mobs that navigate terrain around walls and cliffs.
+        <ul>
+        <li><code>AgeableMob</code> &rarr; <code>Animal</code> (<code>Chicken</code>, cow, sheep, pig)</li>
+        <li><code>AbstractVillager</code> &rarr; <code>Villager</code>, wandering trader</li>
+        <li><code>Monster</code> (zombies, skeletons, creepers)</li>
+        </ul>
+      </li>
+      </ul>
+    </li>
+    <li><code>Player</code> (<code>net.minecraft.world.entity.player.Player</code>) — branches straight off <code>LivingEntity</code>, <em>not</em> <code>Mob</code>, because players are controlled by input rather than AI.
+      <ul>
+      <li><code>ServerPlayer</code> (<code>net.minecraft.server.level.ServerPlayer</code>) — server-side player with network connection, open menu tracking, advancements, and dimension-transfer logic.</li>
+      <li><code>LocalPlayer</code> (<code>net.minecraft.client.player.LocalPlayer</code>) — client-side player handling keyboard input, local movement prediction, and camera integration.</li>
+      </ul>
+    </li>
+    </ul>
+  </li>
+  </ul>
+</li>
+</ul>
+
+<p>That final split produces one of the most common modded crash messages when a mod skips a logical-side check:</p>
+
+<pre><code>java.lang.ClassCastException: class net.minecraft.client.player.LocalPlayer
+    cannot be cast to class net.minecraft.server.level.ServerPlayer</code></pre>
+
+<p>When a method receives a parameter typed as <code>Player</code>, dynamic dispatch hands it a <code>LocalPlayer</code> on the logical client and a <code>ServerPlayer</code> on the logical server. Casting directly to <code>ServerPlayer</code> without checking <code>!level.isClientSide()</code> (or checking <code>instanceof ServerPlayer sp</code>) throws immediately on the client—even in single-player.</p>
+
+<h2>Synced entity data</h2>
+<p>Because each loaded entity has a server instance simulating it and a client instance rendering it, the server has to push state changes across the network. Sending every field of every mob on every tick would quickly saturate bandwidth, so Minecraft separates server-only fields from <strong>synced entity data</strong>.</p>
+<p><code>SynchedEntityData</code> (<code>net.minecraft.network.syncher.SynchedEntityData</code>) is a small table of typed entries attached to each <code>Entity</code>, keyed by static <code>EntityDataAccessor</code> handles defined on the entity class. Whenever the server updates one of those values—for example, a sheep becoming sheared, an entity catching fire, a creeper swelling, or a villager's profession changing—the table marks that entry dirty and sends just the changed entries to clients tracking that entity.</p>
+<p>Things the client does not need to draw stay strictly on the server: exact A* pathfinding waypoints, breeding cooldowns, trade restock timers, loot tables, and AI memories. If you ever see a modded bug where a creature's animation or texture stays stuck on its default appearance even though its real server behavior changed (for example, a tamed mob behaving tamed while rendering wild), the usual cause is a field mutated on the server without being mirrored through <code>SynchedEntityData</code> or a custom network packet.</p>
+
+<h2>Two AI systems: goals and brains</h2>
+<p>Minecraft contains two completely different AI architectures running side by side across vanilla mobs.</p>
+<h3>The goal system</h3>
+<p>Classic mobs—chickens, cows, sheep, zombies, skeletons—use <code>GoalSelector</code> (<code>net.minecraft.world.entity.ai.goal.GoalSelector</code>). A mob registers a prioritized list of small task objects (goals), such as <code>MeleeAttackGoal</code>, <code>WaterAvoidingRandomStrollGoal</code>, or <code>AvoidEntityGoal</code>. Each tick, the selector checks which goals want to run, resolves conflicts using control flags (move, look, jump), and runs the highest-priority compatible tasks. Goals are simple, compact, and cheap when a mob is standing idle in a pen.</p>
+<h3>The brain system</h3>
+<p>Starting with villagers in 1.14 and expanding to piglins, axolotls, wardens, and allays, Mojang introduced the <code>Brain</code> system (<code>net.minecraft.world.entity.ai.brain.Brain</code>). Instead of polling isolated goals, a brain coordinates three pieces:</p>
+<ul>
+<li><strong>Memories (<code>MemoryModuleType</code>):</strong> typed short-term facts the mob remembers—its bed position, workstation, recent attacker, nearby visible items, or last gossip time.</li>
+<li><strong>Sensors (<code>Sensor</code>):</strong> periodic scanners that inspect the surrounding world (nearby players, hostiles, dropped items, points of interest) and write results into memories.</li>
+<li><strong>Tasks and activities:</strong> behaviors enabled only when the mob's current schedule/activity (such as work, meet, sleep, or panic) and required memory conditions match.</li>
+</ul>
+<p>Brains make richer routines possible, but they cost substantially more CPU time than classic goals. That explains why a packed villager trading hall drags down MSPT far faster than an equally packed chicken pen: even boxed behind a single lectern, villagers periodically run world sensors, search nearby points of interest (beds, bells, job sites), run gossip/panic checks, and attempt pathfinding queries over terrain—all on the single <code>Server thread</code>. When pathfinding fails to find a valid route to a blocked workstation or bed, mobs often retry repeatedly on later ticks, multiplying the cost.</p>
+
+<h2>Entity ticking and section storage</h2>
+<p>Scanning every entity in the entire dimension every time a player swings a sword or an arrow checks collision would be painfully slow. Since Minecraft 1.17/1.18, the server partitions entities spatially using <code>PersistentEntitySectionManager</code> and <code>EntitySectionStorage</code>.</p>
+<p>Just like blocks, entities are bucketed into 16&times;16&times;16 <code>EntitySection</code> cubes indexed by chunk and vertical section coordinates. Collision checks and explosion queries inspect only the sections overlapping the affected bounding box. Meanwhile, the manager watches chunk loading status (covered in module 9): only entities inside <em>entity-ticking</em> chunks enter the active <code>entityTickList</code> iterated during <code>ServerLevel#tick</code>. Entities sitting in border chunks outside simulation distance remain loaded in memory without burning tick time.</p>
+<p>When a modded entity crashes during its tick, Minecraft enriches the crash report with an <code>-- Entity being ticked --</code> section listing its entity ID, exact world coordinates, and name—giving you enough information to remove the stuck entity (or delete its chunk if the world crashes instantly on load).</p>
+
+<h2>Inventories, menus, and screens</h2>
+<p>Opening a chest, furnace, or modded machine coordinates four classes across both logical sides so the server remains in charge of every item:</p>
+
+<table>
+<thead><tr><th>Class</th><th>Logical side</th><th>Responsibility</th></tr></thead>
+<tbody>
+<tr><td><code>Container</code> (interface)</td><td>Server (and client mirror)</td><td>Raw array-like storage of <code>ItemStack</code> slots (<code>getItem</code>, <code>setItem</code>, <code>getContainerSize</code>). Implemented by chests, furnaces, and player inventories.</td></tr>
+<tr><td><code>Slot</code></td><td>Shared (menu)</td><td>Connects one index in a <code>Container</code> to an <code>(x, y)</code> pixel position and enforces rules such as <code>mayPlace(ItemStack)</code> (for example, allowing only fuel into a furnace's fuel slot).</td></tr>
+<tr><td><code>AbstractContainerMenu</code></td><td>Server-authoritative, mirrored on client</td><td>Owns the open window's <code>Slot</code> list, shift-click logic (<code>quickMoveStack</code>), range validation (<code>stillValid</code>), and synced integer fields (<code>ContainerData</code>, such as furnace burn progress).</td></tr>
+<tr><td><code>AbstractContainerScreen&lt;T&gt;</code></td><td>Logical client only</td><td>Draws the GUI background, labels, and progress bars, and translates mouse clicks/keystrokes into network packets sent to the server menu.</td></tr>
+</tbody>
+</table>
+
+<p>When you click a slot inside a chest screen, the client sends a click packet describing the slot index and action—not a command saying "give me 64 diamonds." The server runs the matching click logic on its <code>AbstractContainerMenu</code>, validates that the container is still in range and the slot allows the move, updates the real <code>Container</code>, and syncs any resulting differences back to the client. If a mod accidentally updates an inventory only on the client, or if lag/desync causes client and server slot rules to disagree, the item briefly flickers into your cursor and snaps back—a classic "ghost item."</p>
+<p>On NeoForge (including Create on 1.21.1), mods often store machine inventories behind capability handlers such as <code>IItemHandler</code> rather than implementing vanilla's <code>Container</code> directly, which allows hoppers and pipes from different mods to interact consistently. Module 14b revisits NeoForge capabilities.</p>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>You are reading a stack trace from a modded single-player world: <code>LocalPlayer cannot be cast to class ServerPlayer</code>. Why does this crash happen even though the integrated server is running on your own PC?</li>
+<li>A custom mob added by a mod has a boolean flag <code>isCharging</code> that turns true on the server and makes it lunge at players. Players report that the mob lunges correctly but never switches to its charging texture. Which system was likely omitted?</li>
+<li>A base contains 250 passive sheep in a pasture and runs at 14 ms MSPT. Later, a player builds a trading hall with 40 villagers and job sites inside the same simulation distance, and MSPT jumps to 34 ms. Why can 40 villagers cost more than 250 sheep?</li>
+<li>Why does <code>Player</code> extend <code>LivingEntity</code> directly instead of <code>Mob</code>, while <code>ArmorStand</code> also extends <code>LivingEntity</code>?</li>
+<li>When a player shift-clicks coal into a furnace, which class decides whether the coal is allowed in the fuel slot, and which class actually draws the updated stack in the player's window?</li>
+</ol>
+
+<h2>Exercises</h2>
+<ol class="exercises">
+<li><p>Open a Creative superflat test world in your Fabulously Optimized 26.3 instance. Press <code>F3</code> (enabling the entity counter via <code>F3 + F6</code> if hidden) and <code>F3 + 2</code> to watch MSPT. Record the baseline entity count and MSPT with nothing spawned.</p></li>
+<li><p>Build a small fenced pen and spawn 300 chickens inside it (using a command such as <code>/summon minecraft:chicken</code> inside a quick loop or repeating command block). Let them settle for 20 seconds, then run <code>/tick query</code> and note the average, p95, and p99 MSPT.</p></li>
+<li><p>Remove the chickens (<code>/kill @e[type=minecraft:chicken]</code>), then build a row of 50 enclosed cells with one villager and one job site block (such as a lectern or smithing table) each—plus a few unreachable job sites behind walls if you want to trigger failed pathfinding. Run <code>/tick query</code> after 20 seconds and compare the MSPT per entity against the chickens. Delete the test world when finished.</p></li>
+</ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://minecraft.wiki/w/Entity">Entity</a> (Minecraft Wiki). Reference for entity categories, NBT fields, collision, and tick rules across Java Edition.</li>
+<li><a href="https://minecraft.wiki/w/Mob_AI">Mob AI</a> (Minecraft Wiki). Overview of pathfinding, goal priorities, and brain-driven mob behaviors.</li>
+<li><a href="https://docs.fabricmc.net/develop/entities/first-entity">Creating an Entity | Fabric Documentation</a> (Fabric). Concrete walkthrough of registering a custom mob, attributes, and renderer on modern Fabric.</li>
+<li><a href="https://docs.neoforged.net/docs/entities/">Entities | NeoForged docs</a> (NeoForged). Covers the entity hierarchy and synced data patterns used on 1.21.1 NeoForge.</li>
+<li><a href="https://docs.neoforged.net/docs/1.21.1/gui/menus/">Menus | NeoForged docs</a> (NeoForged). Details how <code>AbstractContainerMenu</code>, <code>Slot</code>, and client screens synchronize inventories.</li>
+</ul>
+<p class="search-terms">Search terms: <span>SynchedEntityData EntityDataAccessor Minecraft</span>, <span>PersistentEntitySectionManager EntitySectionStorage</span>, <span>Minecraft GoalSelector vs Brain MemoryModuleType</span>, <span>Entity being ticked crash report</span></p>
+
+</main>
+</body>
+</html>

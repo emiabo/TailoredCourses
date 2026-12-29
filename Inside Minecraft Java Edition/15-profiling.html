@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Profiling performance · Inside Minecraft Java Edition</title>
+<link rel="stylesheet" href="course.css">
+<script src="course-data.js" defer></script>
+<script src="course.js" defer></script>
+</head>
+<body data-module="profiling">
+<nav class="course-map" aria-label="Course progress"></nav>
+<main class="module">
+<h1><span class="num">15</span> Profiling performance</h1>
+
+<p>Guessing why modded Minecraft runs slowly wastes hours because dozens of unrelated systems produce the same surface symptom—stuttering or sluggish response. Profiling replaces guesswork with measurements showing which thread, method, and mod actually consumed the time.</p>
+
+<h2>First question: client frame rate or server tick rate?</h2>
+<p>Before installing any profiler, identify which loop is falling behind. As you saw in module 6, Minecraft runs a 20 Hz simulation loop (the server tick, budgeted at 50 ms per tick) separately from the variable-rate render loop. Both loops run inside your game process during single-player via the integrated server.</p>
+
+<p>Open the F3 debug screen and toggle the performance graphs with <code>F3+2</code>. On a single-player world, <code>F3+2</code> shows both frame time and server tick time. Watch how the world behaves while the slowdown happens:</p>
+
+<table>
+<thead><tr><th>Symptom</th><th>F3 signal</th><th>Primary loop</th></tr></thead>
+<tbody>
+<tr><td>Camera rotation feels choppy or blurry, but mobs and pistons keep pace.</td><td>High frame time / low FPS; server MSPT stays well under 50 ms.</td><td><code>Render thread</code> (client rendering, chunk rebuilds, GPU driver)</td></tr>
+<tr><td>Camera rotates smoothly, but mobs teleport, blocks pop back after breaking, and furnaces crawl.</td><td>High FPS; server MSPT approaches or exceeds 50 ms, or TPS drops below 20.</td><td><code>Server thread</code> (entities, block entities, chunk loading, generation)</td></tr>
+<tr><td>Everything freezes completely for a fraction of a second to several seconds, then resumes.</td><td>A single huge spike on both frame-time and tick-time graphs.</td><td>Garbage collection (module 3), disk autosave, or a blocking mod call</td></tr>
+</tbody>
+</table>
+
+<p>F3 also has a built-in pie chart opened with <code>F3+1</code>, where pressing digits <code>0–9</code> drills into vanilla profiler categories such as <code>tick</code>, <code>entities</code>, or <code>blockEntities</code>. It is useful for a ten-second sanity check, but it only measures sections Mojang explicitly instrumented. To see individual mod methods and stack traces, you need a sampling profiler.</p>
+
+<h2>Measuring with spark</h2>
+<p>A <strong>sampling profiler</strong> pauses or inspects a thread at fixed intervals (for example, every few milliseconds) and records its current call stack. Aggregating thousands of samples approximates where time was spent with far less overhead than recording every method call. For Minecraft, the standard sampling profiler is <strong>spark</strong>, available for Fabric and NeoForge.</p>
+
+<p>Fabulously Optimized focuses on rendering and vanilla-parity mods and does not bundle spark by default, so add the Fabric build matching your Minecraft version to your instance's <code>mods/</code> folder when diagnosing performance. On NeoForge 1.21.1, add the NeoForge build of spark to your Create instance.</p>
+
+<p>Spark exposes different command prefixes depending on which side it inspects:</p>
+<ul>
+<li><code>/spark</code> targets the server (in single-player, the integrated server) and requires operator permissions.</li>
+<li><code>/sparkc</code> (alias <code>/sparkclient</code>) targets the client process, including the <code>Render thread</code>.</li>
+</ul>
+
+<p>Start with the lightweight status commands before capturing a full profile:</p>
+<ul>
+<li><code>/spark tps</code> prints TPS, MSPT, and CPU usage. (Note that <code>/sparkc tps</code> on a client is rarely informative for rendering lag; use a profiler capture on the <code>Render thread</code> instead.)</li>
+<li><code>/spark health</code> (or <code>/spark healthreport</code>) summarizes TPS, CPU, memory, and disk usage; <code>/spark health show --memory</code> inspects memory pools in more detail.</li>
+<li><code>/spark gc</code> reports garbage collection activity so you can separate GC pauses from simulation work.</li>
+<li><code>/spark tickmonitor --threshold-tick 50</code> prints ticks that exceed your millisecond budget as they happen, helping you confirm whether lag is steady or spiky.</li>
+</ul>
+
+<p>When you are ready to capture call stacks, run the profiler while the slowdown is actively occurring:</p>
+
+<pre><code># Profile the integrated or dedicated server thread for 60 seconds
+/spark profiler start --timeout 60
+
+# Capture only slow ticks (filters out idle time and normal ticks)
+/spark profiler start --only-ticks-over 100 --timeout 300
+
+# Profile the client render thread when FPS is low
+/sparkc profiler start --timeout 60
+
+# Profile memory allocations instead of CPU time
+/spark profiler start --alloc --interval 524288</code></pre>
+
+<p>The <code>--only-ticks-over</code> flag is essential for intermittent stutters. During a normal tick that finishes in 15 ms, the server thread spends the remaining 35 ms sleeping; averaging good and bad ticks together buries a rare 400 ms spike. Filtering by tick duration keeps only the offending ticks.</p>
+
+<p>If you stop manually with <code>/spark profiler stop</code>, spark uploads the recording to its web service and prints a link to view it at <code>spark.lucko.me</code>. If you prefer not to upload data—for example, when inspecting a private server or working offline—pass <code>--save-to-file</code>:</p>
+
+<pre><code>/spark profiler stop --save-to-file</code></pre>
+
+<p>Spark writes a binary <code>.sparkprofile</code> file into its config/data folder (on plugins/servers typically <code>plugins/spark/profiles/</code>; check the path spark prints in chat on Fabric and NeoForge). Drag and drop that file onto <code>spark.lucko.me</code> to render the call tree and flame graph locally in your browser. If an upload ever fails, spark automatically falls back to saving the file locally.</p>
+
+<aside class="note">
+<p>Spark's allocation profiler (<code>--alloc</code>) tracks which code allocates memory fast enough to trigger GC pauses, tying directly back to module 3. It runs on spark's async-profiler engine, which supports Linux and macOS but not Windows. On Windows, record allocation with JDK Flight Recorder instead (see below) and read it with <code>jfr view allocation-by-site</code>.</p>
+</aside>
+
+<h2>Reading call trees and flame graphs</h2>
+<p>A spark profile offers two views of the same sampled stacks: a collapsible <strong>call tree</strong> (top-down text list) and a <strong>flame graph</strong> (stacked horizontal bars). Both rely on the same pair of numbers:</p>
+<ul>
+<li><strong>Total (inclusive) time:</strong> the percentage of samples where a method appeared <em>anywhere</em> on the call stack—either executing directly or waiting for a method it called. <code>MinecraftServer.tickServer</code> will sit near 100% of server work simply because it is the outer loop.</li>
+<li><strong>Self (exclusive) time:</strong> the percentage of samples where a method was at the <em>very top</em> of the stack, executing its own instructions rather than delegating to a callee.</li>
+</ul>
+
+<p>To find the cause of lag, follow the <strong>hot path</strong>: start at the root of the thread (<code>MinecraftServer.tickServer</code> for server lag) and step into the widest child bar—the one with the highest total time—until either a single frame holds high self time or the time splits cleanly across recognizable mod methods. Watch for the first frame belonging to a mod's package (for example, <code>com.simibubi.create</code> instead of <code>net.minecraft</code>). Remember that a mod can still be the culprit even when the leaf frame is vanilla code: if a mod triggers thousands of block updates or pathfinding calls, the hot leaf sits inside <code>net.minecraft</code> while the mod sits higher in the stack.</p>
+
+<p>The interactive diagram below is an illustrative sample of a <code>Server thread</code> flame graph from a lagging modded world (not a recording from your machine). Width represents total time spent in that method and everything it called; vertical position shows the call stack, with callers above callees (an icicle orientation, matching the call-tree direction). Click any frame to zoom in and see its share of the selected subtree.</p>
+
+<figure class="widget" id="widget-flame">
+<style>
+#widget-flame {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 0.9rem;
+  max-width: 42rem;
+  width: 100%;
+  box-sizing: border-box;
+  font-size: 0.85rem;
+}
+#widget-flame .wf-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+#widget-flame .wf-label {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+#widget-flame .wf-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  margin-bottom: 0.65rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.75rem;
+}
+#widget-flame .wf-crumb {
+  background: var(--code-bg);
+  color: var(--text);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  padding: 0.15rem 0.45rem;
+  cursor: pointer;
+  font: inherit;
+}
+#widget-flame .wf-crumb:hover,
+#widget-flame .wf-crumb:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+}
+#widget-flame .wf-crumb[aria-current="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+#widget-flame .wf-sep {
+  color: var(--muted);
+  user-select: none;
+}
+#widget-flame .wf-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-x: auto;
+  padding-bottom: 0.25rem;
+}
+#widget-flame .wf-row {
+  position: relative;
+  height: 1.75rem;
+  width: 100%;
+  min-width: 24rem;
+}
+#widget-flame .wf-frame {
+  position: absolute;
+  top: 0;
+  height: 1.65rem;
+  box-sizing: border-box;
+  border: 1px solid var(--bg);
+  border-radius: 2px;
+  padding: 0 0.35rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: left;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.72rem;
+  line-height: 1.55rem;
+  cursor: pointer;
+  color: var(--text);
+  background: var(--accent-soft);
+}
+#widget-flame .wf-frame[data-kind="mod"] {
+  background: color-mix(in srgb, var(--warn) 32%, var(--surface));
+}
+#widget-flame .wf-frame[data-kind="hot"] {
+  background: color-mix(in srgb, var(--accent) 34%, var(--surface));
+}
+#widget-flame .wf-frame[data-kind="dim"] {
+  opacity: 0.45;
+}
+#widget-flame .wf-frame[data-kind="selected"] {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  font-weight: 600;
+}
+#widget-flame .wf-frame:hover,
+#widget-flame .wf-frame:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+  z-index: 2;
+}
+#widget-flame .wf-detail {
+  margin-top: 0.65rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--rule);
+  font-size: 0.8rem;
+  color: var(--text);
+  min-height: 2.5rem;
+}
+#widget-flame .wf-detail code {
+  word-break: break-word;
+}
+#widget-flame .wf-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+  margin-top: 0.45rem;
+}
+#widget-flame .wf-swatch {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 2px;
+  vertical-align: -1px;
+  margin-right: 0.25rem;
+  border: 1px solid var(--rule);
+}
+#widget-flame figcaption {
+  margin-top: 0.6rem;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+</style>
+<div class="wf-header">
+  <span class="wf-label">Illustrative sample: <code>Server thread</code> · 4,000 samples (simplified Mojang-mapped names)</span>
+  <button type="button" class="wf-crumb" id="wf-reset">Reset zoom</button>
+</div>
+<nav class="wf-crumbs" aria-label="Flame graph zoom path"></nav>
+<div class="wf-chart" role="group" aria-label="Sample flame graph"></div>
+<div class="wf-detail" aria-live="polite"></div>
+<div class="wf-legend">
+  <span><span class="wf-swatch" style="background: var(--accent-soft);"></span>Vanilla (<code>net.minecraft</code>)</span>
+  <span><span class="wf-swatch" style="background: color-mix(in srgb, var(--warn) 32%, var(--surface));"></span>Mod package (<code>com.simibubi.create</code>)</span>
+  <span><span class="wf-swatch" style="background: color-mix(in srgb, var(--accent) 34%, var(--surface));"></span>High self time</span>
+</div>
+<figcaption>Click any bar to zoom into that call path, then use the breadcrumb or Reset zoom to step back out.</figcaption>
+</figure>
+<script>
+(() => {
+  const root = document.getElementById("widget-flame");
+  const crumbsEl = root.querySelector(".wf-crumbs");
+  const chartEl = root.querySelector(".wf-chart");
+  const detailEl = root.querySelector(".wf-detail");
+  const resetBtn = root.querySelector("#wf-reset");
+
+  // Illustrative sample profile; class/method names reflect Mojang-mapped conventions.
+  const data = {
+    name: "MinecraftServer.tickServer",
+    samples: 4000,
+    kind: "vanilla",
+    note: "Root server tick loop (20 Hz target, 50 ms budget).",
+    children: [
+      {
+        name: "ServerLevel.tick",
+        samples: 3560,
+        kind: "vanilla",
+        note: "Per-dimension tick: chunks, block entities, scheduled ticks, entities.",
+        children: [
+          {
+            name: "EntityTickList.forEach",
+            samples: 2040,
+            kind: "vanilla",
+            note: "Iterates all entities in entity-ticking chunks.",
+            children: [
+              {
+                name: "Level.guardEntityTick",
+                samples: 1960,
+                kind: "vanilla",
+                note: "Safety wrapper that isolates per-entity tick exceptions.",
+                children: [
+                  {
+                    name: "Mob.serverAiStep",
+                    samples: 1120,
+                    kind: "vanilla",
+                    note: "Goal and navigation updates for mobs.",
+                    children: [
+                      {
+                        name: "GoalSelector.tick",
+                        samples: 620,
+                        kind: "vanilla",
+                        note: "Evaluates active AI goals for crowded pens.",
+                        children: [
+                          {
+                            name: "PathNavigation.tick",
+                            samples: 490,
+                            kind: "hot",
+                            note: "High self time: repeated pathfinding for blocked mobs.",
+                            children: []
+                          }
+                        ]
+                      },
+                      {
+                        name: "Villager.customServerAiStep",
+                        samples: 420,
+                        kind: "vanilla",
+                        note: "Brain sensor and behavior updates (trading hall).",
+                        children: [
+                          {
+                            name: "Brain.tick",
+                            samples: 390,
+                            kind: "hot",
+                            note: "Periodic memory/POI scans across nearby job sites.",
+                            children: []
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    name: "AbstractContraptionEntity.tick",
+                    samples: 560,
+                    kind: "mod",
+                    note: "Create moving contraption entity (illustrative package path).",
+                    children: [
+                      {
+                        name: "ContraptionCollider.collideEntities",
+                        samples: 460,
+                        kind: "mod",
+                        note: "Tests entities against moving contraption block shapes.",
+                        children: []
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            name: "ServerChunkCache.tick",
+            samples: 920,
+            kind: "vanilla",
+            note: "Manages loaded chunks, chunk ticking, and spawning.",
+            children: [
+              {
+                name: "ChunkMap.tick",
+                samples: 440,
+                kind: "vanilla",
+                note: "Chunk loading tickets, unloads, and tracking updates.",
+                children: [
+                  {
+                    name: "ChunkMap.scheduleChunkGeneration",
+                    samples: 310,
+                    kind: "hot",
+                    note: "Work handed off while exploring new terrain.",
+                    children: []
+                  }
+                ]
+              },
+              {
+                name: "ServerLevel.tickChunk",
+                samples: 420,
+                kind: "vanilla",
+                note: "Random ticks, precipitation, and fluid updates.",
+                children: []
+              }
+            ]
+          },
+          {
+            name: "Level.tickBlockEntities",
+            samples: 540,
+            kind: "vanilla",
+            note: "Runs ticking block entities (hoppers, furnaces, machines).",
+            children: [
+              {
+                name: "HopperBlockEntity.pushItemsTick",
+                samples: 310,
+                kind: "hot",
+                note: "Frequent inventory scans from unlocked hopper lines.",
+                children: []
+              },
+              {
+                name: "KineticBlockEntity.tick",
+                samples: 180,
+                kind: "mod",
+                note: "Create kinetic block entity updates (illustrative).",
+                children: []
+              }
+            ]
+          }
+        ]
+      },
+      {
+        name: "ServerConnectionListener.tick",
+        samples: 260,
+        kind: "vanilla",
+        note: "Processes incoming packets and keeps connections alive.",
+        children: []
+      },
+      {
+        name: "MinecraftServer.autoSave",
+        samples: 180,
+        kind: "hot",
+        note: "Periodic world save flushes to region files.",
+        children: []
+      }
+    ]
+  };
+
+  function selfSamples(node) {
+    const childSum = node.children.reduce((acc, c) => acc + c.samples, 0);
+    return Math.max(0, node.samples - childSum);
+  }
+
+  function findPath(node, target, path) {
+    if (node === target) return path.concat(node);
+    for (const child of node.children) {
+      const found = findPath(child, target, path.concat(node));
+      if (found) return found;
+    }
+    return null;
+  }
+
+  let focus = data;
+  let hovered = null;
+
+  function renderDetail(node) {
+    const totalPct = ((node.samples / data.samples) * 100).toFixed(1);
+    const focusPct = ((node.samples / focus.samples) * 100).toFixed(1);
+    const self = selfSamples(node);
+    const selfPct = ((self / data.samples) * 100).toFixed(1);
+    detailEl.innerHTML =
+      "<code>" + node.name + "</code> — " +
+      "total: <strong>" + totalPct + "%</strong> of root" +
+      (focus !== data ? " (" + focusPct + "% of zoom)" : "") +
+      ", self: <strong>" + selfPct + "%</strong> (" + self + " samples). " +
+      node.note;
+  }
+
+  function render() {
+    const path = findPath(data, focus, []);
+    crumbsEl.innerHTML = "";
+    path.forEach((node, idx) => {
+      if (idx > 0) {
+        const sep = document.createElement("span");
+        sep.className = "wf-sep";
+        sep.textContent = "›";
+        crumbsEl.appendChild(sep);
+      }
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "wf-crumb";
+      btn.textContent = node.name.split(".").pop();
+      if (idx === path.length - 1) btn.setAttribute("aria-current", "true");
+      btn.addEventListener("click", () => {
+        focus = node;
+        hovered = null;
+        render();
+      });
+      crumbsEl.appendChild(btn);
+    });
+
+    // Build rows: ancestors of focus span 100% width; descendants split proportionally.
+    const rows = [];
+    for (let i = 0; i < path.length - 1; i++) {
+      rows.push([{ node: path[i], left: 0, width: 100, dimmed: true }]);
+    }
+
+    const focusDepth = rows.length;
+    function placeSubtree(node, depth, left, width) {
+      if (!rows[depth]) rows[depth] = [];
+      rows[depth].push({ node, left, width, dimmed: false, selected: node === focus });
+      let cursor = left;
+      const denom = node.samples || 1;
+      for (const child of node.children) {
+        const cw = (child.samples / denom) * width;
+        placeSubtree(child, depth + 1, cursor, cw);
+        cursor += cw;
+      }
+    }
+    placeSubtree(focus, focusDepth, 0, 100);
+
+    chartEl.innerHTML = "";
+    rows.forEach((rowItems) => {
+      const rowEl = document.createElement("div");
+      rowEl.className = "wf-row";
+      rowItems.forEach((item) => {
+        if (item.width < 1.2) return;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "wf-frame";
+        if (item.dimmed) {
+          btn.dataset.kind = "dim";
+        } else if (item.selected) {
+          btn.dataset.kind = "selected";
+        } else if (item.node.kind === "mod") {
+          btn.dataset.kind = "mod";
+        } else if (item.node.kind === "hot") {
+          btn.dataset.kind = "hot";
+        }
+        btn.style.left = item.left + "%";
+        btn.style.width = item.width + "%";
+        const pct = ((item.node.samples / data.samples) * 100).toFixed(1);
+        btn.textContent = item.node.name + " (" + pct + "%)";
+        btn.title = item.node.name + " — " + pct + "% of root";
+        btn.addEventListener("click", () => {
+          focus = item.node;
+          hovered = null;
+          render();
+        });
+        btn.addEventListener("mouseenter", () => {
+          hovered = item.node;
+          renderDetail(hovered);
+        });
+        btn.addEventListener("focus", () => {
+          hovered = item.node;
+          renderDetail(hovered);
+        });
+        btn.addEventListener("mouseleave", () => {
+          hovered = null;
+          renderDetail(focus);
+        });
+        rowEl.appendChild(btn);
+      });
+      chartEl.appendChild(rowEl);
+    });
+
+    renderDetail(hovered || focus);
+  }
+
+  resetBtn.addEventListener("click", () => {
+    focus = data;
+    hovered = null;
+    render();
+  });
+
+  render();
+})();
+</script>
+
+<h2>JFR and JDK Mission Control</h2>
+<p>Spark is convenient inside Minecraft, but you also have a profiler built directly into the JVM: <strong>JDK Flight Recorder</strong> (JFR), introduced to OpenJDK by JEP 328. It runs at low overhead even without installing any mod, and it records JVM internals—garbage collection pauses, safepoints, thread states, and memory allocation—that a Java-level stack sampler alone cannot always distinguish.</p>
+
+<p>With the game running, find its process ID with <code>jps -l</code>, start a 60-second recording, and open the resulting <code>.jfr</code> file in JDK Mission Control (JMC) or summarize it from the terminal with <code>jfr</code>:</p>
+
+<pre><code>jps -l
+jcmd &lt;pid&gt; JFR.start duration=60s filename=mc-profile.jfr
+jfr summary mc-profile.jfr</code></pre>
+
+<p>JFR uses the JVM's view of loaded classes, so in Minecraft 26.3 (which is unobfuscated) method names appear directly as Mojang names. NeoForge 1.21.1 also runs with Mojang names, so your Create instance reads the same way; vanilla or Fabric on 1.21.11 and older shows obfuscated or intermediary names that you map back as described in module 13. JMC is especially useful when spark reports little CPU time inside game code yet the game still stutters, because JMC surfaces safepoint pauses and GC phases directly on a timeline.</p>
+
+<h2>Usual culprits and their profile signatures</h2>
+<p>Most Minecraft lag traces back to a short list of patterns. Recognizing their call paths saves time when reading a real profile:</p>
+
+<table>
+<thead><tr><th>Culprit</th><th>Typical thread &amp; signature</th><th>What is happening</th></tr></thead>
+<tbody>
+<tr><td>Entity crowding &amp; pathfinding</td><td><code>Server thread</code>: wide bar under <code>Level.guardEntityTick</code> → <code>Mob.serverAiStep</code> → <code>GoalSelector.tick</code> / <code>PathNavigation.tick</code> (or <code>Brain.tick</code> for villagers).</td><td>Too many mobs or villagers testing collisions, sensors, and paths every tick.</td></tr>
+<tr><td>Hoppers &amp; ticking block entities</td><td><code>Server thread</code>: <code>Level.tickBlockEntities</code> → <code>HopperBlockEntity.pushItemsTick</code> or mod block entity tickers.</td><td>Large unlocked hopper lines or dense automated machines polling inventories every tick.</td></tr>
+<tr><td>Chunk generation</td><td><code>Server thread</code> waiting on or scheduling via <code>ChunkMap</code>, plus busy worker threads running noise/feature placement.</td><td>Exploring ungenerated terrain faster than workers can produce chunks; pre-generation avoids this during play.</td></tr>
+<tr><td>Redstone &amp; block updates</td><td><code>Server thread</code>: recursive neighbor updates and scheduled ticks.</td><td>Fast redstone clocks updating large dust networks or piston arrays continuously.</td></tr>
+<tr><td>Garbage collection pauses</td><td>No single Minecraft method dominates; instead, spikes correlate with <code>/spark gc</code> counts or JMC GC events.</td><td>Allocation rate too high or heap sized poorly (module 3). Confirm with <code>--alloc</code>, or JFR on Windows.</td></tr>
+<tr><td>Create contraptions</td><td><code>Server thread</code>: <code>AbstractContraptionEntity.tick</code> and <code>ContraptionCollider</code>; client: Flywheel/visual update frames.</td><td>Moving structures checking entity collisions and syncing/rendering large block assemblies (module 17b).</td></tr>
+<tr><td>Chunk rebuilds &amp; block entity renderers</td><td><code>Render thread</code> (<code>/sparkc</code>): chunk upload/rebuild work, or heavy block entity renderer drawing.</td><td>Frequent block updates forcing section remeshing, or too many signs, chests, and item frames drawn each frame (module 11).</td></tr>
+</tbody>
+</table>
+
+<h2>Benchmark discipline</h2>
+<p>A profile is only as trustworthy as the conditions under which you recorded it. Remember from module 3 that the JVM warms up via JIT compilation and the client compiles chunk meshes and caches models when you first enter a world. Follow four habits whenever you compare changes:</p>
+<ol>
+<li><strong>Same world, same spot, same view:</strong> stand at identical coordinates looking in the same direction, with the same render and simulation distances.</li>
+<li><strong>Warm up first:</strong> let the world sit loaded for a minute or two (and turn slowly once to finish initial chunk builds) before starting the recording.</li>
+<li><strong>Change one thing at a time:</strong> removing three mods at once tells you only that at least one of them mattered.</li>
+<li><strong>Record long enough to match the symptom:</strong> 30–60 seconds covers steady lag; intermittent spikes require <code>--only-ticks-over</code> or a longer window.</li>
+</ol>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>You walk into a busy base. Turning the camera feels smooth at 120 FPS, yet opening a chest takes two seconds and sheep move in jerky leaps. Which loop is behind, which spark command prefix should you run, and which thread should you inspect first?</li>
+<li>A server averages 18 MSPT, yet every 15 seconds it freezes for half a second. Explain why a plain <code>/spark profiler start --timeout 60</code> recording hides the cause, and write the command flag that fixes it.</li>
+<li>In a flame graph, <code>ServerLevel.tick</code> shows 89% total time and 0.4% self time. A friend concludes that <code>ServerLevel.tick</code> itself needs optimizing. Explain why that conclusion is wrong and what to look at instead.</li>
+<li>Your <code>/sparkc</code> profile shows <code>net.minecraft</code> rendering methods at the leaves, yet the lag disappears when you remove one decorative mod. How can a mod cause high CPU time inside vanilla leaf methods?</li>
+<li>You replace your JVM garbage collection flags and remove two chunk-loading mods at the same time, and MSPT drops from 44 ms to 28 ms. What can you conclude, and how would you redesign the test?</li>
+</ol>
+
+<h2>Exercises</h2>
+<ol class="exercises">
+<li><p>In a copy of your Fabulously Optimized 26.3 instance (never your main world), add the matching Fabric build of <strong>spark</strong>. Create a creative test world, spawn roughly 200 mobs into a small walled pen, wait 60 seconds for warm-up, and run <code>/spark profiler start --timeout 60</code>. Open the resulting report (or save it locally with <code>--save-to-file</code> and drag it into <code>spark.lucko.me</code>) and identify the top three contributors on the <code>Server thread</code> by total and self time.</p></li>
+<li><p>While standing next to that same pen with F3+2 open, record a second profile using <code>/sparkc profiler start --timeout 60</code> while rotating the camera slowly. Compare the hot path on the <code>Render thread</code> with the server profile.</p></li>
+<li><p>Capture a 30-second JDK Flight Recorder file from the running game using <code>jps -l</code> and <code>jcmd &lt;pid&gt; JFR.start duration=30s filename=test.jfr</code>, then run <code>jfr summary test.jfr</code> to see the event counts (including GC and execution samples).</p></li>
+</ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://spark.lucko.me/docs/Command-Usage">Command Usage</a> (spark docs). Complete reference for <code>/spark</code> and <code>/sparkc</code> subcommands, flags, and permissions.</li>
+<li><a href="https://spark.lucko.me/docs/guides/Finding-lag-spikes">Finding the cause of lag spikes</a> (spark docs). Walkthrough of <code>tickmonitor</code> and <code>--only-ticks-over</code> for isolating intermittent freezes.</li>
+<li><a href="https://spark.lucko.me/docs/guides/The-tick-loop">The Tick Loop</a> (spark docs). Short diagrammed explanation of how the 50 ms tick budget and sleeping work.</li>
+<li><a href="https://www.brendangregg.com/flamegraphs.html">Flame Graphs</a> (Brendan Gregg). Origin and full explanation of flame graph layout, width semantics, and reading strategies.</li>
+<li><a href="https://docs.oracle.com/en/java/javase/21/docs/specs/man/jfr.html">The jfr Command</a> (Oracle Java SE 21 documentation). CLI flags for inspecting <code>.jfr</code> recordings without opening a GUI.</li>
+</ul>
+<p class="search-terms">Search terms: <span>spark profiler allocation mode</span>, <span>Minecraft F3+2 tick graph</span>, <span>JDK Mission Control JFR tutorial</span>, <span>async-profiler safepoint bias</span>, <span>icicle graph vs flame graph</span></p>
+
+</main>
+</body>
+</html>

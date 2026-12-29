@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forge's history and the NeoForge split · Inside Minecraft Java Edition</title>
+<link rel="stylesheet" href="course.css">
+<script src="course-data.js" defer></script>
+<script src="course.js" defer></script>
+</head>
+<body data-module="forge-history">
+<nav class="course-map" aria-label="Course progress"></nav>
+<main class="module">
+<h1><span class="num">S5</span> Forge's history and the NeoForge split</h1>
+
+<p>If you search for help with a Create crash on Minecraft 1.21.1, half the answers will say "Forge," refer to <code>mods.toml</code>, or link to 2022 forum posts that no longer match your files. Understanding how Forge evolved and why the team forked into NeoForge in 2023 lets you tell which advice still applies to your instance and which belongs to an older loader.</p>
+
+<h2>Early modding: ModLoader and Forge</h2>
+
+<p>In Minecraft's earliest versions (around 2010–2011), there was no mod loader at all. Players unpacked <code>minecraft.jar</code>, deleted its signature folder (<code>META-INF</code>), and overwrote vanilla <code>.class</code> files directly with a mod's edited copies. If two mods edited the same vanilla class, the second one erased the first and the game crashed.</p>
+
+<p><strong>Risugami's ModLoader</strong> was the first widely used solution to that problem. It provided a small set of shared hooks so multiple mods could register blocks, items, and recipes without clobbering the same base files. As mods grew more ambitious—adding fluid pipes, power networks, and complex machines—ModLoader's minimal hooks were no longer enough.</p>
+
+<p><strong>Minecraft Forge</strong> emerged in 2011 to fill that gap, and developer <strong>cpw</strong> soon built the <strong>Forge Mod Loader (FML)</strong> to handle mod discovery, dependency ordering, and loading separate from Forge's gameplay API. Unlike modern Fabric, Forge shipped as a large, batteries-included framework built on two key practices:</p>
+
+<ul>
+<li><strong>Patches plus hooks.</strong> Forge maintained a set of diffs applied directly to Mojang's decompiled code during build setup. Those patches inserted event hooks (for block breaking, entity spawning, ticking, rendering) and shared interfaces so mods could cooperate through Forge's event bus instead of patching raw vanilla methods themselves.</li>
+<li><strong>MCP and SRG mappings.</strong> Because Mojang obfuscated Java Edition, Forge relied on the community-maintained <strong>Mod Coder Pack (MCP)</strong> for readable developer names and <strong>SRG</strong> (Searge) names—stable numeric IDs like <code>m_6150_</code> and <code>f_41372_</code>—at runtime so compiled mods wouldn't break every time ProGuard scrambled symbols.</li>
+</ul>
+
+<p>From roughly Minecraft 1.2.5 through 1.12.2, Forge was the default foundation for almost every large content modpack.</p>
+
+<h2>The 1.13 rewrite and Fabric's arrival</h2>
+
+<p>In mid-2018, Mojang released Minecraft 1.13 ("The Update Aquatic"), which overhauled core internals: numeric block and item IDs were removed in favor of namespaced IDs ("The Flattening"), command parsing was rewritten, and LWJGL was upgraded to version 3. Those changes invalidated large parts of FML and Forge's patch base, triggering a ground-up rewrite that took many months.</p>
+
+<p>That long gap created space for a different design. <strong>Fabric</strong> appeared in late 2018 targeting snapshots of 1.14. Instead of maintaining a massive patch set and built-in API that had to be re-ported across every major Mojang refactor, Fabric kept its loader deliberately tiny and relied on SpongePowered Mixin plus a separate, modular Fabric API. As a result, Fabric could update for snapshots and new Minecraft versions within hours or days, and it attracted many performance-focused and client-side mods—including the lineage behind Sodium and Fabulously Optimized.</p>
+
+<p>Forge eventually finished its rewrite and stayed dominant for large content mods through 1.20.1, but the Java Edition ecosystem now had two distinct loader cultures with different trade-offs: a heavier, hook-rich loader centered on shared APIs, and a lighter, Mixin-centric loader centered on fast updates and modularity.</p>
+
+<h2>The July 2023 NeoForge split</h2>
+
+<p>In <strong>July 2023</strong>, most of Minecraft Forge's core development and triage team—including cpw—left the project following internal governance disagreements with Forge's long-time lead maintainer, LexManos. The departing team forked Forge into a new, community-run project called <strong>NeoForge</strong> (under the NeoForged organization).</p>
+
+<p>The fork split cleanly into two phases that matter when reading version numbers and mod metadata:</p>
+
+<table>
+<thead><tr><th>Minecraft version</th><th>Relationship between Forge and NeoForge</th><th>What it means for mods</th></tr></thead>
+<tbody>
+<tr><td>1.20.1</td><td>Initial fork of Forge 47.1; largely compatible during the transition window.</td><td>1.20.1 remained the main home for legacy Forge mods; most cross-loading only worked briefly on early builds.</td></tr>
+<tr><td>1.20.2 onward (including 1.21.1)</td><td>Hard divergence. NeoForge renamed packages to <code>net.neoforged</code>, adopted official Mojang mappings at runtime, renamed <code>mods.toml</code> to <code>neoforge.mods.toml</code> (in 1.20.5/1.20.6), and reworked capabilities and registries.</td><td>Forge mods and NeoForge mods are completely incompatible. You cannot drop a Forge jar into a NeoForge 1.21.1 instance or vice versa.</td></tr>
+</tbody>
+</table>
+
+<p>Because the fork freed the team from long-standing compatibility constraints, NeoForge moved quickly to modernize its internal tooling (introducing <strong>ModDevGradle</strong> alongside NeoGradle) and APIs. Over the 1.21.x cycle, most major content mods—including Create—and most new modpacks migrated to NeoForge, leaving original Minecraft Forge primarily relevant for maintaining older 1.20.1 and legacy packs.</p>
+
+<h2>Compatibility layers across loaders</h2>
+
+<p>Players naturally want to mix Fabric-exclusive optimization or utility mods with NeoForge content mods like Create. The best-known bridge is <strong>Sinytra Connector</strong>, paired with its companion library <strong>Forgified Fabric API (FFAPI)</strong>. Connector runs inside a NeoForge instance, adapts Fabric metadata and mixins at load time, and allows many Fabric mods to run alongside NeoForge mods. Check its project page for which Minecraft versions it currently supports.</p>
+
+<p>When debugging a crash log, though, keep in mind that a compatibility layer adds a second transformation pass on top of both loaders. If a crash appears inside a pack using Connector, check whether the failing mod has a native NeoForge build (for example, Sodium has native NeoForge support on modern versions) before assuming the bug belongs to the mod itself.</p>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>You are looking for a tutorial about registering blocks in Create's NeoForge 1.21.1 environment, and you land on a guide that uses <code>net.minecraftforge</code> imports and <code>META-INF/mods.toml</code>. What version era is that guide written for, and can you follow it verbatim on 1.21.1?</li>
+<li>What architectural difference between Forge and Fabric made it possible for Fabric to emerge during the Minecraft 1.13 rewrite?</li>
+<li>Someone tells you a friend ran a 1.20.1 mod on early NeoForge without issues, so they try dropping a Forge 1.21.1 mod into their NeoForge 1.21.1 instance. Why did it work briefly in 1.20.1 and fail on 1.21.1?</li>
+<li>Why does reading a crash report from an instance using Sinytra Connector require more care than reading a crash report from a plain NeoForge or plain Fabric instance?</li>
+</ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://neoforged.net/news/theproject/">What is happening? - The NeoForged project</a> (NeoForged, July 2023). The founding announcement explaining why the team forked Minecraft Forge and how the new project is organized.</li>
+<li><a href="https://neoforged.net/news/2023-retrospection/">2023: The Good, The Bad... and The Fork</a> (NeoForged). Year-end retrospective detailing the technical refactors NeoForge pursued after diverging in 1.20.2.</li>
+<li><a href="https://sinytra.org/">Sinytra</a> (Sinytra project). Project homepage for Sinytra Connector and Forgified Fabric API, which let many Fabric mods run on NeoForge.</li>
+</ul>
+<p class="search-terms">Search terms: <span>Minecraft Forge 1.13 rewrite</span>, <span>NeoForge fork July 2023</span>, <span>NeoForge 1.20.2 Mojang mappings</span>, <span>Sinytra Connector Forgified Fabric API</span></p>
+
+</main>
+</body>
+</html>

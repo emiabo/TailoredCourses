@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tailored Courses</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --paper: #f2f3ec;
+    --ink: #1e231f;
+    --green: #33652f;
+    --rule: #c5cdbd;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #131714;
+      --ink: #dfe4dc;
+      --green: #9ad08a;
+      --rule: #394438;
+    }
+  }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    max-width: 44rem;
+    margin: clamp(3rem, 10vh, 7rem) auto;
+    padding: 0 1.35rem;
+    font: 1.18rem/1.55 Charter, Georgia, serif;
+  }
+  h1 { margin: 0 0 .75em; font-size: clamp(2.25rem, 7vw, 4rem); line-height: 1.15; }
+  h2 { margin: 0; font: 650 clamp(1.25rem, 4vw, 1.5rem)/1.35 system-ui, sans-serif; }
+  a { color: var(--green); text-underline-offset: .2em; }
+  article { border-top: 1px solid var(--rule); }
+  article a { display: block; padding: 1.6rem 0; text-decoration: none; }
+  article a:is(:hover, :focus-visible) h2 { text-decoration: underline; }
+  h2 span { float: right; margin-left: .7em; }
+  p { color: var(--ink); max-width: 54ch; margin: .5em 0 0; }
+  footer { border-top: 1px solid var(--rule); padding-top: 1.2rem; font: .95rem/1.5 system-ui, sans-serif; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Tailored Courses</h1>
+  <article>
+    <a href="Inside%20Minecraft%20Java%20Edition/index.html">
+      <h2><span aria-hidden="true">→</span>Inside Minecraft Java Edition</h2>
+      <p>Trace a crash back to a mod, find out why a world lags, and follow the Java code behind both problems.</p>
+    </a>
+  </article>
+</main>
+<footer><a href="https://github.com/emiabo/TailoredCourses/archive/refs/heads/main.zip">Download all courses (ZIP)</a></footer>
+</body>
+</html>

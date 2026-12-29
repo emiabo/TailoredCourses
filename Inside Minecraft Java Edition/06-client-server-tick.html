@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Client, server, and the tick · Inside Minecraft Java Edition</title>
+<link rel="stylesheet" href="course.css">
+<script src="course-data.js" defer></script>
+<script src="course.js" defer></script>
+</head>
+<body data-module="client-server-tick">
+<nav class="course-map" aria-label="Course progress"></nav>
+<main class="module">
+<h1><span class="num">6</span> Client, server, and the tick</h1>
+
+<p>Modded Minecraft splits its work between two loops that can fail independently: a simulation loop that advances the world and a rendering loop that draws frames. Knowing which side and which loop owns a piece of behavior lets you tell render lag apart from simulation lag and read side-related crash reports accurately.</p>
+
+<h2>Physical and logical sides</h2>
+<p>In Minecraft terminology, a <strong>side</strong> describes either a piece of software you launch or a role executing game code. People routinely confuse the two, so mod loaders separate them into <strong>physical sides</strong> and <strong>logical sides</strong>.</p>
+<p>The <strong>physical client</strong> is the desktop game you launch from your instance folder. It contains graphics, audio, input handling, and the full world-simulation engine. The <strong>physical server</strong> (often called a dedicated server, packaged in <code>server.jar</code>) strips out rendering, windowing, audio, and every class in the <code>net.minecraft.client</code> package.</p>
+<p>The <strong>logical server</strong> is the simulation that owns the world state: mob AI, block updates, inventories, and saving chunks to disk. The <strong>logical client</strong> handles rendering, user input, sounds, particles, and local display of the world state the server sends it.</p>
+<p>Even in single-player, both logical sides run at the same time. When you open a single-player world, the physical client starts an <code>IntegratedServer</code> (<code>net.minecraft.client.server.IntegratedServer</code>) on a background thread named <code>Server thread</code>. A dedicated server runs <code>DedicatedServer</code> (<code>net.minecraft.server.dedicated.DedicatedServer</code>) instead. Both extend the same base class, <code>MinecraftServer</code> (<code>net.minecraft.server.MinecraftServer</code>), so single-player and multiplayer execute the same simulation code.</p>
+
+<table>
+<thead><tr><th>Setup</th><th>Physical side</th><th>Logical sides running</th><th><code>MinecraftServer</code> subclass</th></tr></thead>
+<tbody>
+<tr><td>Single-player or Open to LAN</td><td>Physical client</td><td>Logical client and logical server (same JVM)</td><td><code>IntegratedServer</code></td></tr>
+<tr><td>Joining a remote server</td><td>Physical client</td><td>Logical client only</td><td>None on your machine</td></tr>
+<tr><td>Hosting a dedicated server</td><td>Physical server</td><td>Logical server only</td><td><code>DedicatedServer</code></td></tr>
+</tbody>
+</table>
+
+<p>Shared game methods—for example, a block's right-click handler—run on <em>both</em> logical sides. When a player clicks a block in single-player, that method executes once on the client thread and once on the server thread. To avoid spawning phantom items or mutating world state on the client, code checks which logical side owns the current <code>Level</code> object:</p>
+
+<pre><code>// Minecraft 26.3 (Mojang mappings)
+if (!level.isClientSide()) {
+    // Runs on the logical server (IntegratedServer or DedicatedServer).
+    // Safe place to mutate inventories, spawn entities, or change blocks.
+}
+</code></pre>
+
+<aside class="note">
+<p><strong>Version difference (1.21.1 vs. 26.3):</strong> In Minecraft 1.21.1 (such as your Create NeoForge pack), <code>isClientSide</code> is a public boolean field, so code reads <code>level.isClientSide</code> without parentheses. In Minecraft 1.21.9 Mojang made that field private; on 26.3 you must call the method <code>level.isClientSide()</code>.</p>
+</aside>
+
+<p>A physical-side crash happens when a mod imports or loads a class from <code>net.minecraft.client.*</code> while running on a dedicated server, because those classes do not exist in the server jar. A logical-side bug happens even in single-player: forgetting the <code>isClientSide()</code> check can make code run twice, touch client-only state from the server thread, or update only the client copy of a value so the server overwrites it a moment later.</p>
+
+<h2>The server tick and the 50 ms budget</h2>
+<p>The logical server advances the world in discrete steps called <strong>ticks</strong>. At the normal target rate of <strong>20 ticks per second (TPS)</strong>, the server has exactly <strong>50 milliseconds</strong> (50,000,000 nanoseconds) to complete one tick:</p>
+
+<pre><code>1000 ms / 20 ticks = 50 ms per tick</code></pre>
+
+<p><strong>MSPT</strong> (milliseconds per tick) measures how long the server actually took to finish a tick. MSPT is a more sensitive warning sign than TPS. If your server climbs from 8 ms to 42 ms per tick, TPS still reads a steady <code>20.0</code>—players may not notice anything yet, even though 84% of the budget is gone. Once average MSPT crosses 50 ms, the server can no longer hit 20 ticks per second and effective TPS drops proportionally:</p>
+
+<pre><code>effective TPS = min(20, 1000 / MSPT)</code></pre>
+
+<p>At 100 ms per tick, the server runs at 10 TPS: crops grow at half speed, redstone clocks run slow, mobs move in half-speed jerks, and block breaks snap back when the server processes them late.</p>
+<p>Inside <code>MinecraftServer</code>, the loop tracks the wall-clock deadline for the next tick in a field named <code>nextTickTimeNanos</code>. After finishing a tick, the server adds 50 ms (in nanoseconds) to that deadline and sleeps or waits until then while draining queued tasks. If a tick runs long, the deadline falls behind real time. When the server accumulates roughly two seconds (2,000 ms) of lag, it logs a familiar warning and advances <code>nextTickTimeNanos</code> forward to the current time instead of trying to replay every missed tick in an unbounded burst:</p>
+
+<pre><code>[Server thread/WARN]: Can't keep up! Is the server overloaded? Running 2048ms or 40 ticks behind</code></pre>
+
+<p>That reset is why a long stutter usually slows game time down instead of fast-forwarding the world afterward. Notice also that a single 200 ms garbage collection pause (from Module 3) or a burst of chunk generation spends four ticks' worth of budget at once, pushing MSPT spikes high even if the following ticks finish in 10 ms.</p>
+
+<figure class="widget" id="widget-tick-budget">
+<style>
+#widget-tick-budget {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 1rem 1.1rem;
+  max-width: 42rem;
+  margin: 1.5rem 0;
+  color: var(--text);
+  font-size: 0.92rem;
+}
+#widget-tick-budget .tb-label-note {
+  font-size: 0.78rem;
+  color: var(--muted);
+  margin: 0 0 0.85rem;
+}
+#widget-tick-budget .tb-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.7rem 1rem;
+  margin-bottom: 1rem;
+}
+#widget-tick-budget .tb-control label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.84rem;
+  margin-bottom: 0.25rem;
+}
+#widget-tick-budget .tb-control input[type="range"] {
+  width: 100%;
+  accent-color: var(--accent);
+}
+#widget-tick-budget .tb-spike-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  font-size: 0.86rem;
+}
+#widget-tick-budget .tb-spike-row input[type="checkbox"] {
+  accent-color: var(--warn);
+  width: 1rem;
+  height: 1rem;
+}
+#widget-tick-budget .tb-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  margin-bottom: 0.6rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.88rem;
+}
+#widget-tick-budget .tb-metrics strong {
+  color: var(--text);
+}
+#widget-tick-budget .tb-bar-wrap {
+  position: relative;
+  height: 1.4rem;
+  background: var(--code-bg);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  overflow: hidden;
+  margin-bottom: 0.9rem;
+}
+#widget-tick-budget .tb-bar-fill {
+  height: 100%;
+  background: var(--accent);
+  transition: width 120ms ease, background-color 120ms ease;
+}
+#widget-tick-budget .tb-bar-fill.over {
+  background: var(--warn);
+}
+#widget-tick-budget .tb-budget-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  background: var(--text);
+  opacity: 0.7;
+}
+#widget-tick-budget .tb-axis {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.74rem;
+  color: var(--muted);
+  margin: -0.65rem 0 0.85rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+#widget-tick-budget .tb-history-label {
+  font-size: 0.78rem;
+  color: var(--muted);
+  margin-bottom: 0.3rem;
+}
+#widget-tick-budget .tb-history {
+  display: grid;
+  grid-template-columns: repeat(40, 1fr);
+  gap: 2px;
+  align-items: end;
+  height: 3.4rem;
+  padding: 0.25rem;
+  background: var(--code-bg);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+}
+#widget-tick-budget .tb-tick {
+  background: var(--accent);
+  min-height: 2px;
+  border-radius: 1px 1px 0 0;
+}
+#widget-tick-budget .tb-tick.over {
+  background: var(--warn);
+}
+#widget-tick-budget figcaption {
+  margin-top: 0.75rem;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+</style>
+<p class="tb-label-note">Simplified model: fixed per-unit costs plus small tick-to-tick variance. Bar scale is 0–100 ms.</p>
+<div class="tb-controls">
+  <div class="tb-control">
+    <label for="tb-entities"><span>Loaded entities</span><span id="tb-entities-val">180</span></label>
+    <input id="tb-entities" type="range" min="0" max="1000" step="10" value="180">
+  </div>
+  <div class="tb-control">
+    <label for="tb-be"><span>Ticking block entities</span><span id="tb-be-val">80</span></label>
+    <input id="tb-be" type="range" min="0" max="600" step="10" value="80">
+  </div>
+  <div class="tb-control">
+    <label for="tb-chunks"><span>Active chunks</span><span id="tb-chunks-val">225</span></label>
+    <input id="tb-chunks" type="range" min="0" max="900" step="25" value="225">
+  </div>
+</div>
+<div class="tb-spike-row">
+  <input id="tb-spike" type="checkbox">
+  <label for="tb-spike">Inject periodic spike (chunk generation burst)</label>
+</div>
+<div class="tb-metrics">
+  <span>MSPT: <strong id="tb-mspt">0.0 ms</strong></span>
+  <span>Effective TPS: <strong id="tb-tps">20.0</strong></span>
+  <span>Status: <strong id="tb-status">Under budget</strong></span>
+</div>
+<div class="tb-bar-wrap" aria-hidden="true">
+  <div class="tb-bar-fill" id="tb-bar-fill"></div>
+  <div class="tb-budget-line"></div>
+</div>
+<div class="tb-axis" aria-hidden="true"><span>0 ms</span><span>50 ms budget</span><span>100 ms+</span></div>
+<div class="tb-history-label">Last 40 ticks (colored by under/over 50 ms budget)</div>
+<div class="tb-history" id="tb-history" role="img" aria-label="Bar history of the last 40 server ticks relative to the 50 millisecond budget"></div>
+<figcaption>Raise entity or block-entity counts past the 50 ms mark, then toggle the spike to see isolated overruns turn ticks red.</figcaption>
+</figure>
+<script>
+(() => {
+  const root = document.getElementById("widget-tick-budget");
+  if (!root) return;
+
+  const entitiesInput = root.querySelector("#tb-entities");
+  const beInput = root.querySelector("#tb-be");
+  const chunksInput = root.querySelector("#tb-chunks");
+  const spikeInput = root.querySelector("#tb-spike");
+
+  const entitiesVal = root.querySelector("#tb-entities-val");
+  const beVal = root.querySelector("#tb-be-val");
+  const chunksVal = root.querySelector("#tb-chunks-val");
+
+  const msptOut = root.querySelector("#tb-mspt");
+  const tpsOut = root.querySelector("#tb-tps");
+  const statusOut = root.querySelector("#tb-status");
+  const barFill = root.querySelector("#tb-bar-fill");
+  const historyEl = root.querySelector("#tb-history");
+
+  // Deterministic pseudo-noise so the 40-tick strip looks realistic without animating on a timer.
+  const jitter = Array.from({ length: 40 }, (_, i) => {
+    const x = Math.sin(i * 12.9898 + 4.1414) * 43758.5453;
+    return ((x - Math.floor(x)) - 0.5) * 4.5;
+  });
+
+  const bars = [];
+  for (let i = 0; i < 40; i++) {
+    const bar = document.createElement("div");
+    bar.className = "tb-tick";
+    historyEl.appendChild(bar);
+    bars.push(bar);
+  }
+
+  function update() {
+    const entities = Number(entitiesInput.value);
+    const be = Number(beInput.value);
+    const chunks = Number(chunksInput.value);
+    const spike = spikeInput.checked;
+
+    entitiesVal.textContent = String(entities);
+    beVal.textContent = String(be);
+    chunksVal.textContent = String(chunks);
+
+    // Simplified per-unit costs (ms).
+    const baseMs = 2.0 + entities * 0.055 + be * 0.065 + chunks * 0.025;
+    let sum = 0;
+    let overCount = 0;
+
+    for (let i = 0; i < 40; i++) {
+      const spikeAdd = spike && (i === 12 || i === 13 || i === 29) ? 32 : spike && i === 14 ? 14 : 0;
+      const ms = Math.max(0.5, baseMs + jitter[i] + spikeAdd);
+      sum += ms;
+      const over = ms > 50;
+      if (over) overCount++;
+      const pct = Math.min(100, (ms / 100) * 100);
+      bars[i].style.height = pct.toFixed(1) + "%";
+      bars[i].classList.toggle("over", over);
+      bars[i].title = `Tick ${i + 1}: ${ms.toFixed(1)} ms`;
+    }
+
+    const avgMs = sum / 40;
+    const effTps = avgMs <= 50 ? 20.0 : 1000 / avgMs;
+
+    msptOut.textContent = avgMs.toFixed(1) + " ms";
+    tpsOut.textContent = effTps.toFixed(1);
+    barFill.style.width = Math.min(100, (avgMs / 100) * 100).toFixed(1) + "%";
+    barFill.classList.toggle("over", avgMs > 50);
+
+    if (avgMs > 50) {
+      statusOut.textContent = `Over budget (${overCount}/40 ticks > 50 ms)`;
+      statusOut.style.color = "var(--warn)";
+    } else if (overCount > 0) {
+      statusOut.textContent = `Spiking (${overCount}/40 ticks > 50 ms)`;
+      statusOut.style.color = "var(--warn)";
+    } else {
+      statusOut.textContent = "Under budget";
+      statusOut.style.color = "var(--accent)";
+    }
+  }
+
+  [entitiesInput, beInput, chunksInput, spikeInput].forEach((el) => {
+    el.addEventListener("input", update);
+    el.addEventListener("change", update);
+  });
+  update();
+})();
+</script>
+
+<h2>What happens inside a server tick</h2>
+<p>Each iteration of <code>MinecraftServer#tickServer</code> drives the global server duties—processing incoming network traffic, running scheduled server tasks, ticking each loaded dimension via <code>tickChildren</code>, and periodically saving chunks. For each dimension (Overworld, Nether, End, or modded dimensions), it calls <code>ServerLevel#tick(BooleanSupplier hasTimeLeft)</code>.</p>
+<p>The <code>hasTimeLeft</code> parameter lets the server check whether it still has budget remaining this tick so optional work can be deferred when lagging. Within <code>ServerLevel#tick</code>, the server works through several categories of simulation (simplified order; inspect decompiled sources in module 14a/14b for exact line order in 26.3):</p>
+
+<pre><code>// Simplified from ServerLevel#tick(BooleanSupplier hasTimeLeft)
+void tick(BooleanSupplier hasTimeLeft) {
+    // 1. Advance weather timers and level time
+    advanceWeatherCycle();
+    tickTime();
+
+    // 2. Process scheduled block ticks and fluid ticks (redstone, water, lava)
+    // 3. Run queued block events (pistons, note blocks, chest open/close animations)
+    runBlockEvents();
+
+    // 4. Advance chunk management, random ticks (crops, leaves, fire, ice),
+    //    natural spawning, and precipitation via ServerChunkCache
+    chunkSource.tick(hasTimeLeft, true);
+
+    // 5. Run custom spawners (phantoms, wandering traders, patrols)
+    tickCustomSpawners(...);
+
+    // 6. Tick active entities (physics, AI, collisions, status effects)
+    entityTickList.forEach(entity -&gt; { ... });
+
+    // 7. Tick registered ticking block entities (furnaces, hoppers, machines)
+    tickBlockEntities();
+}
+</code></pre>
+
+<p>Everything in that list runs on the single <code>Server thread</code>. One mod's slow machine inside <code>tickBlockEntities</code> delays entity AI, redstone, and every other dimension in the same tick. Because exceptions thrown inside an entity or block-entity tick unwind up through <code>ServerLevel#tick</code>, crash reports frequently show those exact method names near the middle of the stack trace—right below the mod code that actually crashed.</p>
+
+<h2>Client ticks, frames, and interpolation</h2>
+<p>The logical client also runs its own 20 Hz tick loop on the <code>Render thread</code>. That client tick handles keyboard/mouse polling, client-side entity animations, particles, sound updates, and predicting your own movement while waiting for the server to confirm it.</p>
+<p>Rendering frames runs on a separate cadence—as fast as your GPU, display refresh rate, or frame cap allows. At 120 FPS, six frames are drawn for every single 20 Hz tick. If the renderer simply drew each mob at its discrete tick position, motion would stutter at 20 Hz even when your FPS counter reads 120.</p>
+<p>To keep motion smooth, the renderer tracks each moving object's previous-tick position and current-tick position, then computes a <strong>partial tick</strong> value between <code>0.0</code> and <code>1.0</code> representing how far the frame sits between ticks. Using linear interpolation (<code>lerp</code>), it draws the object partway between the two states:</p>
+
+<pre><code>renderX = prevX + (currX - prevX) * partialTick</code></pre>
+
+<p>Since Minecraft 1.21 (including both 1.21.1 and 26.3), the client wraps that timing state in a <code>DeltaTracker</code> interface (<code>net.minecraft.client.DeltaTracker</code>) instead of passing a raw <code>float</code> everywhere. Render code queries <code>deltaTracker.getGameTimeDeltaPartialTick(false)</code>; passing <code>false</code> respects pause screens and <code>/tick freeze</code>, while <code>true</code> ignores freezes so things like camera look and UI elements keep responding smoothly.</p>
+<p>That split explains why FPS and TPS can diverge sharply: in single-player, your GPU might struggle to draw heavy shaders at 25 FPS while the integrated server finishes each tick in 8 ms (20 TPS). Conversely, 500 pathfinding villagers can choke the integrated server to 80 ms per tick (12.5 TPS) while your camera still spins at 144 FPS because the render thread keeps interpolating between the slow server updates.</p>
+
+<h2>Measuring ticks and frames in game</h2>
+<p>Two built-in tools let you inspect loop health without installing extra mods.</p>
+<p>The first is the <strong>F3 debug screen</strong>. Starting in Minecraft 1.21.9 (and present in 26.3), Mojang reorganized the overlay so fewer lines appear by default. Press <code>F3 + F6</code> to open Debug Options, where you can switch between the <code>Default</code> and <code>Performance</code> profiles and set individual lines to <code>OFF</code>, <code>In Overlay</code>, or <code>Always</code>. For tick and frame diagnostics:</p>
+<ul>
+<li><code>F3 + 2</code> opens the live FPS and server tick-time (MSPT) charts over the last 240 ticks in single-player or when you have operator permissions on a server. Horizontal lines mark frame/tick budgets so spikes stand out immediately.</li>
+<li><code>F3 + 1</code> toggles the hierarchical profiling pie chart, which breaks down which category (entities, block entities, chunks, rendering) is consuming time.</li>
+<li><code>F3 + L</code> starts or stops a short built-in performance profiling recording you can inspect later.</li>
+</ul>
+<p>The second tool is the <strong><code>/tick</code> command</strong> (added in 1.20.3; requires operator permission level 3, so enable commands in your test world):</p>
+
+<table>
+<thead><tr><th>Command</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>/tick query</code></td><td>Prints the target tick rate and average/percentile MSPT (p50, p95, p99).</td></tr>
+<tr><td><code>/tick freeze</code> / <code>/tick unfreeze</code></td><td>Stops or resumes world simulation (mobs, redstone, time, weather). Players can still move, fly, and look around normally.</td></tr>
+<tr><td><code>/tick step 1t</code></td><td>While frozen, advances the world by one exact tick (or any duration such as <code>20t</code> or <code>5s</code>).</td></tr>
+<tr><td><code>/tick sprint 10s</code></td><td>Runs ticks as fast as the CPU allows for the given duration—useful for testing farms or seeing worst-case throughput. Stop early with <code>/tick sprint stop</code>.</td></tr>
+<tr><td><code>/tick rate &lt;n&gt;</code></td><td>Changes the target tick rate between <code>1</code> and <code>10000</code> ticks per second (default <code>20</code>).</td></tr>
+</tbody>
+</table>
+
+<p>When a world feels sluggish, run <code>/tick query</code> before touching any video settings. If MSPT stays well below 50 ms, your problem lives on the client render loop (module 11). If MSPT climbs near or past 50 ms, your problem lives on the server tick—and module 15 shows how to profile exactly which mod or mechanic inside that tick is burning the budget.</p>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>You join a multiplayer server and break stone blocks. Your FPS stays at 140, the animation plays smoothly, and then two seconds later the stone snaps back into place. Which loop is most likely struggling, and why does your frame rate stay high?</li>
+<li>A mod author forgets to wrap an item-granting block interaction in <code>if (!level.isClientSide())</code>. Describe what happens when a player uses that block in single-player versus what happens if the mod loads on a dedicated server and references <code>Minecraft.getInstance()</code> inside that same method.</li>
+<li>On a test server, <code>/tick query</code> reports an average MSPT of 18 ms, yet a player complains of a brief world freeze every 10 seconds and the console once prints <code>Can't keep up!</code>. What kind of tick-time distribution explains both observations at the same time?</li>
+<li>During <code>/tick freeze</code>, you can still move the camera and fly around the world smoothly, while an arrow hangs in mid-air. Explain which loop continues running for the camera and why the arrow stops interpolating.</li>
+<li>You migrate a snippet from a 1.21.1 NeoForge mod into a 26.3 Fabric mod and the compiler rejects <code>level.isClientSide</code>. What changed, and why do you also have to check whether the surrounding method expects a <code>DeltaTracker</code> instead of a <code>float</code>?</li>
+</ol>
+
+<h2>Exercises</h2>
+<ol class="exercises">
+<li><p>Create a fresh Creative superflat test world in your Fabulously Optimized 26.3 instance (with commands enabled). Press <code>F3 + 2</code> to bring up the tick-time chart and run <code>/tick query</code> to record your baseline MSPT.</p></li>
+<li><p>Build a small enclosed pen and spawn roughly 300 mobs inside it (for example, using a repeating command block or running <code>/summon minecraft:zombie ~ ~ ~</code> repeatedly). Run <code>/tick query</code> again and watch how the MSPT bar and p95/p99 values respond. Check your FPS at the same time to see whether rendering, ticking, or both slowed down.</p></li>
+<li><p>While the mobs are still crowding the pen, run <code>/tick freeze</code>. Fly around the pen, break and place a block, and check what the F3 tick chart looks like. Run <code>/tick step 1t</code> a few times and watch the mobs advance one discrete jump per command, then run <code>/tick unfreeze</code>. Delete the test world when finished.</p></li>
+</ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://minecraft.wiki/w/Tick">Tick</a> (Minecraft Wiki). Reference for game ticks, random ticks, redstone ticks, and how 20 TPS relates to world mechanics.</li>
+<li><a href="https://minecraft.wiki/w/Commands/tick">Commands/tick</a> (Minecraft Wiki). Complete syntax for <code>/tick query</code>, <code>freeze</code>, <code>step</code>, <code>sprint</code>, and <code>rate</code>.</li>
+<li><a href="https://minecraft.wiki/w/Debug_screen">Debug screen</a> (Minecraft Wiki). Explains every line and chart shortcut on the F3 overlay, including the <code>F3 + F6</code> options menu.</li>
+<li><a href="https://docs.neoforged.net/docs/concepts/sides">Sides | NeoForged docs</a> (NeoForged). Clear breakdown of physical vs. logical sides and how side checks prevent dedicated-server crashes.</li>
+</ul>
+<p class="search-terms">Search terms: <span>MinecraftServer tickServer nextTickTimeNanos</span>, <span>ServerLevel tick hasTimeLeft</span>, <span>Minecraft DeltaTracker getGameTimeDeltaPartialTick</span>, <span>Minecraft F3+F6 debug profiles</span></p>
+
+</main>
+</body>
+</html>

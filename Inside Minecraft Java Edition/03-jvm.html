@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The JVM · Inside Minecraft Java Edition</title>
+<link rel="stylesheet" href="course.css">
+<script src="course-data.js" defer></script>
+<script src="course.js" defer></script>
+</head>
+<body data-module="jvm">
+<nav class="course-map" aria-label="Course progress"></nav>
+<main class="module">
+<h1><span class="num">3</span> The JVM</h1>
+
+<p>Modded Minecraft stutters for two completely different reasons: slow game code, or the Java Virtual Machine (JVM) pausing the game to reclaim memory or compile hot methods. Knowing how the JVM executes bytecode, loads classes, schedules threads, and collects garbage lets you separate a real bug from normal warm-up or memory pressure.</p>
+
+<h2>Source code, bytecode, and the JVM</h2>
+
+<p>Java sits between compiled and interpreted languages. Running a Java program takes two separate stages:</p>
+
+<ol>
+<li><strong>Ahead of time (by the mod author or Mojang):</strong> the <code>javac</code> compiler reads <code>.java</code> source files and writes platform-independent <strong>bytecode</strong> into <code>.class</code> files (usually bundled inside a <code>.jar</code> archive). Bytecode is a compact instruction set for an imaginary stack-based computer, not machine code for Apple Silicon or x86.</li>
+<li><strong>At launch (on your machine):</strong> the JVM loads those <code>.class</code> files and executes their bytecode. That is why the same mod jar runs on macOS, Windows, and Linux without recompiling.</li>
+</ol>
+
+<p>You can inspect the bytecode inside any compiled class with the JDK's <code>javap -c</code> disassembler:</p>
+
+<pre><code>// Simple Java method
+int addOne(int x) {
+    return x + 1;
+}
+
+// Output from javap -c
+int addOne(int);
+  Code:
+     0: iload_1
+     1: iconst_1
+     2: iadd
+     3: ireturn</code></pre>
+
+<p>Each instruction is tiny and explicit: push argument 1 (<code>iload_1</code>), push constant 1 (<code>iconst_1</code>), add two ints (<code>iadd</code>), return an int (<code>ireturn</code>). When a mod loader modifies Minecraft at launch (module 13), it transforms bytecode like this before handing it to the JVM to execute.</p>
+
+<h2>Interpreter, JIT compilation, and warm-up</h2>
+
+<p>Interpreting bytecode one instruction at a time is easy to start, which keeps launch times reasonable, but slow in tight game loops. Modern HotSpot JVMs (including OpenJDK/Temurin 21 and 25) solve this with <strong>tiered compilation</strong>—mixing an interpreter with two <strong>just-in-time (JIT)</strong> compilers that translate frequently executed ("hot") bytecode directly into native machine code for your CPU:</p>
+
+<ul>
+<li><strong>Interpreter:</strong> runs every method immediately on first call and gathers profiling counts (how often a method runs, which branches are taken, which runtime types actually appear at dynamic-dispatch calls).</li>
+<li><strong>C1 (client compiler):</strong> kicks in quickly once a method gets moderately warm. It produces decent native code fast, with light optimizations and more profiling.</li>
+<li><strong>C2 (server compiler):</strong> runs in the background on truly hot methods. It takes longer to compile, uses the profile data collected earlier to inline calls (including dynamic dispatch when only one subclass shows up in practice), eliminate bounds checks, and produce fast native code.</li>
+</ul>
+
+<p>This explains two things you notice immediately in Minecraft:</p>
+
+<ul>
+<li><strong>The first minute or two after loading a world feels rougher.</strong> Chunk meshing, entity ticking, and mod loops start out interpreted, then pause briefly on background compiler threads as C1 and C2 compile them.</li>
+<li><strong>Benchmarks need warm-up.</strong> Comparing FPS or frame times in the first ten seconds after launch measures interpreter and JIT overhead, not steady-state performance.</li>
+</ul>
+
+<h2>Class loading and the classpath</h2>
+
+<p>Java does not load every class in a program at startup. The JVM loads each class lazily—on the first reference to it—through a <strong>class loader</strong>, searching the list of jars and folders on the <strong>classpath</strong> (or module path).</p>
+
+<p>Critically, a class loader is just Java code. Before returning a class's raw bytes to the JVM via <code>defineClass</code>, a custom class loader can intercept and rewrite those bytes in memory. That interception point is how Fabric Loader and NeoForge's ModLauncher inject Mixins, widen access modifiers, and isolate mods without touching Mojang's jar on disk. Module 13 returns to this mechanism in detail.</p>
+
+<h2>Threads in Minecraft</h2>
+
+<p>A <strong>thread</strong> is an independent sequence of execution inside the same process, sharing the same heap memory. Minecraft is not single-threaded, though two threads dominate gameplay and crash reports:</p>
+
+<ul>
+<li><strong><code>Render thread</code>:</strong> the logical client's main thread. It owns the window, keyboard/mouse input, audio dispatch, and drawing frames to the GPU. In single-player, this thread coexists with the integrated server.</li>
+<li><strong><code>Server thread</code>:</strong> the logical server's main thread (even in single-player). It drives the 20 ticks-per-second simulation loop: entity AI, physics, block updates, redstone, and packet processing.</li>
+<li><strong><code>Worker-Main-#</code> (e.g., <code>Worker-Main-1</code>, <code>Worker-Main-2</code>):</strong> background worker pools that handle asynchronous work so it doesn't stall the main threads—chunk generation, lighting, data-pack parsing, and similar tasks.</li>
+</ul>
+
+<p>You will see these exact names on the first line of a Java exception (<code>Exception in thread "Render thread"</code>) and in profiler output (module 15). Because threads share memory, bugs where a background worker modifies data owned by the <code>Server thread</code> or <code>Render thread</code> cause rare, hard-to-reproduce crashes and visual corruption.</p>
+
+<h2>The heap and garbage collection</h2>
+
+<p>Every Java object (blocks, block states, chunk snapshots, <code>Vec3</code> positions, boxed integers, lambdas) is allocated on the <strong>heap</strong>—a shared pool of memory managed by the JVM. Unlike C or C++, Java code does not manually call <code>free()</code>. Instead, the JVM's <strong>garbage collector (GC)</strong> periodically finds objects that are no longer reachable from any live reference (stack variables, static fields, active threads) and reclaims their space.</p>
+
+<h3>Allocation rate and the generational hypothesis</h3>
+
+<p>Minecraft allocates objects at a surprising pace—often hundreds of megabytes to more than a gigabyte per second while generating chunks, running particle effects, or building render meshes in a heavy modpack. Almost all of those objects (temporary positions, iterators, lambda captures, packet buffers, boxed numbers) die within milliseconds.</p>
+
+<p>This empirical rule is called the <strong>weak generational hypothesis</strong>: <em>most objects die young</em>. Collectors exploit it by splitting the heap into two logical areas:</p>
+
+<ul>
+<li><strong>Young generation:</strong> where almost every new object is allocated. Collecting it is fast because the collector only has to trace and copy the tiny fraction of objects that <em>survived</em>—the dead ones are simply overwritten without being touched.</li>
+<li><strong>Old (tenured) generation:</strong> where objects that survive several young collections are promoted (caches, loaded chunks, block registries, long-lived mod state). Collecting it is more expensive because most objects inside it are still alive.</li>
+</ul>
+
+<h3>Why garbage collection pauses the game</h3>
+
+<p>Reclaiming memory safely has a tricky constraint: the collector must never reclaim an object that a running game thread is still using, and if the collector <em>moves</em> (compacts) live objects in memory to avoid fragmentation, every reference pointing at a moved object must be updated consistently.</p>
+
+<p>A <strong>stop-the-world (STW) pause</strong> freezes every Java application thread—including <code>Render thread</code> and <code>Server thread</code>—at a safe point while the GC inspects roots or updates references. Even modern concurrent collectors that do most of their marking in the background still need brief STW phases to coordinate thread stacks and keep object graphs consistent.</p>
+
+<p>When an STW pause lasts 20 ms or 60 ms during gameplay, it eats an entire rendered frame (16.7 ms at 60 FPS) or blows past a 50 ms server tick budget. That single pause is what you feel as a sharp stutter followed by normal performance—distinct from steadily low FPS.</p>
+
+<h3>G1 vs. Generational ZGC</h3>
+
+<p>Modern Java ships several collectors; two matter for Minecraft:</p>
+
+<table>
+<thead><tr><th>Collector</th><th>Flag</th><th>How it works</th><th>Trade-offs for Minecraft</th></tr></thead>
+<tbody>
+<tr><td><strong>G1 (Garbage-First)</strong></td><td><code>-XX:+UseG1GC</code> (default)</td><td>Splits the heap into equal-sized regions (1–32 MB), assigns them dynamically as young or old, and evacuates live objects during short STW pauses targeting a pause goal (default 200 ms unless tuned).</td><td>Good throughput and modest CPU/memory overhead. Default on both Java 21 (1.21.1) and Java 25 (26.3). Long STW pauses still happen if allocation spikes or old gen fills faster than concurrent marking keeps up.</td></tr>
+<tr><td><strong>Generational ZGC</strong></td><td>Java 21: <code>-XX:+UseZGC -XX:+ZGenerational</code><br>Java 23+: <code>-XX:+UseZGC</code> (default mode; non-generational removed in Java 24)</td><td>Separates young and old generations while doing marking and object relocation concurrently with running game threads, using tiny STW pauses (typically sub-millisecond).</td><td>Dramatically reduces GC-induced frame stutters, at the cost of extra CPU work and more heap headroom needed to avoid allocation stalls. Works best when you have spare cores and enough RAM.</td></tr>
+</tbody>
+</table>
+
+<aside class="note">
+<p>Generational ZGC was introduced as an opt-in mode in Java 21 (JEP 439), became ZGC's default mode in Java 23 (JEP 474), and replaced the old non-generational mode entirely in Java 24 (JEP 490). If you switch flags between your 1.21.1 (Java 21) and 26.3 (Java 25) instances, note that Java 25 ignores <code>-XX:+ZGenerational</code> and prints an obsolete-option warning, so you can drop it there.</p>
+</aside>
+
+<h3>How allocation rate and heap sizing interact</h3>
+
+<p>Every GC cycle is triggered when an area fills up. Higher allocation rate means the young generation fills faster, so collections happen more often. Heap sizing (<code>-Xmx</code> for maximum heap, <code>-Xms</code> for starting heap) pushes back in both directions—too small <em>and</em> too large both hurt:</p>
+
+<ul>
+<li><strong>Too small <code>-Xmx</code>:</strong> the live set fills most of the heap, leaving little breathing room. Young collections run nonstop, objects get promoted early before they can die, and major collections fire repeatedly—eventually ending in <code>java.lang.OutOfMemoryError: Java heap space</code>.</li>
+<li><strong>Too large <code>-Xmx</code>:</strong> the collector can let garbage pile up for much longer before collecting, which on G1 can turn occasional cleanup into rarer, noticeably heavier pauses. Giving the JVM more RAM than your machine comfortably has also starves macOS and off-heap memory (OpenGL buffers, LWJGL native allocations, audio), causing OS swapping that freezes the whole system worse than any GC pause.</li>
+</ul>
+
+<p>For a modded client, 4–6 GB is typically plenty for lightweight packs like Fabulously Optimized, and 6–8 GB is a reasonable starting range for heavier packs like Create—verified against what you actually see in a heap monitor rather than blindly setting 16 GB.</p>
+
+<figure class="widget" id="widget-gc">
+<style>
+#widget-gc {
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 1rem;
+  background: var(--surface);
+  max-width: 42rem;
+  margin: 1.5rem 0;
+}
+#widget-gc .gc-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.75rem 1rem;
+  margin-bottom: 0.9rem;
+}
+#widget-gc .gc-control label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.85rem;
+  color: var(--text);
+  margin-bottom: 0.25rem;
+}
+#widget-gc .gc-control .gc-val {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+#widget-gc input[type="range"] {
+  width: 100%;
+  accent-color: var(--accent);
+}
+#widget-gc .gc-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  font-size: 0.82rem;
+  color: var(--muted);
+  margin-bottom: 0.6rem;
+  font-variant-numeric: tabular-nums;
+}
+#widget-gc .gc-stats strong {
+  color: var(--text);
+}
+#widget-gc .gc-stats .gc-warn-text {
+  color: var(--warn);
+  font-weight: 600;
+}
+#widget-gc svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+#widget-gc .gc-chart-label {
+  font-size: 0.75rem;
+  color: var(--muted);
+  margin: 0.5rem 0 0.25rem;
+  display: flex;
+  justify-content: space-between;
+}
+#widget-gc figcaption {
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin-top: 0.65rem;
+}
+</style>
+<div class="gc-controls">
+  <div class="gc-control">
+    <label for="gc-alloc">Allocation rate <span class="gc-val" id="gc-alloc-val">800 MB/s</span></label>
+    <input id="gc-alloc" type="range" min="100" max="2400" step="50" value="800">
+  </div>
+  <div class="gc-control">
+    <label for="gc-young">Young gen size <span class="gc-val" id="gc-young-val">512 MB</span></label>
+    <input id="gc-young" type="range" min="128" max="2048" step="64" value="512">
+  </div>
+  <div class="gc-control">
+    <label for="gc-max">Max heap <span class="gc-val" id="gc-max-val">4096 MB</span></label>
+    <input id="gc-max" type="range" min="1024" max="12288" step="512" value="4096">
+  </div>
+</div>
+<div class="gc-stats" id="gc-stats"></div>
+<div class="gc-chart-label">
+  <span>Heap usage over 10 s (simplified generational model)</span>
+  <span id="gc-model-note">Live baseline: 600 MB</span>
+</div>
+<svg id="gc-svg" viewBox="0 0 640 190" role="img" aria-label="Simulated heap usage sawtooth graph over 10 seconds with garbage collection pause markers"></svg>
+<div class="gc-chart-label">
+  <span>200 server ticks (50 ms each)</span>
+  <span>Highlighted = tick hit by a GC pause</span>
+</div>
+<svg id="gc-ticks" viewBox="0 0 640 24" role="img" aria-label="Strip of 200 50-millisecond server ticks showing which ticks contain a garbage collection pause"></svg>
+<figcaption>Raise the allocation rate and watch pauses multiply across the 50 ms tick strip, then compare a tiny young generation against a larger one and a too-small <code>-Xmx</code>.</figcaption>
+</figure>
+<script>
+(() => {
+  const root = document.getElementById("widget-gc");
+  if (!root) return;
+  const allocInput = root.querySelector("#gc-alloc");
+  const youngInput = root.querySelector("#gc-young");
+  const maxInput = root.querySelector("#gc-max");
+  const allocVal = root.querySelector("#gc-alloc-val");
+  const youngVal = root.querySelector("#gc-young-val");
+  const maxVal = root.querySelector("#gc-max-val");
+  const statsEl = root.querySelector("#gc-stats");
+  const modelNoteEl = root.querySelector("#gc-model-note");
+  const svg = root.querySelector("#gc-svg");
+  const ticksSvg = root.querySelector("#gc-ticks");
+
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  const DURATION_MS = 10000;
+  const TICK_MS = 50;
+  const NUM_TICKS = DURATION_MS / TICK_MS;
+  const STEP_MS = 20;
+
+  function el(tag, attrs) {
+    const node = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      node.setAttribute(k, String(v));
+    }
+    return node;
+  }
+
+  function simulate(allocMBs, reqYoungMB, heapMaxMB) {
+    const youngCap = Math.min(reqYoungMB, Math.round(heapMaxMB * 0.6));
+    const oldCap = Math.max(128, heapMaxMB - youngCap);
+    const liveBase = Math.min(600, Math.round(oldCap * 0.72));
+    const effectiveAllocPerMs = allocMBs / 1000;
+
+    let youngUsed = Math.round(youngCap * 0.15);
+    let oldUsed = liveBase;
+    const points = [];
+    const pauses = [];
+    const tickPauseMs = new Float64Array(NUM_TICKS);
+
+    let youngCount = 0;
+    let majorCount = 0;
+
+    // Premature promotion rises when young gen is tiny
+    const promoRate = 0.045 + Math.max(0, (320 - youngCap) / 2200);
+    const majorTrigger = oldCap * 0.85;
+
+    for (let t = 0; t <= DURATION_MS; t += STEP_MS) {
+      points.push({ t, total: oldUsed + youngUsed, old: oldUsed });
+      if (t === DURATION_MS) break;
+
+      youngUsed += effectiveAllocPerMs * STEP_MS;
+
+      if (youngUsed >= youngCap) {
+        youngCount++;
+        const promoted = youngUsed * promoRate;
+        const pauseMs = Math.round(4 + youngCap * 0.011 + (oldUsed / oldCap) * 4);
+        pauses.push({ t: t + STEP_MS, ms: pauseMs, major: false });
+        const tickIdx = Math.min(NUM_TICKS - 1, Math.floor((t + STEP_MS) / TICK_MS));
+        tickPauseMs[tickIdx] += pauseMs;
+
+        points.push({ t: t + STEP_MS - 0.1, total: oldUsed + youngCap, old: oldUsed });
+        oldUsed += promoted;
+        youngUsed = Math.min(youngCap * 0.08, 24);
+
+        if (oldUsed >= majorTrigger) {
+          majorCount++;
+          const majorPause = Math.round(22 + liveBase * 0.04 + oldCap * 0.008);
+          pauses.push({ t: t + STEP_MS, ms: majorPause, major: true });
+          const mTickIdx = Math.min(NUM_TICKS - 1, Math.floor((t + STEP_MS) / TICK_MS));
+          tickPauseMs[mTickIdx] += majorPause;
+          oldUsed = liveBase;
+          points.push({ t: t + STEP_MS, total: oldUsed + youngUsed, old: oldUsed });
+        }
+      }
+    }
+
+    let affectedTicks = 0;
+    let totalPauseMs = 0;
+    let maxPauseMs = 0;
+    for (let i = 0; i < NUM_TICKS; i++) {
+      if (tickPauseMs[i] > 0) affectedTicks++;
+    }
+    for (const p of pauses) {
+      totalPauseMs += p.ms;
+      if (p.ms > maxPauseMs) maxPauseMs = p.ms;
+    }
+
+    return {
+      points,
+      pauses,
+      tickPauseMs,
+      youngCap,
+      oldCap,
+      liveBase,
+      youngCount,
+      majorCount,
+      affectedTicks,
+      totalPauseMs,
+      maxPauseMs,
+      clamped: youngCap !== reqYoungMB
+    };
+  }
+
+  function render() {
+    const allocMBs = Number(allocInput.value);
+    const reqYoungMB = Number(youngInput.value);
+    const heapMaxMB = Number(maxInput.value);
+
+    const sim = simulate(allocMBs, reqYoungMB, heapMaxMB);
+
+    allocVal.textContent = `${allocMBs} MB/s`;
+    youngVal.textContent = sim.clamped ? `${sim.youngCap} MB (capped)` : `${reqYoungMB} MB`;
+    maxVal.textContent = `${heapMaxMB} MB`;
+    modelNoteEl.textContent = `Old gen capacity: ${sim.oldCap} MB · Live baseline: ${sim.liveBase} MB`;
+
+    const pausePct = ((sim.affectedTicks / NUM_TICKS) * 100).toFixed(0);
+    const overBudget = sim.maxPauseMs >= TICK_MS;
+    statsEl.innerHTML =
+      `<span>Young GCs: <strong>${sim.youngCount}</strong></span>` +
+      `<span>Major GCs: <strong${sim.majorCount > 0 ? ' class="gc-warn-text"' : ""}>${sim.majorCount}</strong></span>` +
+      `<span>Total pause: <strong>${sim.totalPauseMs} ms</strong></span>` +
+      `<span>Max pause: <strong${overBudget ? ' class="gc-warn-text"' : ""}>${sim.maxPauseMs} ms</strong></span>` +
+      `<span>Ticks paused: <strong${sim.affectedTicks > 20 ? ' class="gc-warn-text"' : ""}>${sim.affectedTicks}/${NUM_TICKS} (${pausePct}%)</strong></span>`;
+
+    // Build heap usage SVG
+    svg.textContent = "";
+    const padL = 44;
+    const padR = 12;
+    const padT = 12;
+    const padB = 26;
+    const W = 640 - padL - padR;
+    const H = 190 - padT - padB;
+
+    const xOf = (t) => padL + (t / DURATION_MS) * W;
+    const yOf = (mb) => padT + H - Math.min(1, mb / heapMaxMB) * H;
+
+    // Grid lines
+    for (let i = 0; i <= 4; i++) {
+      const mb = Math.round((heapMaxMB * i) / 4);
+      const y = yOf(mb);
+      svg.appendChild(el("line", {
+        x1: padL, y1: y, x2: padL + W, y2: y,
+        stroke: "var(--rule)", "stroke-width": 1
+      }));
+      const lbl = el("text", {
+        x: padL - 6, y: y + 3,
+        "text-anchor": "end", fill: "var(--muted)",
+        "font-size": 10
+      });
+      lbl.textContent = mb >= 1024 ? `${(mb / 1024).toFixed(mb % 1024 === 0 ? 0 : 1)}G` : `${mb}M`;
+      svg.appendChild(lbl);
+    }
+
+    // Time axis labels
+    for (let s = 0; s <= 10; s += 2) {
+      const x = xOf(s * 1000);
+      const lbl = el("text", {
+        x, y: padT + H + 16,
+        "text-anchor": s === 0 ? "start" : s === 10 ? "end" : "middle",
+        fill: "var(--muted)", "font-size": 10
+      });
+      lbl.textContent = `${s}s`;
+      svg.appendChild(lbl);
+    }
+
+    // Pause markers behind line
+    for (const p of sim.pauses) {
+      const x = xOf(p.t);
+      svg.appendChild(el("line", {
+        x1: x, y1: padT, x2: x, y2: padT + H,
+        stroke: "var(--warn)",
+        "stroke-width": p.major ? 2.5 : 1,
+        "stroke-opacity": p.major ? 0.85 : 0.4
+      }));
+    }
+
+    // Old gen trigger line
+    const trigY = yOf(sim.oldCap * 0.85);
+    svg.appendChild(el("line", {
+      x1: padL, y1: trigY, x2: padL + W, y2: trigY,
+      stroke: "var(--muted)", "stroke-width": 1, "stroke-dasharray": "4 4", "stroke-opacity": 0.7
+    }));
+
+    // Old gen line
+    const oldD = sim.points.map((pt, i) =>
+      `${i === 0 ? "M" : "L"}${xOf(pt.t).toFixed(1)},${yOf(pt.old).toFixed(1)}`
+    ).join(" ");
+    svg.appendChild(el("path", {
+      d: oldD, fill: "none",
+      stroke: "var(--muted)", "stroke-width": 1.25
+    }));
+
+    // Total heap line + soft fill
+    const lineD = sim.points.map((pt, i) =>
+      `${i === 0 ? "M" : "L"}${xOf(pt.t).toFixed(1)},${yOf(pt.total).toFixed(1)}`
+    ).join(" ");
+    const areaD = `${lineD} L${xOf(DURATION_MS).toFixed(1)},${(padT + H).toFixed(1)} L${xOf(0).toFixed(1)},${(padT + H).toFixed(1)} Z`;
+
+    svg.appendChild(el("path", {
+      d: areaD, fill: "var(--accent-soft)", opacity: 0.75
+    }));
+    svg.appendChild(el("path", {
+      d: lineD, fill: "none",
+      stroke: "var(--accent)", "stroke-width": 1.75
+    }));
+
+    // Tick strip
+    ticksSvg.textContent = "";
+    const cellW = 640 / NUM_TICKS;
+    for (let i = 0; i < NUM_TICKS; i++) {
+      const paused = sim.tickPauseMs[i] > 0;
+      const rect = el("rect", {
+        x: (i * cellW).toFixed(2),
+        y: 2,
+        width: Math.max(1.2, cellW - 0.6).toFixed(2),
+        height: 20,
+        rx: 1,
+        fill: paused ? "var(--warn)" : "var(--accent-soft)",
+        "fill-opacity": paused ? 0.95 : 0.8
+      });
+      if (paused) {
+        const title = el("title", {});
+        title.textContent = `Tick ${i + 1}: ${sim.tickPauseMs[i]} ms GC pause`;
+        rect.appendChild(title);
+      }
+      ticksSvg.appendChild(rect);
+    }
+  }
+
+  for (const input of [allocInput, youngInput, maxInput]) {
+    input.addEventListener("input", render);
+  }
+  render();
+})();
+</script>
+
+<h3>A caution about launcher JVM argument presets</h3>
+
+<p>You will see long blocks of flags—most famously <strong>Aikar's flags</strong>—pasted into guides and launcher profiles. Aikar's flags tune G1 specifically (setting options like <code>G1NewSizePercent</code>, <code>G1MaxNewSizePercent</code>, <code>InitiatingHeapOccupancyPercent</code>, and <code>MaxTenuringThreshold=1</code>) and were designed primarily for dedicated multiplayer servers running large heaps (roughly 6–10 GB+) on older Java releases. Blindly copying old server presets into a modern client running Java 21 or Java 25 can leave you worse off than plain defaults (just setting <code>-Xmx</code> appropriately) or a clean <code>-XX:+UseZGC</code> test. Change one thing at a time and measure before keeping flags.</p>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>A player says "my FPS is bad for the first 45 seconds after I join a world, then it settles down to 120." Which JVM mechanism explains that improvement without any change in the world?</li>
+<li>Why does a garbage collector sometimes have to pause both <code>Render thread</code> and <code>Server thread</code> instead of freeing memory silently while the game keeps running?</li>
+<li>Suppose a mod allocates 400 MB/s of temporary objects inside a tick loop. Under a generational collector, why is it cheaper for those objects to die inside the young generation than after being promoted to the old generation?</li>
+<li>A friend allocates <code>-Xmx16G</code> on a 16 GB laptop to "stop lag spikes" in a small Fabric pack and experiences worse freezes than at <code>-Xmx4G</code>. Give two distinct reasons why that happens.</li>
+<li>On macOS with Java 25 (Minecraft 26.3), someone copies JVM arguments from a 2023 Java 21 guide that include <code>-XX:+UseZGC -XX:+ZGenerational</code>. What changed in Java 23–24 that affects those flags?</li>
+</ol>
+
+<h2>Exercises</h2>
+<ol class="exercises">
+<li><p>With your Fabulously Optimized 26.3 instance running in a test world, open a terminal and run <code>jps -l</code> to list running Java processes. Find the Minecraft entry and note its numeric PID. (You can also run <code>jcmd</code> with no arguments for the same list.)</p></li>
+<li><p>Run <code>jcmd &lt;pid&gt; GC.heap_info</code> using that PID. Identify which garbage collector is active (G1 prints <code>garbage-first heap</code> with region size, young, and survivor counts; ZGC prints <code>ZHeap</code> with used, capacity, and max capacity) and compare the committed heap with the <code>-Xmx</code> you set in your launcher (in Prism Launcher: the instance's <strong>Settings → Java</strong> tab, under memory allocation).</p></li>
+<li><p>Install VisualVM (or JDK Mission Control) and attach it to your running Minecraft process. Open the Monitor / Memory graph while flying rapidly through ungenerated terrain in a separate creative test world. Watch the heap graph form a sawtooth as allocation climbs and young GCs drop it back down, and record how often drops occur while moving vs. standing still.</p></li>
+</ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://docs.oracle.com/en/java/javase/25/gctuning/">HotSpot Virtual Machine Garbage Collection Tuning Guide (Release 25)</a> (Oracle). Primary reference for G1, ZGC, generations, and sizing ergonomics.</li>
+<li><a href="https://docs.oracle.com/javase/specs/jvms/se25/html/index.html">The Java Virtual Machine Specification, Java SE 25 Edition</a> (Oracle). Authoritative spec for bytecode instructions, class file format, and class loading.</li>
+<li><a href="https://openjdk.org/jeps/439">JEP 439: Generational ZGC</a> (OpenJDK). Explains why generational collection improves low-latency GC for high-allocation workloads.</li>
+<li><a href="https://docs.papermc.io/paper/aikars-flags">Aikar's flags</a> (PaperMC Docs). Context on what those widely copied G1 server flags actually set and when they were intended to be used.</li>
+<li><a href="https://visualvm.github.io">VisualVM</a> (VisualVM project). Lightweight tool for attaching to a running JVM and watching the heap sawtooth and thread activity live.</li>
+</ul>
+<p class="search-terms">Search terms: <span>HotSpot tiered compilation C1 C2 warmup</span>, <span>JEP 474 JEP 490 generational ZGC</span>, <span>weak generational hypothesis garbage collection</span>, <span>javap -c bytecode disassembly</span></p>
+
+</main>
+</body>
+</html>

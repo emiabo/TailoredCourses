@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Networking and sync · Inside Minecraft Java Edition</title>
+<link rel="stylesheet" href="course.css">
+<script src="course-data.js" defer></script>
+<script src="course.js" defer></script>
+</head>
+<body data-module="networking">
+<nav class="course-map" aria-label="Course progress"></nav>
+<main class="module">
+<h1><span class="num">10</span> Networking and sync</h1>
+
+<p>Modded bugs often look like invisible blocks, rubberbanding players, or cryptic disconnect screens mentioning a channel name you have never heard of. Because Minecraft always separates the logical server from the logical client—even in single-player—almost every gameplay bug crosses a network boundary, and reading those failures starts with knowing what crosses the wire and which side is allowed to decide the truth.</p>
+
+<h2>Single-player still uses a connection</h2>
+
+<p>When you open a single-player world, your client launches an integrated server on a separate thread inside the same JVM. Rather than letting the client directly call methods on <code>ServerLevel</code> or mutate server entities, the two sides communicate through Netty (Java's asynchronous networking library) over an in-memory local channel. Packets are still serialized into objects and passed through Minecraft's <code>Connection</code> pipeline, just without TCP sockets or encryption overhead.</p>
+
+<p>That design keeps single-player and multiplayer behavior aligned, though it hides latency and skips real wire serialization problems until a mod runs on a dedicated server. A mod that accidentally skips encoding a field—or reads a client-only class inside a packet handler—can work fine in single-player only when it never hits the network path, or blow up immediately when a second player connects over TCP.</p>
+
+<h2>Protocol phases</h2>
+
+<p>A Minecraft connection is not a free-for-all stream of arbitrary messages. It progresses through strict <strong>protocol phases</strong> (also called connection states). Each phase defines its own numbered packet table, and sending a packet outside the phase where it is valid immediately disconnects the client with a decoder error.</p>
+
+<table>
+<thead><tr><th>Phase</th><th>When it runs</th><th>What crosses it</th></tr></thead>
+<tbody>
+<tr><td><strong>Handshake</strong></td><td>First packet after opening the connection.</td><td>Protocol version, server address, port, and intent (<code>Status</code>, <code>Login</code>, or <code>Transfer</code>).</td></tr>
+<tr><td><strong>Status</strong></td><td>When refreshing the multiplayer server list.</td><td>MOTD, player count, icon, version label, and ping latency test.</td></tr>
+<tr><td><strong>Login</strong></td><td>When joining a world.</td><td>Player name/UUID, online-mode encryption negotiation, compression threshold setup, and login success.</td></tr>
+<tr><td><strong>Configuration</strong></td><td>After login succeeds, before entering the world (added in 1.20.2).</td><td>Dynamic registries (biomes, dimensions, chat types), feature flags, tags, known datapacks, server resource packs, and mod config sync.</td></tr>
+<tr><td><strong>Play</strong></td><td>During active gameplay.</td><td>Chunks, block changes, entity positions, player input, chat, inventory clicks, sounds, and custom gameplay packets.</td></tr>
+</tbody>
+</table>
+
+<p>Before 1.20.2, servers had to shove registries, tags, and resource-pack prompts through the Login or Play phases, which caused fragile timing bugs when the player technically existed in a world before data had arrived. The <strong>Configuration</strong> phase separates setup from gameplay: the player entity does not exist yet on the client, and no chunks are loaded. Only after both sides exchange finish-configuration acknowledgments does the connection transition to Play.</p>
+
+<p>Both Fabric and NeoForge let mods register configuration tasks (such as sending synced config values or verifying mod setup) during Configuration so gameplay starts with consistent state.</p>
+
+<h2>Packets, custom payloads, and StreamCodecs</h2>
+
+<p>Every message on the wire has a direction—<strong>clientbound</strong> (S2C, server to client) or <strong>serverbound</strong> (C2S, client to server)—and a packet ID valid within the current phase. Vanilla packets handle movement, block updates, entities, containers, and chunks. Mods add their own network messages using <strong>custom payloads</strong>.</p>
+
+<p>Since Minecraft 1.20.5 (covering both your 1.21.1 Create instance and your 26.3 Fabric instance), custom payloads implement the <code>CustomPacketPayload</code> interface, usually as a Java <code>record</code>. Each payload carries a unique <code>CustomPacketPayload.Type</code> wrapping a namespaced ID (for example, <code>create:something</code> or <code>mymod:sync_energy</code>). On 26.3 that ID class is <code>Identifier</code>; on 1.21.1 Mojang-mapped code it is <code>ResourceLocation</code>.</p>
+
+<p>To turn that Java object into raw bytes and back again, modern Minecraft replaces manual buffer reads and writes with <strong><code>StreamCodec</code></strong>. A <code>StreamCodec&lt;B, V&gt;</code> pairs an encoder and decoder for a byte buffer type—usually <code>FriendlyByteBuf</code> or <code>RegistryFriendlyByteBuf</code> (when registry entries like <code>ItemStack</code> data components need registry lookups during decoding):</p>
+
+<pre><code>// Simplified custom payload record (26.3 naming: Identifier)
+public record EnergySyncPayload(BlockPos pos, int energy) implements CustomPacketPayload {
+    public static final Type&lt;EnergySyncPayload&gt; TYPE =
+        new Type&lt;&gt;(Identifier.fromNamespaceAndPath("mymod", "energy_sync"));
+
+    public static final StreamCodec&lt;FriendlyByteBuf, EnergySyncPayload&gt; STREAM_CODEC =
+        StreamCodec.composite(
+            BlockPos.STREAM_CODEC, EnergySyncPayload::pos,
+            ByteBufCodecs.VAR_INT, EnergySyncPayload::energy,
+            EnergySyncPayload::new
+        );
+
+    @Override
+    public Type&lt;? extends CustomPacketPayload&gt; type() {
+        return TYPE;
+    }
+}
+</code></pre>
+
+<p>Because the encoder and decoder are defined together in one place, field-order bugs are much rarer than with older hand-written packet methods. Still, codecs are strict: if the sender writes a packet using a slightly different mod version than the receiver expects—say, adding an extra integer field or changing a varint to a float—the receiver reads past the end of the buffer or misinterprets bytes and throws a decoding exception.</p>
+
+<p>One more threading detail matters when debugging mod crashes: Netty decodes incoming packets on a network I/O thread, not the main <code>Server thread</code> or <code>Render thread</code>. Safe mod handlers enqueue their world-touching work onto the main thread (via <code>execute(...)</code>) before mutating chunks, blocks, or entities. If a mod skips that handoff and modifies a level directly from the Netty thread, you get intermittent <code>ConcurrentModificationException</code> crashes that are hard to reproduce.</p>
+
+<h2>Authority, prediction, and desync</h2>
+
+<p>Minecraft uses a <strong>server-authoritative</strong> model. The server owns the real world state: block positions, inventories, health, mob positions, and redstone. The client renders a local copy built from packets the server sent and forwards player intent back upstream.</p>
+
+<p>Waiting a full round trip to the server before moving your character would feel sluggish even at 50 ms ping, so the client <strong>predicts</strong> a small set of actions locally:</p>
+
+<ul>
+<li><strong>Player movement:</strong> Your client computes your position immediately each tick from keyboard input and collision against its local chunk copy, then sends position packets to the server.</li>
+<li><strong>Block breaking and placing:</strong> The client briefly previews the broken or placed block while sending the action packet to the server, which checks reach, permissions, and collision before confirming or rejecting it.</li>
+</ul>
+
+<p>Most gameplay sync bugs fall straight out of the gap between client prediction and server authority:</p>
+
+<h3>Rubberbanding and "moved too quickly"</h3>
+
+<p>On the server, <code>ServerGamePacketListenerImpl</code> compares the distance between a player's previous accepted position and each incoming movement packet against a speed threshold. If the jump is too large—which happens legitimately during server lag spikes (when several buffered packets get processed together), high-ping packet bursts, Elytra boosting, or fast modded travel—the server rejects the move, prints a warning such as <code>Player moved too quickly!</code> to the log, and sends a correction packet snapping the client back. That snap-back is <strong>rubberbanding</strong>.</p>
+
+<h3>Ghost blocks</h3>
+
+<p>A <strong>ghost block</strong> happens when the client thinks a block is air (so you walk into it) while the server still thinks it is solid—or the reverse, where you see a block you cannot stand on. Common causes include breaking blocks faster than the server confirms them during TPS lag, a mod cancelling a block-change event on the server without resending the block state to the client, or a client/server mismatch in custom collision logic (especially around moving structures like Create contraptions). Re-logging or clicking the spot forces the server to resend the authoritative state.</p>
+
+<h2>Modded networking failures</h2>
+
+<p>When a modded client tries to join a server, networking problems usually surface as one of a few recognizable disconnect messages:</p>
+
+<table>
+<thead><tr><th>Symptom / message pattern</th><th>What went wrong</th></tr></thead>
+<tbody>
+<tr><td>Connection rejected mentioning missing/mismatched mods or loader version</td><td>Loader handshake or mod-list check failed during Login or Configuration because one side lacks a required mod or runs an incompatible version.</td></tr>
+<tr><td><code>EncoderException</code> / <code>DecoderException</code> naming a channel like <code>mymod:sync_energy</code></td><td>Both sides have the mod, or thought they did, but the payload's <code>StreamCodec</code> layout disagrees—almost always a version mismatch between client and server jars.</td></tr>
+<tr><td>Unregistered / unknown custom payload channel</td><td>One side sent a <code>CustomPacketPayload</code> ID the other side never registered (for example, a server-required mod missing on the client, or a wrong protocol phase).</td></tr>
+<tr><td>Registry sync failure or missing registry entries</td><td>Numeric IDs for blocks, items, or modded registries sent in the Configuration phase do not match what the client registered at startup (caused by mismatched mods, configs that toggle registered content, or differing datapacks).</td></tr>
+<tr><td><code>Timed out</code> (read timeout)</td><td>No keep-alive response arrived in time—caused either by network loss or by the server/client thread freezing so long (a GC pause, massive chunk stall, or deadlocked tick) that it stopped processing packets.</td></tr>
+</tbody>
+</table>
+
+<p>Notice the last entry: a "Timed out" disconnect on a local LAN or integrated server is frequently a <strong>thread stall</strong> (Module 3 and Module 6), not a Wi-Fi problem. Checking the server's <code>latest.log</code> alongside the client's <code>latest.log</code> tells you immediately whether the server lagged out or the client froze during a texture reload or garbage collection pause.</p>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>A player on a modded server breaks a block with an extremely fast Efficiency pickaxe. On their screen the block vanishes, they step into the space, and half a second later they get pushed upward and take suffocation damage inside a block that reappears. Explain what each side thought happened and which side won.</li>
+<li>Why can a mod crash with a packet codec error naming <code>mymod:machine_state</code> on a dedicated server even though the exact same mod jar never crashed when tested alone in single-player?</li>
+<li>When a player joins a server, the disconnect screen mentions a missing block entry during registry synchronization before any terrain ever renders. Which protocol phase is the connection in, and what is the most likely cause?</li>
+<li>A log shows <code>ServerGamePacketListenerImpl: Alice moved too quickly!</code> right after the server prints <code>Can't keep up!</code>. Why are those two log lines connected?</li>
+<li>A developer handles an incoming <code>CustomPacketPayload</code> by calling <code>level.setBlock(...)</code> directly inside the Netty packet callback without scheduling it on the main server thread. What kind of failure will that introduce?</li>
+</ol>
+
+<h2>Exercises</h2>
+<ol class="exercises">
+<li><p><em>Optional:</em> In a creative test world, open the F3 debug screen and press <strong>F3 + 3</strong> to reveal the network/bandwidth charts (if available in single-player, notice traffic still flows over the local channel, or join a test LAN/local server if you have one). Stand still, then break blocks and fly into new chunks. Watch how chunk and entity updates drive packet rate and bytes received.</p></li>
+<li><p><em>Optional:</em> Search a mod's public issue tracker for <code>DecoderException</code> or <code>custom_payload</code>. Find one real disconnect log and identify the protocol direction (clientbound vs. serverbound), the failing payload ID, and whether the root cause was a mod version mismatch or a bug in the mod's codec.</p></li>
+</ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://minecraft.wiki/w/Java_Edition_protocol">Java Edition protocol</a> (Minecraft Wiki). Complete reference for packet framing, data types, connection states, and individual vanilla packets.</li>
+<li><a href="https://docs.fabricmc.net/develop/networking">Networking</a> (Fabric Documentation). Practical walkthrough of <code>CustomPacketPayload</code>, codecs, and registering C2S/S2C receivers on Fabric.</li>
+<li><a href="https://docs.neoforged.net/docs/networking">Networking</a> (NeoForge Documentation). Covers NeoForge payload registration, protocol phases, configuration tasks, and thread handling.</li>
+</ul>
+<p class="search-terms">Search terms: <span>Minecraft configuration phase protocol</span>, <span>Minecraft StreamCodec CustomPacketPayload</span>, <span>ServerGamePacketListenerImpl moved too quickly</span>, <span>Minecraft DecoderException custom_payload</span>, <span>Minecraft registry sync mismatch</span></p>
+
+</main>
+</body>
+</html>

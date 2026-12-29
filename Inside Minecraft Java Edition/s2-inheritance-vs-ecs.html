@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inheritance vs. entity-component systems · Inside Minecraft Java Edition</title>
+<link rel="stylesheet" href="course.css">
+<script src="course-data.js" defer></script>
+<script src="course.js" defer></script>
+</head>
+<body data-module="inheritance-vs-ecs">
+<nav class="course-map" aria-label="Course progress"></nav>
+<main class="module">
+<h1><span class="num">S2</span> Inheritance vs. entity-component systems</h1>
+
+<p>Minecraft Java Edition organizes game objects into deep class hierarchies like <code>Entity &rarr; LivingEntity &rarr; Mob &rarr; PathfinderMob</code>. Many newer engines—and Minecraft: Bedrock Edition—take the opposite approach with entity-component systems (ECS). Comparing the two explains why Java mods lean on composition hooks and why modern engines chase contiguous memory layouts.</p>
+
+<h2>Where deep hierarchies strain</h2>
+<p>Single inheritance shines when concepts fall into a clean tree. Every <code>LivingEntity</code> has health and status effects; every <code>Mob</code> adds AI; every <code>PathfinderMob</code> adds terrain navigation. Writing code once in a parent class avoids copying it into dozens of mobs.</p>
+<p>The structure breaks down when traits cut across branches instead of forming a tree. Suppose you want to add four optional abilities: <em>flying</em>, <em>swimming</em>, <em>tameable</em>, and <em>carries an inventory</em>. With single inheritance, Java forbids a class from extending four separate base classes. Teams usually end up picking one of three compromises:</p>
+<ul>
+<li><strong>Fat base classes:</strong> Push optional fields and hooks upward into <code>Mob</code> or <code>LivingEntity</code> even when most subclasses never use them. Objects bloat and invariants blur.</li>
+<li><strong>Unusual placement in the tree:</strong> In Minecraft Java, <code>ArmorStand</code> extends <code>LivingEntity</code> so it inherits armor slots and knockback/damage hooks even though it isn't alive, while <code>Player</code> skips <code>Mob</code> completely.</li>
+<li><strong>Duplicated logic across branches:</strong> Implement "carries an inventory" separately on donkeys, chest boats, chest minecarts, and modded companions because they sit in different parts of the hierarchy.</li>
+</ul>
+<p>Interfaces (module 1) help declare shared contracts, yet standard Java interfaces cannot store instance fields. When you want both data and behavior to mix freely across unrelated types, inheritance fights you.</p>
+
+<h2>Entity-component systems</h2>
+<p>An <strong>entity-component system (ECS)</strong> flips object-oriented design inside out by separating identity, data, and logic completely:</p>
+<ul>
+<li><strong>Entity:</strong> just an integer ID (often packed with a version/generation counter so reused IDs do not alias dead entities). It has no fields and no methods.</li>
+<li><strong>Component:</strong> a small, plain data structure with no update logic—<code>Position</code>, <code>Velocity</code>, <code>Health</code>, <code>Inventory</code>, <code>Tameable</code>.</li>
+<li><strong>System:</strong> a function or loop that queries the world for every entity carrying a specific combination of components, then updates all matching entries in a tight loop.</li>
+</ul>
+<p>Creating a flying, swimming, tameable mob with an inventory requires no new subclass—you attach those four components to a fresh entity ID. If a mob later loses its saddle or inventory, you remove that component.</p>
+
+<pre><code>// Conceptual ECS pseudocode (inspired by C++ EnTT style)
+struct Position { float x, y, z; };
+struct Velocity { float dx, dy, dz; };
+
+// Spawn an entity ID and attach plain data components
+entity = registry.create();
+registry.add(entity, Position { 0, 64, 0 });
+registry.add(entity, Velocity { 0, -0.5, 0 });
+
+// Movement system: loop over every entity with BOTH Position and Velocity
+for (pos, vel) in registry.query&lt;Position, Velocity&gt;() {
+    pos.x += vel.dx;
+    pos.y += vel.dy;
+    pos.z += vel.dz;
+}</code></pre>
+
+<h3>Why engines do it: cache locality</h3>
+<p>Flexibility is only half the motivation. Modern CPUs compute far faster than they fetch bytes from main RAM. To hide memory latency, the CPU pulls memory in contiguous chunks called <strong>cache lines</strong> (commonly 64 bytes) into fast on-chip caches.</p>
+<p>In Java's object-oriented entity list, <code>entityTickList</code> holds references pointing to separate heap objects scattered across memory. Iterating over 2,000 entities chases 2,000 pointers (<strong>pointer chasing</strong>), pulling entire bloated objects into cache just to read <code>x</code>, <code>y</code>, and <code>z</code>. In an ECS, the registry stores all <code>Position</code> structs packed side by side in a flat array (using archetypes or sparse sets). When the movement system iterates through <code>Position</code> and <code>Velocity</code>, the CPU streams sequential bytes at near-peak memory bandwidth, ignoring <code>Health</code>, <code>Inventory</code>, and AI data it doesn't touch.</p>
+<p>The trade-off is mental model and invariants. Code no longer lives inside a single <code>Mob.java</code> file you can read top to bottom; behavior emerges from the order in which dozens of systems run. Controlling complex cross-entity rules—like a villager interrupting work because a zombie stepped into sight—takes deliberate scheduling between systems.</p>
+
+<h2>Where ECS shows up in practice</h2>
+<p>Several modern engines and libraries make ECS their primary architecture:</p>
+<ul>
+<li><strong>Bevy</strong> (Rust) — built from the ground up around an archetype-based ECS.</li>
+<li><strong>Unity Entities / DOTS</strong> (C#) — opt-in high-performance ECS alongside Unity's traditional component-based <code>GameObject</code> model.</li>
+<li><strong>flecs</strong> (C/C++) — lightweight ECS emphasizing entity relationships and queries.</li>
+<li><strong>EnTT</strong> (C++) — a widely used header-only ECS library built around sparse sets.</li>
+</ul>
+<p>Notably, <strong>Minecraft: Bedrock Edition uses EnTT</strong> in its native C++ engine (listed in EnTT's official <em>EnTT in Action</em> wiki and Bedrock's open-source attributions, alongside spin-offs such as <em>Minecraft Earth</em> and <em>Minecraft Legends</em>). Addon creators on Bedrock do not write EnTT C++ directly; they configure Bedrock's component layer through JSON entity definitions and scripting APIs.</p>
+
+<h2>Minecraft Java's gradual shift toward composition</h2>
+<p>Minecraft Java Edition is unlikely to replace its entity hierarchy with a full ECS—doing so would break virtually every mod that subclasses <code>Entity</code> or injects into its methods via Mixin. Instead, Mojang and mod loaders have selectively adopted component-style composition where inheritance proved too rigid:</p>
+<ul>
+<li><strong>Item data components (1.20.5+):</strong> Rather than subclassing <code>Item</code> for every food/tool/enchantable combination, any <code>ItemStack</code> can hold typed components like <code>FOOD</code>, <code>TOOL</code>, or <code>DAMAGE</code> (module 7).</li>
+<li><strong>NeoForge data attachments:</strong> Mods can attach typed, optionally persisted data onto any entity, block entity, or chunk implementing <code>IAttachmentHolder</code> without altering Mojang's classes or fighting other mods over NBT keys (module 14b).</li>
+</ul>
+
+<table>
+<thead><tr><th>Approach</th><th>Strengths</th><th>Pain points</th><th>Minecraft example</th></tr></thead>
+<tbody>
+<tr><td>Deep inheritance</td><td>Easy to read a single type; straightforward overrides and Mod/Mixin hooks</td><td>Cross-cutting traits bloat base classes; pointer chasing in memory</td><td><code>Entity &rarr; LivingEntity &rarr; Mob</code> in Java Edition</td></tr>
+<tr><td>Data-oriented composition / ECS</td><td>Mix-and-match traits; contiguous memory for cache efficiency</td><td>Logic scattered across systems; harder ordering and invariants</td><td>EnTT in Bedrock Edition; item <code>DataComponents</code> in Java</td></tr>
+</tbody>
+</table>
+
+<p>When you read a Java mod's source code, expect the hybrid reality: inheritance trees for vanilla core types, paired with attached components, interfaces, and event hooks whenever new capabilities need to cross class boundaries.</p>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>You want to add a glowing mechanical drone that can fly, swim, carry 9 slots of items, and be tamed by a player. Explain why extending <code>PathfinderMob</code> runs into trouble compared to assembling those four traits in an ECS.</li>
+<li>Suppose a game stores 10,000 entities as heap-allocated objects containing 512 bytes of fields each, and a physics pass only reads 24 bytes (<code>x, y, z, dx, dy, dz</code>) per entity. Why does an ECS flat array run dramatically faster on modern CPUs even though both loops perform the same additions?</li>
+<li>Give one concrete reason why Minecraft Java Edition adopted data components for items in 1.20.5 instead of rewriting its entire entity hierarchy as an ECS.</li>
+<li>Why is debugging execution order often harder in a large ECS codebase than in a single <code>Villager.tick()</code> method?</li>
+</ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://gameprogrammingpatterns.com/component.html">Component · Decoupling Patterns - Game Programming Patterns</a> (Robert Nystrom). Free chapter introducing composition over inheritance before moving to full data-oriented ECS.</li>
+<li><a href="https://github.com/SanderMertens/ecs-faq">Entity Component System FAQ</a> (Sander Mertens, GitHub). Comprehensive answers on ECS terminology, archetypes vs. sparse sets, and how ECS relates to OOP.</li>
+<li><a href="https://github.com/skypjack/entt/wiki/EnTT-in-Action">EnTT in Action</a> (EnTT Wiki, GitHub). Production showcase confirming Mojang's use of EnTT in Minecraft alongside other commercial engines.</li>
+<li><a href="https://docs.neoforged.net/docs/datastorage/attachments">Data Attachments | NeoForged docs</a> (NeoForged). Shows how 1.21.1 NeoForge attaches composable data onto entities, block entities, and chunks.</li>
+</ul>
+<p class="search-terms">Search terms: <span>data oriented design cache line pointer chasing</span>, <span>ECS archetype vs sparse set</span>, <span>Bevy ECS Unity DOTS overview</span>, <span>composition over inheritance game dev</span></p>
+
+</main>
+</body>
+</html>
