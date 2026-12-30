@@ -117,6 +117,26 @@ int addOne(int);
 <p>Generational ZGC was introduced as an opt-in mode in Java 21 (JEP 439), became ZGC's default mode in Java 23 (JEP 474), and replaced the old non-generational mode entirely in Java 24 (JEP 490). If you switch flags between your 1.21.1 (Java 21) and 26.3 (Java 25) instances, note that Java 25 ignores <code>-XX:+ZGenerational</code> and prints an obsolete-option warning, so you can drop it there.</p>
 </aside>
 
+<h3>Bare <code>-XX:+UseZGC</code> on Java 21</h3>
+
+<p>On Java 21, <code>-XX:+UseZGC</code> without <code>-XX:+ZGenerational</code> selects the old non-generational ZGC. Some guides and mods still recommend that flag on its own, which on a 1.21.1 instance gives you the mode that Java 24 removed.</p>
+
+<p>Non-generational ZGC has no young generation. Every cycle marks and relocates the whole heap while the game keeps running, so a cycle takes longer the more live data the heap holds, however quickly the garbage is dying. ZGC avoids long stop-the-world pauses, but it has a different way to freeze. If the game fills the heap before the current cycle finishes, a thread that needs to allocate has to wait for the cycle to free space. That wait is an <strong>allocation stall</strong>. On the <code>Server thread</code> or <code>Render thread</code> it feels exactly like a GC pause.</p>
+
+<p>Flying into new terrain in a large modpack is close to the worst case: chunk generation (module 9) allocates heavily while hundreds of mods keep a large live set. One set of runs on All the Mods 10 (NeoForge 1.21.1, Java 21), on an 8-core desktop with 32 GB of RAM, used the same seed for every setup. Each run started with 90–180 seconds standing still, then 3–5 minutes of creative flight at sprint speed into new terrain:</p>
+
+<table>
+<thead><tr><th>Setup</th><th>New world to in-game</th><th>Server speed while flying</th><th>Freezes over 0.1 s while flying</th></tr></thead>
+<tbody>
+<tr><td>Non-generational ZGC, 8 GB</td><td>140 s</td><td>18.3 TPS</td><td>195 in 5 min</td></tr>
+<tr><td>Non-generational ZGC, 12 GB</td><td>93 s</td><td>20 TPS</td><td>2 in 3 min</td></tr>
+<tr><td>G1, 8 GB</td><td>83 s</td><td>20 TPS</td><td>0 in 3 min</td></tr>
+<tr><td>G1, 12 GB</td><td>85 s</td><td>20 TPS</td><td>0 in 3 min</td></tr>
+</tbody>
+</table>
+
+<p>This is one machine and one pack, so read the pattern rather than the exact counts. The extra 4 GB gave non-generational ZGC enough room to finish its cycles before the heap filled. G1 never needed the room, because its frequent young collections clear chunk-generation garbage without waiting on the whole heap, and adding heap changed nothing for it. Generational ZGC was built to close this gap in ZGC, but these runs didn't test it. On Java 21, use the default G1, or turn on generational ZGC explicitly and measure it yourself. ZGC writes <code>Allocation Stall</code> lines to its GC log (<code>-Xlog:gc</code>), and JFR records them as <code>jdk.ZAllocationStall</code> events (module 15), so you can confirm the cause of a freeze instead of guessing.</p>
+
 <h3>How allocation rate and heap sizing interact</h3>
 
 <p>Every GC cycle is triggered when an area fills up. Higher allocation rate means the young generation fills faster, so collections happen more often. Heap sizing (<code>-Xmx</code> for maximum heap, <code>-Xms</code> for starting heap) pushes back in both directions—too small <em>and</em> too large both hurt:</p>
@@ -461,7 +481,7 @@ int addOne(int);
 
 <h3>A caution about launcher JVM argument presets</h3>
 
-<p>You will see long blocks of flags—most famously <strong>Aikar's flags</strong>—pasted into guides and launcher profiles. Aikar's flags tune G1 specifically (setting options like <code>G1NewSizePercent</code>, <code>G1MaxNewSizePercent</code>, <code>InitiatingHeapOccupancyPercent</code>, and <code>MaxTenuringThreshold=1</code>) and were designed primarily for dedicated multiplayer servers running large heaps (roughly 6–10 GB+) on older Java releases. Blindly copying old server presets into a modern client running Java 21 or Java 25 can leave you worse off than plain defaults (just setting <code>-Xmx</code> appropriately) or a clean <code>-XX:+UseZGC</code> test. Change one thing at a time and measure before keeping flags.</p>
+<p>You will see long blocks of flags—most famously <strong>Aikar's flags</strong>—pasted into guides and launcher profiles. Aikar's flags tune G1 specifically (setting options like <code>G1NewSizePercent</code>, <code>G1MaxNewSizePercent</code>, <code>InitiatingHeapOccupancyPercent</code>, and <code>MaxTenuringThreshold=1</code>) and were designed primarily for dedicated multiplayer servers running large heaps (roughly 6–10 GB+) on older Java releases. Blindly copying old server presets into a modern client running Java 21 or Java 25 can leave you worse off than plain defaults (just setting <code>-Xmx</code> appropriately) or a clean test of generational ZGC (<code>-XX:+UseZGC -XX:+ZGenerational</code> on Java 21, plain <code>-XX:+UseZGC</code> on Java 25). Change one thing at a time and measure before keeping flags.</p>
 
 <h2>Check your understanding</h2>
 <ol class="questions">
@@ -470,6 +490,7 @@ int addOne(int);
 <li>Suppose a mod allocates 400 MB/s of temporary objects inside a tick loop. Under a generational collector, why is it cheaper for those objects to die inside the young generation than after being promoted to the old generation?</li>
 <li>A friend allocates <code>-Xmx16G</code> on a 16 GB laptop to "stop lag spikes" in a small Fabric pack and experiences worse freezes than at <code>-Xmx4G</code>. Give two distinct reasons why that happens.</li>
 <li>On macOS with Java 25 (Minecraft 26.3), someone copies JVM arguments from a 2023 Java 21 guide that include <code>-XX:+UseZGC -XX:+ZGenerational</code>. What changed in Java 23–24 that affects those flags?</li>
+<li>In the All the Mods 10 runs above, raising the heap from 8 GB to 12 GB nearly eliminated freezes under non-generational ZGC but made no difference under G1. Explain both results using how each collector decides when to collect and what it has to scan.</li>
 </ol>
 
 <h2>Exercises</h2>

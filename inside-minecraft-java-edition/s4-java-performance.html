@@ -61,13 +61,53 @@
 
 <h2>What Java does cost</h2>
 
-<p>The real cost is memory layout, more than garbage collection. Java 25 has no user-defined value types; Project Valhalla, which adds them, isn't part of it. So an array of <code>BlockPos</code> or <code>Entity</code> objects is an array of references, each pointing to an object somewhere else on the heap, each with a header of extra bytes. Walking that array means following a pointer for every element, and each one can be a cache miss. In C++ or Rust, the same data can sit packed side by side in one block of memory, which the CPU reads very quickly.</p>
+<p>The real cost is memory layout, more than garbage collection. Java 25 can't store a small group of values, such as a block position, directly inside an array or another object. To see why that matters, start with what a Java object is.</p>
 
-<p>The JIT compiler's <strong>escape analysis</strong> helps a little: when it can prove a short-lived object never leaves a method, it can keep its fields in registers and skip the allocation. It can't do that across complex call chains, which is where Minecraft's hot paths spend their time. Vanilla works around the layout problem in the places that matter most: block states in a chunk are stored as small integer indexes into a palette (module 7), not as an array of objects.</p>
+<h3>Identity and value types</h3>
+
+<p>Every Java object has an <strong>identity</strong>. Two <code>BlockPos</code> objects that both hold (0, 64, 0) are still two different objects, and <code>==</code> tells them apart (module 2). Identity is what lets an object be shared by several references, changed in place, and locked with <code>synchronized</code>. To support it, the JVM gives every object its own place on the heap and a header: 12 bytes on a 64-bit JVM, or 8 bytes with Java 25's opt-in <code>-XX:+UseCompactObjectHeaders</code>. Code only ever holds references to it.</p>
+
+<p>A <strong>value type</strong> gives up identity. A value is defined entirely by its fields, the way an <code>int</code> is defined entirely by its number. Because there is no particular copy to preserve, the compiler and runtime may copy it whenever that's convenient. That lets them:</p>
+
+<ul>
+<li><strong>Store it inline.</strong> An array of 1,000 positions becomes one block of 12,000 bytes of coordinates. As objects, it is 1,000 references to 1,000 separately allocated 24-byte objects (header, three <code>int</code>s, padding).</li>
+<li><strong>Keep it off the heap.</strong> A temporary position can live in CPU registers or on the stack, so it never becomes garbage.</li>
+<li><strong>Pass it between methods as its fields.</strong> Escape analysis removes an allocation only when the JIT can prove the object never leaves the method. A value has no identity to leak, so the JIT can split it into fields across method calls too.</li>
+</ul>
+
+<p>Java's eight primitives already behave this way. What Java lacks is a way to define new ones. C and C++ structs, Rust structs, Swift structs and C# <code>struct</code>s are all value types.</p>
+
+<h3>Why layout beats instruction count</h3>
+
+<p>A modern CPU core can run several instructions per nanosecond, but a read from main memory that misses every cache takes around 100 nanoseconds. Caches move data in 64-byte lines, and the hardware prefetcher loads the next lines ahead of time when code walks memory in order. An inline array of positions fits five of them per line, and the prefetcher keeps up. An array of references makes the CPU jump to wherever each object happens to be, and after the collector has moved objects around there's no pattern to predict. This is <strong>pointer chasing</strong>, the memory-latency cost from the start of this module.</p>
+
+<p>The 1.8 regression above is a value-type problem. An immutable <code>BlockPos</code> is exactly what a value type is for. If Java had had them in 2014, Mojang's more readable version would have cost about the same as passing three <code>int</code>s, and <code>MutableBlockPos</code> wouldn't have been needed.</p>
+
+<h3>How vanilla and mods work around it</h3>
+
+<ul>
+<li><strong>Palette indexes.</strong> Block states in a chunk are stored as small integer indexes into a palette (module 7), not as an array of <code>BlockState</code> references.</li>
+<li><strong>Positions packed into a <code>long</code>.</strong> <code>BlockPos.asLong()</code> packs x, y and z into one 64-bit primitive, and <code>ChunkPos</code> has the same trick. Vanilla uses these as keys in lighting and chunk-loading queues and maps.</li>
+<li><strong>Primitive collections.</strong> Minecraft ships the fastutil library, whose maps and lists, such as <code>Long2ObjectOpenHashMap</code>, store primitives directly instead of boxing them (module 2).</li>
+<li><strong>Fewer, smaller objects.</strong> FerriteCore's memory savings come mostly from deduplicating and shrinking small objects that vanilla creates many identical copies of.</li>
+</ul>
+
+<h3>Project Valhalla</h3>
+
+<p>Project Valhalla is OpenJDK's long-running effort to add value types to Java. Its first piece, JEP 401, lets you declare a class without identity:</p>
+
+<pre><code>value record BlockPos(int x, int y, int z) {}</code></pre>
+
+<p>As of December 2026, JEP 401 is targeted at JDK 28 (March 2027) as a <strong>preview</strong>: you have to turn it on with <code>--enable-preview</code>, classes compiled that way only run on that exact JDK version, and the design can still change. With preview enabled, wrapper classes such as <code>Integer</code> become value classes too. Two limits matter for a game:</p>
+
+<ul>
+<li>The first implementation flattens a value into an array or field only if it fits in 64 bits, so it can be read and written in one atomic step. A three-<code>int</code> position is 96 bits. Fully flattening it waits on later Valhalla work, such as types that can't be <code>null</code>. Keeping temporaries in registers works without that.</li>
+<li>Minecraft 26.x runs on Java 25. The next long-term-support release is expected to be JDK 29 in September 2027, and Brian Goetz, Java's language architect, has called it optimistic to expect value classes out of preview by then. A shipping game is unlikely to depend on them for years.</li>
+</ul>
 
 <h2>Other engines and other languages</h2>
 
-<p>Unreal, Unity, Godot, and GameMaker are C++ underneath because they are general-purpose engines: one renderer, physics system, and memory manager that many games reuse, and that must not be the bottleneck for any of them. But much of the game code built on them runs under a garbage collector anyway. Unity games are written in C#, Godot supports C#, and Terraria and Stardew Valley shipped on C# frameworks. Developers working in those languages deal with garbage collection the way Mojang had to after 1.8: they avoid allocating in code that runs every frame.</p>
+<p>Unreal, Unity, Godot, and GameMaker are C++ underneath because they are general-purpose engines: one renderer, physics system, and memory manager that many games reuse, and that must not be the bottleneck for any of them. But much of the game code built on them runs under a garbage collector anyway. Unity games are written in C#, Godot supports C#, and Terraria and Stardew Valley shipped on C# frameworks. Developers working in those languages deal with garbage collection the way Mojang had to after 1.8: they avoid allocating in code that runs every frame. C# has had value types (<code>struct</code>) since its first version, which is what Unity's entity-component-system packages use to keep component data packed in arrays.</p>
 
 <p>Bedrock Edition shows what rewriting in C++ buys. It grew from Pocket Edition, which was written in C++ for phones, and it runs better than Java Edition on low-end hardware. It also behaves differently in many small ways, from movement and redstone to which settings it offers, and it has its own performance problems and bugs. Its modding is mostly data-driven add-ons, because a compiled C++ binary is far harder to patch than Java bytecode.</p>
 
@@ -104,6 +144,7 @@
 <li>Why did replacing <code>int x, y, z</code> with an immutable <code>BlockPos</code> increase garbage collection work, when each <code>BlockPos</code> holds the same three integers?</li>
 <li>Your frame rate stays the same when you shrink the game window to a quarter of its size, but rises when you lower render distance. Is the game CPU-bound or GPU-bound in that scene, and which stage from module 11 is the likely limit?</li>
 <li>Vanilla stores a chunk section's blocks as palette indexes instead of an array of <code>BlockState</code> references. What memory-layout cost from this module does that design avoid?</li>
+<li>The first Valhalla preview wouldn't flatten an array of a three-<code>int</code> <code>BlockPos</code> value class. Using one of vanilla's existing workarounds, how could a position value class be designed so that it would be, and what would it cost?</li>
 <li>Mojang adopted two of Starlight's ideas in 1.20 but left vanilla lighting about twice as slow as Starlight. Using this module, give two reasons a game developer might stop at "fast enough" when a faster design is already public.</li>
 <li>Bedrock Edition is written in C++. What would a mod like Sodium have to do differently to change Bedrock's renderer, and why does that explain the gap between the two editions' modding scenes?</li>
 </ol>
@@ -120,9 +161,9 @@
 <li><a href="https://madelinemiller.dev/blog/minecraft-block-lookup-cost/">The cost of a block lookup in Minecraft</a> (Madeline Miller). Follows one block lookup through vanilla's code and counts what it costs.</li>
 <li><a href="https://github.com/PaperMC/Starlight">Starlight</a> (PaperMC). The light-engine rewrite; its README and technical details file compare its timings with vanilla's.</li>
 <li><a href="https://gist.github.com/Spottedleaf/6cc1acdd03a9b7ac34699bf5e8f1b85c">The future of the Starlight mod</a> (Spottedleaf, GitHub gist). Its author's comparison of the 1.20 vanilla light engine with Starlight, and why the mod stopped.</li>
-<li><a href="https://openjdk.org/projects/valhalla/">Project Valhalla</a> (OpenJDK). The effort to add value classes and flatter memory layouts to Java.</li>
+<li><a href="https://openjdk.org/jeps/401">JEP 401: Value Classes and Objects (Preview)</a> (OpenJDK). Project Valhalla's first step: the specification for value classes, including what the first implementation does and doesn't flatten.</li>
 </ul>
-<p class="search-terms">Search terms: <span>Minecraft 1.8 BlockPos allocation</span>, <span>Java escape analysis scalar replacement</span>, <span>data-oriented design cache misses</span>, <span>CPU bound vs GPU bound test</span>, <span>Rust borrow checker game development ECS</span>, <span>OptiFine alternatives Sodium Lithium FerriteCore</span></p>
+<p class="search-terms">Search terms: <span>Minecraft 1.8 BlockPos allocation</span>, <span>Java escape analysis scalar replacement</span>, <span>Java value classes heap flattening</span>, <span>JEP 519 compact object headers</span>, <span>data-oriented design cache misses</span>, <span>CPU bound vs GPU bound test</span>, <span>Rust borrow checker game development ECS</span>, <span>OptiFine alternatives Sodium Lithium FerriteCore</span></p>
 
 </main>
 </body>
