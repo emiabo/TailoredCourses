@@ -52,10 +52,6 @@
   --sidebar-width: 21rem;
   --toc-width: 14rem;
 
-  /* Page edges of the course covers */
-  --paper: light-dark(#f3ebda, #cfc5b1);
-  --paper-edge: light-dark(#bfb299, #8f8571);
-
   color-scheme: light dark;
   --warn: light-dark(#a84b18, #e08a52);
 }
@@ -194,7 +190,7 @@ mtd { padding: .1em .45em; }
 .cover {
   background: var(--cover);
   color: var(--on-cover);
-  border-radius: 2px calc(var(--radius) + 2px) calc(var(--radius) + 2px) 2px;
+  border-radius: 2px 5px 5px 2px;
   box-shadow: inset .3em 0 0 rgb(0 0 0 / .16);
 }
 .emblem {
@@ -306,7 +302,7 @@ mtd { padding: .1em .45em; }
 }
 .nav-course:hover { background: var(--surface); }
 .nav-course[aria-current] { background: var(--accent-soft); }
-.nav-course .cover { flex: none; display: grid; place-items: center; width: 1.9rem; height: 2.5rem; padding: .4rem .3rem .4rem .5rem; box-shadow: inset .2rem 0 0 rgb(0 0 0 / .2), 1px 1px 0 var(--paper-edge), 2px 2px 0 var(--paper); }
+.nav-course .cover { flex: none; display: grid; place-items: center; width: 1.9rem; height: 2.5rem; padding: .4rem .3rem .4rem .5rem; box-shadow: inset .2rem 0 0 rgb(0 0 0 / .2); }
 .nav-course .emblem { width: 100%; }
 
 .course-map { --lane: 1.2em; --node-size: 1.25em; --rail: calc(var(--lanes, 1) * var(--lane)); }

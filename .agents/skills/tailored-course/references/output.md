@@ -153,7 +153,7 @@ Add the course to the root `index.html`: link its `course.css` in the `<head>`, 
 </li>
 ```
 
-Check the cover in light and dark mode, then follow its link, and “← More courses” back.
+The page reads the course’s `course-map.js` to add its miniature map, progress count and continue link. Check the cover in light and dark mode, then follow its link, and “← More courses” back.
 
 ## Assumptions
 

@@ -32,7 +32,7 @@ The **Aa** button opens settings shared by the landing page and every course: li
 
 ## Landing page covers
 
-Each course appears as a clothbound book with its own cover color, heading font and emblem, with page edges showing along the right and bottom. A light follows the pointer across the covers. The link to the last module read sits inside the cover. Keep the landing page to the books themselves; a description of the project belongs in the README.
+Each course appears as a clothbound book with its own cover color, heading font and emblem, with page edges showing along the right and bottom. The cover lifts slightly on hover. A miniature of the course map and a count of completed main-line modules show progress, and the link to the last module read sits below them. Keep the landing page to the books themselves; a description of the project belongs in the README.
 
 ## Course map
 

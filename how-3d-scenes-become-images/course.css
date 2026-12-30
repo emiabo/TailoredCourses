@@ -21,7 +21,7 @@
   --body-font: Seravek, "Gill Sans Nova", Ubuntu, Calibri, "DejaVu Sans", sans-serif;
   --radius: 8px;
 
-  /* A shaded sphere. Turning the icon moves the light around it. */
+  /* A sphere, shaded like a material preview. */
   & .node-icon {
     border: 0;
     background: radial-gradient(circle at 32% 28%,
@@ -40,7 +40,3 @@
   & .compare > div { font: .84em/1.4 var(--sans); }
   & .compare img { display: block; width: 100%; height: auto; margin-bottom: .35rem; border-radius: calc(var(--radius) / 2); }
 }
-@media (prefers-reduced-motion: no-preference) {
-  [data-course="how-3d-scenes-become-images"] .map-node:is(:hover, :focus-visible) .node-icon { animation: orbit-light 2.4s linear infinite; }
-}
-@keyframes orbit-light { to { rotate: 360deg; } }
