@@ -1,9 +1,11 @@
 <!doctype html>
 <html lang="en">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
 <title>Page not found · Tailored Courses</title>
+<link rel="icon" href="/TailoredCourses/icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/TailoredCourses/reader/reader.css">
 <script>
   // Preserve bookmarks from the original course directory.
   const oldPath = "/TailoredCourses/Inside%20Minecraft%20Java%20Edition/";
@@ -11,6 +13,15 @@
     location.replace(location.pathname.replace(oldPath, "/TailoredCourses/inside-minecraft-java-edition/") + location.search + location.hash);
   }
 </script>
+<style>
+  body { max-width: 40rem; margin: 0 auto; padding: clamp(2rem, 10vh, 6rem) 1.5rem; }
+  .wordmark { font-size: 1.4rem; }
+  h1 { margin: 2.5rem 0 .75rem; font-size: 2rem; }
+</style>
+</head>
+<body>
+<a class="wordmark" href="/TailoredCourses/">Tailored Courses</a>
 <h1>Page not found</h1>
-<a href="/TailoredCourses/">All courses</a>
+<p>This page may have moved. <a href="/TailoredCourses/">See all courses</a>.</p>
+</body>
 </html>

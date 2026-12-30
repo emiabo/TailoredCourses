@@ -4,49 +4,194 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tailored Courses</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="reader/reader.css">
+<link rel="stylesheet" href="inside-minecraft-java-edition/course.css">
+<link rel="stylesheet" href="where-quantum-speedups-come-from/course.css">
+<link rel="stylesheet" href="how-3d-scenes-become-images/course.css">
 <script src="reader/reader.js"></script>
 <style>
-  html { background: var(--bg); color: var(--text); }
   body {
-    max-width: 44rem;
-    margin: clamp(3rem, 10vh, 7rem) auto;
-    padding: 0 1.35rem 3rem;
-    font: 1.18rem/1.55 var(--body-font);
+    max-width: 58rem;
+    margin: 0 auto;
+    padding: clamp(1.75rem, 6vh, 4rem) clamp(1.25rem, 4vw, 3rem) 2.5rem;
   }
-  h1 { margin: 0 0 .75em; font-family: Charter, Georgia, serif; font-size: clamp(2.25rem, 7vw, 4rem); line-height: 1.15; }
-  h2 { margin: 0; font: 650 clamp(1.25rem, 4vw, 1.5rem)/1.35 var(--heading-font); }
-  a { color: var(--accent); text-underline-offset: .2em; }
-  article { border-top: 1px solid var(--rule); }
-  article a { display: block; padding: 1.6rem 0; text-decoration: none; }
-  article a:is(:hover, :focus-visible) h2 { text-decoration: underline; }
-  h2 span { float: right; margin-left: .7em; }
-  p { color: var(--text); max-width: 54ch; margin: .5em 0 0; }
-  footer { border-top: 1px solid var(--rule); padding-top: 1.2rem; font: .95rem/1.5 var(--sans); }
+  @media (min-width: 100rem) { body { max-width: 84rem; } }
+  header { display: flex; align-items: start; justify-content: space-between; gap: 1rem; }
+  h1 { margin: 0 0 clamp(2rem, 6vh, 3.5rem); font-size: clamp(2.6rem, 1.5rem + 4vw, 4.5rem); line-height: 1.1; }
+
+  .shelf {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    gap: clamp(2.25rem, 5vw, 3.75rem);
+    margin: 0;
+    padding: 0 12px 0 0;
+    list-style: none;
+  }
+  .book { margin: 0; }
+
+  /* A clothbound book seen from just above: a hinge beside the spine, then page
+     edges and the back board stacked up as offset shadows. */
+  .book .cover {
+    --paper: light-dark(#f3ebda, #cfc5b1);
+    --paper-edge: light-dark(#bfb299, #8f8571);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 31rem;
+    padding: 2.1rem 1.75rem 1.75rem 3rem;
+    border-radius: 3px 7px 7px 3px;
+    background:
+      linear-gradient(to right, rgb(0 0 0 / .3), rgb(255 255 255 / .09) .4rem, rgb(0 0 0 / .04) 1rem, rgb(0 0 0 / .32) 1.3rem, rgb(0 0 0 / .12) 1.45rem, rgb(255 255 255 / .12) 1.65rem, #0000 2rem),
+      repeating-linear-gradient(to bottom, rgb(255 255 255 / .035) 0 1px, #0000 1px 3px),
+      repeating-linear-gradient(to right, rgb(0 0 0 / .07) 0 1px, #0000 1px 3px),
+      var(--cover);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / .2), inset -1px -1px 0 rgb(0 0 0 / .3),
+      4px 4px 0 -3px var(--paper-edge), 5px 5px 0 -3px var(--paper), 6px 6px 0 -3px var(--paper),
+      7px 7px 0 -3px var(--paper-edge), 8px 8px 0 -3px var(--paper), 9px 9px 0 -3px var(--paper),
+      10px 10px 0 -3px var(--paper-edge), 11px 11px 0 -3px var(--paper), 12px 12px 0 -3px var(--paper),
+      11px 11px 0 0 color-mix(in oklab, var(--cover), black 32%),
+      14px 18px 14px rgb(0 0 0 / .22), 20px var(--drop, 30px) 44px -6px rgb(0 0 0 / .35);
+  }
+  .book:hover .cover { --drop: 42px; translate: 0 -5px; }
+  @media (prefers-reduced-motion: no-preference) {
+    .book .cover { transition: translate .18s ease-out, box-shadow .18s ease-out; }
+  }
+  .book h2 { margin: 0 0 1rem; font-size: 1.75rem; line-height: 1.22; text-shadow: 0 -1px 0 rgb(0 0 0 / .35); }
+  .book h2 a { color: var(--on-cover); text-decoration: none; }
+  .book h2 a::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+  .book p { margin: 0 0 2rem; color: color-mix(in oklab, var(--on-cover) 82%, var(--cover)); font-family: var(--body-font); font-size: 1.02rem; line-height: 1.5; }
+  .book .foot { display: flex; align-items: end; justify-content: space-between; gap: 1.5rem; }
+  .book p + .foot { margin-top: auto; }
+  .book .emblem { flex: none; width: 4rem; }
+  .book .continue {
+    position: relative;
+    padding: .35rem 0;
+    color: var(--on-cover);
+    font: 600 var(--ui-size)/1.35 var(--sans);
+    text-align: right;
+    text-wrap: balance;
+    text-decoration-color: color-mix(in oklab, var(--on-cover) 45%, var(--cover));
+  }
+  .book .continue:hover { text-decoration-color: currentColor; }
+  .book .cover:has(h2 a:focus-visible) { outline: 3px solid var(--text); outline-offset: 4px; }
+  .book h2 a:focus-visible { outline: 0; }
+  .book .continue:focus-visible { outline-color: var(--on-cover); }
+
+  /* The course map in miniature: one dot per module, filled in once completed. */
+  .book .progress { margin: auto 0 1.75rem; color: var(--on-cover); font: var(--ui-size)/1.3 var(--sans); font-variant-numeric: tabular-nums; }
+  .book .progress svg { display: block; max-width: 100%; height: auto; margin-bottom: .7rem; overflow: visible; }
+  .book .progress path { fill: none; stroke: color-mix(in oklab, var(--on-cover) 45%, var(--cover)); stroke-width: 1; }
+  .book .progress circle { fill: var(--cover); stroke: color-mix(in oklab, var(--on-cover) 70%, var(--cover)); stroke-width: 1.2; }
+  .book .progress .done { fill: var(--on-cover); stroke: var(--on-cover); }
+
+  @media (max-width: 40rem) {
+    .book .cover { min-height: 24rem; padding: 1.75rem 1.4rem 1.4rem 2.6rem; }
+    .book .emblem { width: 3.25rem; }
+  }
+
+  footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: .5rem 1.75rem;
+    margin-top: clamp(4rem, 10vh, 6rem);
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--rule);
+    font: var(--ui-size)/1.4 var(--sans);
+  }
 </style>
 </head>
 <body>
+<header>
+  <h1 class="wordmark">Tailored Courses</h1>
+  <span data-settings></span>
+</header>
 <main>
-  <h1>Tailored Courses</h1>
-  <article>
-    <a href="inside-minecraft-java-edition/index.html">
-      <h2><span aria-hidden="true">→</span>Inside Minecraft Java Edition</h2>
-      <p>Trace a crash back to a mod, find out why a world lags, and follow the Java code behind both problems.</p>
-    </a>
-  </article>
-  <article>
-    <a href="where-quantum-speedups-come-from/index.html">
-      <h2><span aria-hidden="true">→</span>Where Quantum Speedups Come From</h2>
-      <p>Learn the math behind quantum circuits from high school algebra up, and find out which problems a quantum computer can actually solve faster.</p>
-    </a>
-  </article>
-  <article>
-    <a href="how-3d-scenes-become-images/index.html">
-      <h2><span aria-hidden="true">→</span>How 3D Scenes Become Images</h2>
-      <p>Follow a photographed desk through modeling, materials and light to a finished Blender render, then work out what each graphics setting in a modern game costs and changes.</p>
-    </a>
-  </article>
+  <ul class="shelf">
+    <li class="book" data-course="inside-minecraft-java-edition">
+      <div class="cover">
+        <h2><a href="inside-minecraft-java-edition/index.html">Inside Minecraft Java Edition</a></h2>
+        <p>Trace a crash back to a mod, find out why a world lags, and follow the Java code behind both problems.</p>
+        <div class="foot"><span class="emblem" aria-hidden="true"></span></div>
+      </div>
+    </li>
+    <li class="book" data-course="where-quantum-speedups-come-from">
+      <div class="cover">
+        <h2><a href="where-quantum-speedups-come-from/index.html">Where Quantum Speedups Come From</a></h2>
+        <p>Learn the math behind quantum circuits from high school algebra up, and find out which problems a quantum computer can actually solve faster.</p>
+        <div class="foot"><span class="emblem" aria-hidden="true"></span></div>
+      </div>
+    </li>
+    <li class="book" data-course="how-3d-scenes-become-images">
+      <div class="cover">
+        <h2><a href="how-3d-scenes-become-images/index.html">How 3D Scenes Become Images</a></h2>
+        <p>Follow a photographed desk through modeling, materials and light to a finished Blender render, then work out what each graphics setting in a modern game costs and changes.</p>
+        <div class="foot"><span class="emblem" aria-hidden="true"></span></div>
+      </div>
+    </li>
+  </ul>
 </main>
-<footer><a href="https://github.com/emiabo/TailoredCourses/archive/refs/heads/main.zip">Download all courses (ZIP)</a></footer>
+<footer>
+  <a href="https://github.com/emiabo/TailoredCourses/archive/refs/heads/main.zip">Download all courses (ZIP)</a>
+  <a href="https://github.com/emiabo/TailoredCourses">GitHub</a>
+</footer>
+<script>
+  const stored = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+
+  // The course map laid on its side: modules run left to right, branches hang below.
+  function miniMap(course, isDone) {
+    const step = 11;
+    const at = Object.fromEntries(course.modules.map((m, i) => [m.id, [i * step + 5, m.row * step + 5]]));
+    const lines = course.modules.flatMap((m) => m.after.map((id) => {
+      const [x1, y1] = at[id], [x2, y2] = at[m.id];
+      const bend = Math.min(6, Math.abs(y2 - y1));
+      if (y1 === y2) return `M${x1} ${y1}H${x2}`;
+      return y2 > y1
+        ? `M${x1} ${y1}V${y2 - bend}Q${x1} ${y2} ${x1 + bend} ${y2}H${x2}`
+        : `M${x1} ${y1}H${x2 - bend}Q${x2} ${y1} ${x2} ${y1 - bend}V${y2}`;
+    }));
+    const dots = course.modules.map((m) =>
+      `<circle cx="${at[m.id][0]}" cy="${at[m.id][1]}" r="${m.side ? 2.6 : 3.6}"${isDone(m) ? ' class="done"' : ""}/>`);
+    const width = course.modules.length * step;
+    const height = (Math.max(...course.modules.map((m) => m.row)) + 1) * step;
+    return `<svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-hidden="true"><path d="${lines.join("")}"/>${dots.join("")}</svg>`;
+  }
+
+  for (const book of document.querySelectorAll(".book")) {
+    const slug = book.dataset.course;
+    const foot = book.querySelector(".foot");
+
+    // Pick up where the reader left off; course pages record the last module opened.
+    const last = JSON.parse(stored("tailored-courses:last:" + slug));
+    if (last) {
+      foot.append(Object.assign(document.createElement("a"), {
+        className: "continue",
+        href: slug + "/" + last.file,
+        textContent: last.label + " →",
+      }));
+    }
+
+    // Each course-map.js sets window.COURSE. In-order loading runs one at a time, and
+    // its load event fires before the next script replaces the value.
+    const script = Object.assign(document.createElement("script"), { src: slug + "/course-map.js", async: false });
+    script.onload = () => {
+      const course = window.COURSE;
+      const isDone = (m) => stored(`tailored-course:${course.key}:${m.id}`) === "1";
+      const required = course.modules.filter((m) => !m.side);
+      const progress = Object.assign(document.createElement("div"), { className: "progress", innerHTML: miniMap(course, isDone) });
+      progress.append(`${required.filter(isDone).length}/${required.length} modules`);
+      foot.before(progress);
+    };
+    document.head.append(script);
+  }
+
+  // Going back can restore this page from memory with old progress.
+  addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
+</script>
 </body>
 </html>
