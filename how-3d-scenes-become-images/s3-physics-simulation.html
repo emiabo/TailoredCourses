@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en" data-fonts="source">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Physics simulation · How 3D Scenes Become Images</title>
+<link rel="stylesheet" href="../reader/reader.css">
+<link rel="stylesheet" href="course.css">
+<script src="../reader/reader.js"></script>
+<script src="course-map.js" defer></script>
+<script src="course.js" defer></script>
+</head>
+<body data-module="physics">
+<nav class="course-map" aria-label="Course progress"></nav>
+<main class="module">
+<h1><span class="num">S3</span> Physics simulation</h1>
+
+<p>This is a short introduction, enough to tell simulation apart from rendering and to know where to begin. Simulation is a large subject of its own.</p>
+
+<h2>Two different questions</h2>
+
+<p>Rendering takes a scene as it is at one instant and asks what it looks like. <strong>Simulation</strong> takes the scene as it is now and asks what it will be a moment later: where the falling cup is, how fast it is moving, what it has hit. The renderer then draws whatever the simulation produced, and doesn’t care how the positions were decided. A keyframed animation and a simulated one reach the renderer as the same thing, transforms and vertex positions.</p>
+
+<p>The difference from keyframes is who decides the motion. With keyframes (Module 12) you state where things are at chosen times. In a simulation you state the starting condition and the rules, and the motion follows. Each new state is computed from the previous one, so you can’t jump to frame 500 without computing the frames before it, or saving them in advance. That saving is what Blender calls baking a simulation.</p>
+
+<h2>A falling ball in 2D</h2>
+
+<p>A ball has a position and a velocity. Gravity changes the velocity, and the velocity changes the position. A simulation repeats those two updates in small time steps, then deals with collisions. The program below drops a ball from 1 m with a small sideways push, lets it keep 80% of its speed at each bounce, and reports how high the first rebound reaches.</p>
+
+<pre><code>G = -9.81        # gravity, meters per second squared
+BOUNCE = 0.8     # fraction of speed kept at each bounce
+
+
+def simulate(dt, seconds=2.0):
+    """Drop a ball from 1 m with a sideways push; return its final state."""
+    x, y = 0.0, 1.0
+    vx, vy = 0.5, 0.0
+    top_after_bounce = 0.0
+    bounced = False
+    for _ in range(round(seconds / dt)):
+        vy += G * dt          # 1. update velocity from the forces
+        x += vx * dt          # 2. update position from the new velocity
+        y += vy * dt
+        if y &lt; 0.0:           # 3. floor: put the ball back and reverse it
+            y, vy = 0.0, -vy * BOUNCE
+            bounced = True
+        if bounced:
+            top_after_bounce = max(top_after_bounce, y)
+    return x, y, top_after_bounce
+
+
+for hz in (10, 60, 240, 10000):
+    x, y, top = simulate(1 / hz)
+    print(f"{hz:&gt;5} steps/s: x = {x:.3f} m, first rebound reaches {top:.3f} m")</code></pre>
+
+<p>Output:</p>
+
+<pre><code>   10 steps/s: x = 1.000 m, first rebound reaches 0.589 m
+   60 steps/s: x = 1.000 m, first rebound reaches 0.607 m
+  240 steps/s: x = 1.000 m, first rebound reaches 0.628 m
+10000 steps/s: x = 1.000 m, first rebound reaches 0.640 m</code></pre>
+
+<p>A ball that keeps 80% of its speed should rise to 0.8² = 0.64 of its drop height. The sideways position is right at every step size, because that velocity never changes. The rebound depends on the step size: gravity is applied in jumps, and the ball is moved back to the floor after it has already passed through it, so the bounce happens at slightly the wrong moment with slightly the wrong speed. Smaller steps shrink the error at the price of more work.</p>
+
+<p>This update order, velocity first and then position using the new velocity, is called <strong>semi-implicit Euler</strong>. Swapping the two lines so that position uses the old velocity gives <strong>explicit Euler</strong>, which in springs and other oscillating systems tends to gain energy on its own until things fly apart. Semi-implicit Euler costs the same and behaves much better, so it is a common choice in game physics.</p>
+
+<p>Because the answer depends on the step size, a game that steps its physics by however long the last frame took can behave differently at 30 and 120 frames per second. The usual remedy is a fixed time step that runs as many times per rendered frame as needed. If you’ve played Minecraft, the <a href="../inside-minecraft-java-edition/s1-game-loops.html">game loops module</a> in the Minecraft course is an optional look at a real example.</p>
+
+<h2>Where to learn more</h2>
+
+<p>Starting in 2D keeps the collision geometry manageable while the ideas stay the same. A sensible order is to extend the program above (more balls, walls, ball against ball), then use a physics library once collisions between shapes become the obstacle. <a href="https://github.com/viblo/pymunk">Pymunk</a> is a 2D library for Python, and <a href="https://box2d.org/documentation/">Box2D</a> is a widely used one for C and C++. Rotation, stacking, friction, cloth and fluids each add new problems.</p>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>A character’s cape is simulated and the character’s walk is keyframed. Which of the two can you preview at an arbitrary frame with no earlier computation?</li>
+<li>In the program, why does <var>x</var> come out exact at every step size while the rebound height doesn’t?</li>
+<li>A ball moves at 20 m/s toward a wall 5 cm thick, simulated at 60 steps per second. How far does it travel per step, and what could go wrong?</li>
+</ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://gafferongames.com/post/integration_basics/">Integration Basics</a> (Glenn Fiedler). Why the choice of update rule matters, with springs.</li>
+<li><a href="https://gafferongames.com/post/fix_your_timestep/">Fix Your Timestep!</a> (Glenn Fiedler). How to run physics at a fixed rate under a variable frame rate.</li>
+<li><a href="https://natureofcode.com/physics-libraries/">Physics Libraries</a> (Daniel Shiffman, <cite>The Nature of Code</cite>). A friendly book on simulating motion; this chapter moves from hand-written physics to libraries, in JavaScript.</li>
+</ul>
+<p class="search-terms">Search terms: <span>semi-implicit Euler</span>, <span>fixed timestep game loop</span>, <span>2D collision detection</span>, <span>continuous collision detection</span></p>
+
+</main>
+</body>
+</html>

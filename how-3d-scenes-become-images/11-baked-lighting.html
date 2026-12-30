@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en" data-fonts="source">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Baked lighting · How 3D Scenes Become Images</title>
+<link rel="stylesheet" href="../reader/reader.css">
+<link rel="stylesheet" href="course.css">
+<script src="../reader/reader.js"></script>
+<script src="course-map.js" defer></script>
+<script src="course.js" defer></script>
+</head>
+<body data-module="baked-lighting">
+<nav class="course-map" aria-label="Course progress"></nav>
+<main class="module">
+<h1><span class="num">11</span> Baked lighting</h1>
+
+<p>Path tracing the desk takes seconds to minutes per image. A game has a few milliseconds. For many years the main way to close that gap has been to compute the slow parts of lighting once, before the game ships, and store the answers. This is called <strong>baking</strong>, and knowing what can and can’t be stored explains a lot about how games look.</p>
+
+<h2>Doing the work ahead of time</h2>
+
+<p>Baking is caching. If the lamp, the desk and the walls never move, the light landing on a given spot of desk is the same in every frame, so computing it again each time is wasted work. Run the path tracer in advance, save the result per spot, and at run time look it up.</p>
+
+<p>The catch is that the stored answer must not depend on anything that changes while the game runs, including where the player is looking from. Whether that holds depends on the kind of reflection.</p>
+
+<p>A matte (diffuse) surface scatters the light it receives evenly, so it looks equally bright from every direction (Module 7). One color per point is therefore enough, and it stays correct as the camera moves. Glossy and mirror-like (specular) reflection is different: what you see in a spot on the steel ring depends on where your eye is. Walk past it and the reflection slides. A single stored color per point can’t express that, so baking covers diffuse light well and leaves view-dependent reflections to other methods.</p>
+
+<p>For matte surfaces, then, baking costs nothing in viewing angle. A baked wall looks as right from the side as from the front.</p>
+
+<h2>Lightmaps</h2>
+
+<p>A <strong>lightmap</strong> is a texture that stores the light arriving at a surface. At run time the shader reads the surface’s own color (the albedo, Module 7) and multiplies it by the lightmap value:</p>
+
+<math display="block"><mtext>pixel</mtext><mo>=</mo><mtext>surface color</mtext><mo>×</mo><mtext>stored light</mtext></math>
+
+<p>Keeping the two apart matters. The wood grain can be detailed and tile across the desk, while the light, which mostly changes gradually, fits in a much lower-resolution image.</p>
+
+<p>Lightmaps need their own UVs. Color textures often reuse space: both halves of a symmetrical object, or every brick in a wall, can point at the same part of an image. Light can’t be shared that way, because two identical bricks sit in different places, one near the lamp and one in shadow. So a mesh that receives a lightmap gets a second UV map in which no two parts overlap (Module 5), with a margin between islands so that filtering doesn’t bleed one into its neighbor.</p>
+
+<figure>
+<img src="figures/lightmap.webp" alt="A square grayish image, cooler on the left and warmer on the right, with a black rectangle, a black ellipse and three black stripes where objects stand" width="512" height="512" loading="lazy">
+<figcaption>The desk’s lightmap, with no wood color in it. The light shades from a cooler tone on the left to a warmer one on the right. The black rectangle is under the notepad, the ellipse under the tumbler and the stripes under the coaster’s runners, all places no light reaches. Soft darkening surrounds them. The shapes are stretched because a square image is covering a desk about 1.75 times as wide as it is deep.</figcaption>
+</figure>
+
+<h3>What it costs in memory</h3>
+
+<p>A lightmap texel covers a patch of real surface, and you choose how big. A small room 6 m × 4 m × 2.7 m has about 102 m² of floor, ceiling and walls. At one texel per centimeter that is 10,000 texels per m², or about 1.02 million texels, the same as a single 1024 × 1024 texture.</p>
+
+<p>Light can be brighter than 1, so lightmaps need high-dynamic-range formats. At 16 bits per channel with four channels, a texel takes 8 bytes: about 8 MB for the room. A compressed HDR format such as BC6H uses 16 bytes per 4 × 4 block, 1 byte per texel, bringing it to about 1 MB. A room is cheap. A large level is not: 40,000 m² at the same density is 400 million texels, about 400 MB even compressed. Games respond by using much coarser texels, typically giving more to surfaces the player sees up close, and every extra lighting condition (day, night, a destroyed wall) is another set.</p>
+
+<p>Some engines also store the main direction the light came from, alongside its amount, so normal maps and slightly glossy surfaces can still respond to it. That multiplies the storage again.</p>
+
+<h2>Light probes</h2>
+
+<p>A lightmap is attached to surfaces that stay put. A character walking through the room has no lightmap, and moving from a sunny patch into a corner should change how they look. The solution is to also record light at points in empty space.</p>
+
+<p>A <strong>light probe</strong> is one such record: standing at this point, how much light arrives from each direction, and what color. It is stored in very compressed, blurry form, enough to say “bright and blue from above and left, dim orange from below”. Probes are placed in a grid or scattered where moving things can go. At run time, an object blends the few probes nearest to it and lights itself with the result, so a red wall still tints a character who walks up to it.</p>
+
+<p>Blurry probes suit matte surfaces only. For shiny ones, engines use <strong>reflection probes</strong>: a picture of the surroundings in all directions, captured from one point, that a glossy surface looks up as if it were its reflection. It is a good approximation near the capture point and in the middle of a roughly box-shaped room, and visibly wrong elsewhere: reflections don’t line up with the objects they should show, and moving things are absent from them.</p>
+
+<p>EEVEE has both, under Add &gt; Light Probe: <em>Volume</em> probes (a grid of diffuse samples that you bake) and <em>Sphere</em> probes for reflections. Cycles needs neither.</p>
+
+<h2>What baking can’t store</h2>
+
+<ul>
+<li><strong>Moving lights.</strong> A bake records one arrangement of lights. A swinging lamp or a flashlight must be computed live.</li>
+<li><strong>Moved objects.</strong> Shadows and bounced light were recorded with everything in its place. Move a crate and its shadow stays behind, while the crate arrives somewhere with no shadow.</li>
+<li><strong>Time of day.</strong> A sun that moves changes every surface. Games can bake several times of day and blend between them, paying memory for each and getting an approximation in between.</li>
+<li><strong>View-dependent shine.</strong> Sharp reflections and highlights need other techniques (Module 18).</li>
+<li><strong>Quick iteration.</strong> Every time an artist moves a window, the bake has to run again, which for a large game takes hours or days of machine time.</li>
+<li><strong>Small downloads.</strong> All those textures and probes ship with the game.</li>
+</ul>
+
+<figure>
+<div class="compare">
+<div><img src="figures/baked-in-place.webp" alt="The desk rendered using its baked lightmap, looking nearly the same as the path-traced original" width="760" height="940" loading="lazy">Baked, nothing moved</div>
+<div><img src="figures/baked-moved.webp" alt="The tumbler moved forward and to the right; a solid black ellipse remains on the desk where it used to stand" width="760" height="940" loading="lazy">Tumbler moved</div>
+</div>
+<figcaption>Only the desk’s light is baked here. With nothing moved, the result is very close to a full Cycles render, though the faint reflections in the varnished wood are gone. After the tumbler moves, a black ellipse stays where it stood, because the lightmap recorded no light there. In its new position the desk shows no shadow or darkening under it.</figcaption>
+</figure>
+
+<p>These limits don’t make baking obsolete. Plenty of games have mostly fixed lighting, and a lookup is about the cheapest lighting there is, which matters on phones, handhelds and VR headsets that must draw two views at a high refresh rate. A baked result can also be very good, since the offline renderer may spend as long as it likes on each texel.</p>
+
+<p>The costs on the list have pushed some large games the other way. <cite>Indiana Jones and the Great Circle</cite> (2024) lists a graphics card with hardware ray tracing as required at every tier, and so does <cite>DOOM: The Dark Ages</cite> (2025), whose developer computes lighting with ray tracing as you play. PCGamesN reported a SIGGRAPH talk by id Software’s rendering technical director, Tiago Sousa, estimating that baked global illumination for DOOM’s maps would have taken 44 to 110 GB of storage and 27 to 68 days to render in full, again after each change. Module 19 looks at what replaces the bake.</p>
+
+<h2>Baking the desk</h2>
+
+<p>The <code>baked()</code> function in <a href="scene/desk.py">scene/desk.py</a> produced the figures above. In order, it:</p>
+
+<ol>
+<li>adds a second UV map to the desk, called Lightmap, by looking straight down on the desktop and scaling its width and depth to fill the 0 to 1 square. The sides and underside are collapsed into one corner, since only the top matters here. It also removes the desk’s bevel.</li>
+<li>creates a 512 × 512 floating-point image and puts an Image Texture node holding it in the walnut material, as the active node. That is how Blender knows where to write.</li>
+<li>bakes with Cycles at 128 samples: the diffuse pass, direct and indirect light, without the surface color, with a 2-pixel margin. For each texel, Cycles traces paths from the matching point on the desk, much as it would for a camera pixel.</li>
+<li>rewires the material so it outputs wood color × lightmap as plain emission, which displays the stored value without computing any lighting.</li>
+<li>renders, moves the tumbler 7.5 cm in +X and 3.5 cm in −Y, renders again, and saves the lightmap.</li>
+</ol>
+
+<p>Everything except the desk is still path traced in those two renders. A game would light the moved tumbler from probes, and would still need some way to remove the old shadow and add a new one.</p>
+
+<p>Over its 1.15 × 0.66 m bounding rectangle, a 512-texel image gives the desk texels of about 2.3 × 1.3 mm, fine enough for the soft shadows in this lighting. As an HDR texture at 8 bytes per texel it would take about 2 MB.</p>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>A game has baked lighting and a mirror on the wall. Which of the two can the lightmap handle, and what would the game need for the other?</li>
+<li>A level’s lightmaps use 2 cm texels. The team wants 1 cm. What happens to memory and, roughly, to bake time?</li>
+<li>Why can ten identical crates share one color texture but not one area of a lightmap?</li>
+<li>A character looks correctly lit in a room, but keeps a blue tint for a few steps after walking into an orange-lit corridor. What would you suspect about the probes?</li>
+<li>You can push a barrel in a game and a dark patch stays on the floor. What happened? What would you see if the barrel’s shadow were computed live?</li>
+<li>Your game has a full day–night cycle over a large open world. Which items on the list of things baking can’t store hurt most?</li>
+</ol>
+
+<h2>Exercises</h2>
+<ol class="exercises">
+<li><p>Bake the desk yourself. Save <code>desk.blend</code> as in Module 10 and open it. Select the desk and remove its Bevel modifier. Under Object Data properties, add a UV map named Lightmap. In the UV Editing workspace, select all faces and run UV &gt; Smart UV Project, which lays every face out without overlaps. In the Shader Editor for the walnut material, add an Image Texture node with a new 512 × 512 image, 32-bit float, and leave that node selected.</p></li>
+<li><p>In Render properties, with Cycles selected, open the Bake panel. Set Bake Type to Diffuse, keep Direct and Indirect checked, clear Color, and press Bake. You should get an image with the same dark patches and color shading as the lightmap above, arranged differently because of the unwrap. Save it from the Image Editor.</p></li>
+<li><p>Connect the Color output of the wood’s color ramp and the baked image into a Vector Math node set to Multiply, feed that into an Emission shader, and connect the shader to Material Output. Render, then move the tumbler with <kbd>G</kbd> and render again. Describe what is wrong in two places.</p></li>
+<li><p>Bake again with the tumbler in its new position and confirm that the patch moves. Time the bake at 32 and 128 samples and compare the noise in the two lightmaps.</p></li>
+</ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://docs.unity3d.com/6000.4/Documentation/Manual/LightingGiUvs.html">Introduction to Lightmap UVs</a> (Unity manual, 6.4). How an engine lays out and packs the second UV map.</li>
+<li><a href="https://docs.unity.com/en-us/engine/current/manual/lighting-overview/direct-and-indirect-lighting/light-probes/moving-objects">Light Probes and moving GameObjects</a> (Unity manual). How moving objects blend nearby probes, with an example.</li>
+<li><a href="https://learn.microsoft.com/en-us/windows/win32/direct3d11/bc6h-format">BC6H Format</a> (Microsoft). The compressed HDR texture format. Reference material.</li>
+<li><a href="https://www.pcgamesn.com/doom-the-dark-ages/ray-tracing-110gb-disk-space">Doom The Dark Ages ray tracing might have killed your frame rate, but at least it saved id 110GB of disk space</a> (PCGamesN, 2026). The storage and baking-time figures quoted above.</li>
+<li><a href="https://slayersclub.bethesda.net/article/doom-the-dark-ages-pc-specs">Prepare for DOOM: The Dark Ages with our PC specs</a> and the <a href="https://help.bethesda.net/app/answers/detail/a_id/66629/~/system-requirements---pc---indiana-jones-and-the-great-circle%E2%84%A2">Indiana Jones and the Great Circle system requirements</a> (Bethesda).</li>
+</ul>
+<p class="search-terms">Search terms: <span>lightmap UV</span>, <span>light probes</span>, <span>irradiance volume</span>, <span>reflection probe parallax</span>, <span>Blender Cycles bake diffuse</span></p>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en" data-fonts="source">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The clear cup · How 3D Scenes Become Images</title>
+<link rel="stylesheet" href="../reader/reader.css">
+<link rel="stylesheet" href="course.css">
+<script src="../reader/reader.js"></script>
+<script src="course-map.js" defer></script>
+<script src="course.js" defer></script>
+</head>
+<body data-module="clear-cup">
+<nav class="course-map" aria-label="Course progress"></nav>
+<main class="module">
+<h1><span class="num">S1</span> The clear cup</h1>
+
+<p>The tumbler is opaque: a ray from the camera hits it, and the work is deciding how much light that spot sends back. The fizzy drink beside it is harder, because a ray goes into it, changes direction several times and comes out looking at something else. Almost everything you see on the cup is borrowed from the rest of the scene.</p>
+
+<figure>
+<img src="figures/photo.webp" alt="Desk photograph with a clear plastic cup of fizzy drink on a small wooden coaster, a white knitted-style snowflake pattern printed on the cup, in front of a pink tumbler" width="1262" height="1333" loading="lazy">
+<figcaption>The cup on the left has a printed white pattern, a lid that is cloudy rather than clear, and a drink full of small bubbles.</figcaption>
+</figure>
+
+<h2>Bending light</h2>
+
+<p>Light travels more slowly in water or plastic than in air. A material’s <strong>index of refraction</strong> (IOR, written <var>n</var>) says how much more slowly: it is the speed of light in a vacuum divided by the speed in the material. Air is about 1.000, water 1.333, acrylic about 1.49, and PET, the plastic of many disposable cups, about 1.575.</p>
+
+<p>When light crosses a boundary at an angle, it bends. This is <strong>refraction</strong>, and <strong>Snell’s law</strong> gives the new angle. Both angles are measured from the line perpendicular to the surface.</p>
+
+<math display="block"><msub><mi>n</mi><mn>1</mn></msub><mspace width="0.2em"/><mi>sin</mi><mo>&#x2061;</mo><msub><mi>θ</mi><mn>1</mn></msub><mo>=</mo><msub><mi>n</mi><mn>2</mn></msub><mspace width="0.2em"/><mi>sin</mi><mo>&#x2061;</mo><msub><mi>θ</mi><mn>2</mn></msub></math>
+
+<p>Take light in air hitting water at 45°. sin 45° is 0.707, so sin θ₂ = 0.707 / 1.333 = 0.530, and θ₂ is about 32°. The ray bends toward the perpendicular. If it goes on from the water into plastic of IOR 1.49, 1.333 × 0.530 = 1.49 × sin θ₃, which gives θ₃ ≈ 28°. It bends a little further, because the change is small.</p>
+
+<p>Notice that the product <var>n</var> sin θ stays at 0.707 throughout. If all the boundaries are flat and parallel, a ray that returns to air leaves at 45° again, only shifted sideways. A window pane or the thin wall of an empty cup therefore barely distorts the view. A cup full of water is different. The liquid is a thick curved solid, its front and back faces are far from parallel, and it acts as a lens.</p>
+
+<h3>Total internal reflection</h3>
+
+<p>Going the other way, from water into air, the ray bends away from the perpendicular. At some angle it would have to leave at more than 90°, which is impossible. The limit, the <strong>critical angle</strong>, is where sin θ₁ = <var>n</var><sub>2</sub> / <var>n</var><sub>1</sub>. For water to air that is 1 / 1.333 = 0.750, giving about 48.6°. For plastic of IOR 1.49 to air it is about 42°. Beyond the critical angle all the light reflects back inside. This is <strong>total internal reflection</strong>, and it makes parts of a glass of water look like polished metal when you view them at a steep enough angle.</p>
+
+<h3>Some light reflects anyway</h3>
+
+<p>Below the critical angle, each boundary still reflects a little (Fresnel, Module 8). Looking straight on, the fraction is ((<var>n</var><sub>1</sub> − <var>n</var><sub>2</sub>) / (<var>n</var><sub>1</sub> + <var>n</var><sub>2</sub>))²:</p>
+
+<table>
+<tr><th>Boundary</th><th>Reflected, head on</th></tr>
+<tr><td>Air and water</td><td>2.0%</td></tr>
+<tr><td>Air and plastic (1.49)</td><td>3.9%</td></tr>
+<tr><td>Water and plastic (1.49)</td><td>0.3%</td></tr>
+</table>
+
+<p>The more alike two materials are, the less you can see the boundary between them, in reflection and in bending. The highlights and faint outlines from these reflections are a large part of what tells you a clear object is there.</p>
+
+<h2>Where plastic, water and air meet</h2>
+
+<p>A ray straight through a filled cup crosses air into plastic, plastic into water, water into plastic and plastic into air. Higher up, above the liquid, there is a different set, and the water has its own surface with air. A modeler has to represent these boundaries with meshes, and the obvious way goes wrong.</p>
+
+<p>The obvious way is to make the water a second object exactly filling the cup. Then the water’s surface and the cup’s inner wall sit in the same place. When a ray arrives, rounding decides which of the two it hits first, differently from one pixel to the next, and the render shows speckles or dark patches. Shrinking the water slightly to avoid that leaves a thin gap of air, which is also wrong. Light now crosses two boundaries with air, which reflect many times more than water against plastic, and light traveling inside the water toward the gap at more than 48.6° is totally reflected when it should have passed into the wall. A real drink wets the wall, with no air in between.</p>
+
+<p>There are two usual fixes.</p>
+
+<ul>
+<li><strong>Overlap.</strong> Make the water a little larger than the inside of the cup, so its surface lies within the plastic wall. Cycles treats each surface it hits as a boundary between that object’s material and air, so the angles partway through the overlap are wrong. For nearly parallel surfaces the errors cancel by the time the ray is inside the water, and the picture looks right. The reflections at the overlapping surfaces are somewhat too strong. The desk scene does this, with the water reaching 0.36 mm into a 0.9 mm wall.</li>
+<li><strong>Explicit interfaces.</strong> Model one surface per real boundary: cup-to-air, water-to-air, and a shared water-to-plastic face whose IOR is set to the ratio, 1.333 / 1.49 ≈ 0.89, with its normals pointing out of the water. This is physically correct and takes much more care to build.</li>
+</ul>
+
+<figure>
+<div class="compare">
+<div><img src="figures/cup-empty.webp" alt="Empty clear cup with a pale blue lid on the wooden coaster; the slats and tumbler handle show through almost undistorted, and the base is a dim ellipse" width="420" height="681" loading="lazy">Empty</div>
+<div><img src="figures/cup-water.webp" alt="The same cup with water: a water line near the top with reflections in it, a dark lens-like interior and a silvery mirrored base" width="420" height="681" loading="lazy">With water</div>
+<div><img src="figures/cup-ior-1.webp" alt="The cup wall and water have vanished completely, leaving only the lid floating above the coaster" width="420" height="681" loading="lazy">IOR of cup and water set to 1.0</div>
+</div>
+<figcaption>Empty, the wall is visible mainly by its thin reflected highlights, and the coaster behind it is barely distorted. With water, the surface of the liquid appears as an ellipse near the top, the interior gathers a different part of the dark room, and the bottom turns silvery, as total internal reflection would make it. With both IORs at 1.0 there is no bending and no reflection, so the cup and drink disappear and the lid, left unchanged, floats.</figcaption>
+</figure>
+
+<p>A clear material in a physically based renderer has no color or outline of its own. Everything that reveals it comes from the difference in IOR.</p>
+
+<h2>Bubbles and printed details</h2>
+
+<p><strong>Bubbles</strong> are small pockets of gas in the water. Each is a boundary going from high IOR to low, so light striking a bubble off-center can exceed the critical angle and reflect, which is why bubbles have bright or dark rims. In a scene they are tiny spheres, either with normals turned inward or given an IOR of 1 / 1.333 = 0.75. Hundreds of them mean rays that bounce many times. A path tracer stops after a set number of bounces and adds no more light, so too low a limit shows up as dark blotches in the drink. Cycles has a separate Transmission bounce limit for this (12 by default).</p>
+
+<p><strong>The printed pattern</strong> is paint on the wall, opaque where there is ink and clear everywhere else. You describe that with an <strong>alpha mask</strong>, a black-and-white texture that says, texel by texel, which of the two materials applies. It is mapped onto the cup with UVs (Module 5), the same way the color textures of Module 6 are.</p>
+
+<p><strong>The lid</strong> is cloudy. That is transmission with roughness: the boundary is made of tiny tilted facets (Module 8), so rays passing through scatter into a spread of directions, and what lies behind becomes a blur. The scene’s lid uses roughness 0.28 and lets only part of the light through, and in these renders it reads as nearly opaque.</p>
+
+<h3>Caustics</h3>
+
+<p>A glass of water on a sunny table throws bright curved patches. The curved water focuses light into them, and such focused light is called a <strong>caustic</strong>. A path tracer finds caustics badly. It traces from the camera, hits the desk, and picks a random direction. To collect the focused light, that direction has to pass through the water and bend in exactly the way that ends on a small lamp. The direct aim at the lamp that helps elsewhere (Module 10) doesn’t work, because a straight line through glass is not the path light takes. A few lucky paths carry a lot of energy, and they show up as isolated bright dots, called fireflies.</p>
+
+<p>Renderers manage this by limiting the brightness of single samples, blurring sharp reflections that are only seen indirectly, or skipping caustics altogether, each trading some accuracy for less noise.</p>
+
+<h2>Why games fake it</h2>
+
+<p>A game usually draws the solid scene first, then draws the glass on top of it. For each pixel of the glass, the shader reads the already-finished image from a position shifted a little, with the shift computed from the direction the glass surface faces and its IOR. The background appears bent, at the cost of one extra texture read.</p>
+
+<p>The limits follow from the method. It can only show pixels that were on screen, so something just outside the view, or hidden behind a nearer object, can’t appear in the glass. Unreal Engine’s documentation warns of artifacts when its IOR-based refraction reads from off screen, especially on large flat surfaces. There is only one shift, so the four boundaries of a filled cup collapse into one, and other transparent things behind the glass may be missing from the image being read. For a small bottle seen in passing, this is convincing enough.</p>
+
+<p>EEVEE is in between. A material that transmits light needs <strong>Raytraced Transmission</strong> turned on (Material properties, under Settings), with Raytracing enabled in Render properties. In a test of the desk with ray tracing enabled, leaving the material option off made the cup look like an opaque gray-blue container; turning it on showed the tumbler through the water. Even then, the Blender manual notes that EEVEE models only one refraction event properly, approximating the second using the material’s Thickness setting, and that it traces against what is on screen.</p>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>Light in water hits the flat surface from below at 55° from the perpendicular. What happens to it? What about at 30°?</li>
+<li>A swimmer’s goggles look clear in air but their edges nearly vanish under water. Using the table of reflectances, explain why the effect is stronger for one pair of materials than another.</li>
+<li>Your render of a filled glass shows extra reflections all around the liquid, and mirror-like patches, that the real one lacks. What modeling mistake would you look for first?</li>
+<li>In a game, a character standing behind a window is visible, but disappears from a curved bottle in front of the same window. Give a likely reason.</li>
+<li>Why would you expect the area under the filled cup to take longer to become clean than the side of the tumbler?</li>
+</ol>
+
+<h2>Exercises</h2>
+<ol class="exercises">
+<li><p>Run <code>blender -b --factory-startup -P desk.py -- save desk.blend</code> with <a href="scene/desk.py">scene/desk.py</a> and open the file; it includes the cup and water. Render with Cycles. Then select the water, and in Material properties change IOR under Principled BSDF to 1.0, 1.49 and 2.42 (diamond), rendering each time. Note what happens to the tumbler handle seen through the water and to the base.</p></li>
+<li><p>Set the water back to 1.333 and shrink it very slightly inside the cup (scale 0.96 in X and Y). Render and compare the wall with the original. Then scale it to 1.0 and check which is closer to the photograph.</p></li>
+<li><p>Switch to EEVEE, enable Raytracing and render with Raytraced Transmission off and then on for both the Clear plastic and Water materials.</p></li>
+</ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://en.wikipedia.org/wiki/Snell%27s_law">Snell’s law</a> (Wikipedia). Derivations, the critical angle and the history.</li>
+<li><a href="https://pbr-book.org/4ed/Reflection_Models/Specular_Reflection_and_Transmission">Specular Reflection and Transmission</a> (<cite>Physically Based Rendering</cite>, 4th edition). How a renderer computes both at a smooth boundary. Advanced.</li>
+<li><a href="https://dev.epicgames.com/documentation/unreal-engine/refraction-using-pixel-normal-offset-in-unreal-engine">Refraction Using Pixel Normal Offset in Unreal Engine</a> (Epic Games). The two screen-based refraction methods and where each fails.</li>
+<li><a href="https://en.wikipedia.org/wiki/List_of_refractive_indices">List of refractive indices</a> (Wikipedia). Values for liquids, plastics and glasses.</li>
+</ul>
+<p class="search-terms">Search terms: <span>Snell's law</span>, <span>total internal reflection</span>, <span>nested dielectrics</span>, <span>path tracing caustics</span>, <span>screen space refraction</span></p>
+
+</main>
+</body>
+</html>

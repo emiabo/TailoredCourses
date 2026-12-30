@@ -161,7 +161,7 @@
     let prev, next;
     if (current.side) {
       prev = byId[current.after[0]];
-      next = byId[current.rejoins];
+      next = byId[current.rejoins] || C.modules.find((m) => m.side && m.after[0] === current.id);
     } else {
       const i = C.order.indexOf(current.id);
       prev = byId[C.order[i - 1]];
@@ -179,7 +179,7 @@
       pager.appendChild(a);
     };
     if (prev) link(prev, "prev", "Previous");
-    if (next) link(next, "next", current.side ? "Back to the main line" : "Next");
+    if (next) link(next, "next", current.rejoins && current.side ? "Back to the main line" : "Next");
     main.appendChild(pager);
   }
 

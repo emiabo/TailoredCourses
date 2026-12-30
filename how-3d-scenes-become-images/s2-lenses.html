@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en" data-fonts="source">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lenses, depth of field and bokeh · How 3D Scenes Become Images</title>
+<link rel="stylesheet" href="../reader/reader.css">
+<link rel="stylesheet" href="course.css">
+<script src="../reader/reader.js"></script>
+<script src="course-map.js" defer></script>
+<script src="course.js" defer></script>
+</head>
+<body data-module="lenses">
+<nav class="course-map" aria-label="Course progress"></nav>
+<main class="module">
+<h1><span class="num">S2</span> Lenses, depth of field and bokeh</h1>
+
+<p>The camera in Module 3 keeps everything sharp, and real cameras don’t. Blur is one of the cues that makes a render read as a photograph, and it is also one of the first settings many players switch off. This module explains where the blur comes from, how to work out its size, and how renderers and games imitate it.</p>
+
+<h2>Why a pinhole has no blur</h2>
+
+<p>The projection in Module 3 is a <strong>pinhole camera</strong>: every point in the scene sends one straight line through a single hole, and that line lands on one point of the sensor. One point in gives one point out, at any distance. There is nothing to focus.</p>
+
+<p>A real pinhole that small lets in very little light, so cameras use a lens with a wide opening, the <strong>aperture</strong>. Now a point in the scene sends a whole cone of light into the lens. The lens bends that cone back toward a point behind it, but the distance of that point depends on how far away the scene point is. The sensor sits at one fixed distance, so only points at one distance from the camera, the <strong>focus distance</strong>, arrive as points. Light from anything nearer or farther is cut while the cone is still wide, and lands as a small disc. That disc is called the <strong>circle of confusion</strong>.</p>
+
+<figure>
+<svg viewBox="0 0 520 170" role="img" aria-label="A lens focusing two points. The point at the focus distance lands as a point on the sensor. A farther point converges in front of the sensor and lands as a disc." style="width:100%;height:auto;font:12px var(--sans)">
+<line x1="40" y1="30" x2="40" y2="130" stroke="var(--text)" stroke-width="3"/>
+<ellipse cx="140" cy="80" rx="7" ry="38" fill="none" stroke="var(--muted)" stroke-width="1.5"/>
+<line x1="20" y1="80" x2="500" y2="80" stroke="var(--rule)"/>
+<g fill="none" stroke="var(--z)" stroke-width="1.5">
+<path d="M300 80 L140 45 L40 80"/><path d="M300 80 L140 115 L40 80"/>
+</g>
+<g fill="none" stroke="var(--x)" stroke-width="1.5">
+<path d="M470 80 L140 45 L62 80 L40 89.9"/><path d="M470 80 L140 115 L62 80 L40 70.1"/>
+</g>
+<circle cx="300" cy="80" r="4" fill="var(--z)"/>
+<circle cx="470" cy="80" r="4" fill="var(--x)"/>
+<line x1="31" y1="70" x2="31" y2="90" stroke="var(--x)" stroke-width="4"/>
+<g fill="var(--text)" text-anchor="middle">
+<text x="40" y="150">sensor</text><text x="140" y="150">lens</text><text x="300" y="118">in focus</text><text x="470" y="104">farther</text>
+</g>
+</svg>
+<figcaption>Light from the point at the focus distance (blue) meets the sensor at one point. Light from the farther point (red) has already crossed by the time it gets there, and covers a disc.</figcaption>
+</figure>
+
+<h2>The circle of confusion</h2>
+
+<p>For an idealized single thin lens, the diameter <var>c</var> of the disc on the sensor is</p>
+
+<math display="block"><mi>c</mi><mo>=</mo><mi>A</mi><mo>×</mo><mfrac><mrow><mo>|</mo><msub><mi>S</mi><mn>2</mn></msub><mo>−</mo><msub><mi>S</mi><mn>1</mn></msub><mo>|</mo></mrow><msub><mi>S</mi><mn>2</mn></msub></mfrac><mo>×</mo><mfrac><mi>f</mi><mrow><msub><mi>S</mi><mn>1</mn></msub><mo>−</mo><mi>f</mi></mrow></mfrac></math>
+
+<ul>
+<li><var>f</var> is the focal length, as in Module 3.</li>
+<li><var>N</var> is the <strong>f-number</strong>, written f/2 or f/8. The aperture’s diameter is <var>A</var> = <var>f</var>/<var>N</var>, so a smaller f-number means a wider opening.</li>
+<li><var>S</var><sub>1</sub> is the focus distance and <var>S</var><sub>2</sub> the distance of the point you’re asking about, both measured along the direction the camera faces.</li>
+</ul>
+
+<p>Take the desk’s 35 mm lens at f/2, focused at 0.70 m, near the coaster. How blurred is a wall 2.1 m away, about where the corner of the room is? Work in millimeters.</p>
+
+<ol>
+<li>Aperture: <var>A</var> = 35 / 2 = 17.5 mm.</li>
+<li>Distance term: |2100 − 700| / 2100 = 1400 / 2100 = 0.6667.</li>
+<li>Lens term: 35 / (700 − 35) = 35 / 665 = 0.05263.</li>
+<li>Product: <var>c</var> = 17.5 × 0.6667 × 0.05263 = 0.614 mm.</li>
+</ol>
+
+<p>To turn that into pixels, compare with the sensor’s width. The sensor is 36 mm wide and the original photo is 2000 pixels wide, so one millimeter covers 2000 / 36 = 55.6 pixels. The wall’s blur disc is 0.614 × 55.6 ≈ 34 pixels across. The same calculation for the tumbler, 0.87 m away, gives about 10 pixels, so it is slightly soft too.</p>
+
+<p>Three things follow from the formula. Doubling the f-number halves every blur disc. Far behind the focus point the distance term approaches 1, so background blur levels off (here at about 51 pixels) instead of growing forever. In front of the focus point the distance term has no such limit, so something very close to the lens turns into a broad smear.</p>
+
+<p>In Blender, select the camera, open its data properties, enable <strong>Depth of Field</strong> and set <strong>Focus Distance</strong> and <strong>F-Stop</strong>. In camera view with rendered shading you should see the blur update as you change them. The three renders below differ only in F-Stop.</p>
+
+<figure>
+<div class="compare">
+<div><img src="figures/aperture-f1-4.webp" alt="The desk at f/1.4: the wall light is a soft glow with a thin, hazy bar through it, and the room corner is blurred" width="560" height="592" loading="lazy">f/1.4</div>
+<div><img src="figures/aperture-f4.webp" alt="The desk at f/4: the light bar has a clear outline and the wall is slightly soft" width="560" height="592" loading="lazy">f/4</div>
+<div><img src="figures/aperture-f16.webp" alt="The desk at f/16: the light bar, the room corner and the wall’s bumpy texture are sharp" width="560" height="592" loading="lazy">f/16</div>
+</div>
+<figcaption>Focus stays at 0.70 m. These images are 560 pixels wide and cover a 22.7 mm wide part of the sensor, so the wall’s blur disc is about 22 pixels at f/1.4, 8 at f/4 and 2 at f/16. Compare the ends of the light bar and the texture on the wall.</figcaption>
+</figure>
+
+<p>A real camera also collects less light at f/16 than at f/1.4, so the photographer has to lengthen the exposure. Blender keeps the brightness the same, which lets you choose blur and brightness independently.</p>
+
+<figure class="widget" id="widget-coc">
+<style>
+#widget-coc .wc-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); gap: .25rem 1rem; }
+#widget-coc .wc-controls label { display: grid; grid-template-columns: 1fr auto; gap: 0 .5rem; margin: 0 0 .5rem; }
+#widget-coc .wc-controls input { grid-column: 1 / -1; width: 100%; min-width: 0; }
+#widget-coc svg { width: 100%; height: auto; display: block; }
+#widget-coc .wc-grid { stroke: var(--rule); }
+#widget-coc .wc-curve { fill: none; stroke: var(--accent); stroke-width: 2.5; }
+#widget-coc .wc-focus { stroke: var(--z); stroke-width: 1.5; stroke-dasharray: 4 3; }
+#widget-coc .wc-probe { stroke: var(--text); stroke-width: 1; }
+#widget-coc text { fill: var(--muted); font: 12px var(--sans); }
+#widget-coc .wc-disc { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin-top: .5rem; }
+#widget-coc .wc-disc svg { width: 6rem; flex: none; }
+#widget-coc output { font-variant-numeric: tabular-nums; }
+#widget-coc p { margin: 0; flex: 1 1 12rem; }
+</style>
+<div class="wc-controls">
+<label>F-number <output id="wc-no"></output><input type="range" id="wc-n" min="0" max="7" value="2"></label>
+<label>Focus distance <output id="wc-so"></output><input type="range" id="wc-s" min="0.4" max="3" step="0.05" value="0.7"></label>
+<label>Focal length <output id="wc-fo"></output><input type="range" id="wc-f" min="24" max="85" value="35"></label>
+<label>Object distance <output id="wc-do"></output><input type="range" id="wc-d" min="0.3" max="5" step="0.01" value="2.1"></label>
+</div>
+<svg viewBox="0 0 360 210" role="img" aria-label="Blur disc diameter in pixels plotted against object distance">
+<g id="wc-axes"></g>
+<path class="wc-curve" id="wc-curve"/>
+<line class="wc-focus" id="wc-focus" y1="24" y2="175"/>
+<line class="wc-probe" id="wc-probe" y1="24" y2="175"/>
+<circle id="wc-dot" r="4" fill="var(--text)"/>
+<text x="195" y="207" text-anchor="middle">distance from camera (m)</text>
+</svg>
+<div class="wc-disc">
+<svg viewBox="-80 -80 160 160" role="img" aria-label="Blur disc at the chosen distance"><rect x="-80" y="-80" width="160" height="160" fill="var(--bg)"/><circle id="wc-circle" fill="var(--accent)"/></svg>
+<p aria-live="polite">Blur disc: <b id="wc-out"></b> in a 2000-pixel-wide image from a 36 mm sensor.</p>
+</div>
+<figcaption>The dashed line marks the focus distance. The tumbler is about 0.87 m away and the room corner about 2.1 m. Values above 100 pixels run off the top of the chart. A longer focal length also narrows the view, which this chart doesn’t show.</figcaption>
+</figure>
+
+<h2>The shape of bokeh</h2>
+
+<p><strong>Bokeh</strong> (a Japanese loanword) refers to the look of the out-of-focus parts of a picture. A single point of light that is out of focus spreads over its whole circle of confusion, and the spread has the shape of the aperture. A round opening gives discs. A lens whose aperture is closed by six straight blades gives hexagons. Blender’s <strong>Blades</strong> setting does the same thing, with three or more blades giving a polygon.</p>
+
+<p>Crisp bright discs need light values far above what the screen can show. Suppose a small bulb has a value of 40, where 1 is display white, and its disc covers 300 pixels. Spread evenly, each pixel receives 40 / 300 ≈ 0.13, a clearly visible patch on a dark background. If the bulb had been clipped to 1 before blurring, each pixel would get 0.003 and the disc would all but vanish. So the blur has to run on high dynamic range values, before tone mapping (Module 13) compresses them.</p>
+
+<h2>How games approximate it</h2>
+
+<p>A path tracer such as Cycles gets depth of field by changing where rays start. Each sample begins at a random point on the aperture and is aimed so that all of them meet at the focus distance. Objects there get the same answer from every starting point. Other objects get different answers, and the average of those answers is the blur. No circle of confusion is ever computed, but more samples are needed before the noise settles.</p>
+
+<p>A game usually renders one sharp pinhole image first, then blurs it. For each pixel it reads the depth buffer (Module 10), computes a circle of confusion from that depth, and mixes neighboring pixels over that radius. This is fast, and it runs into the limits of what the finished image contains:</p>
+
+<ul>
+<li>A sharp object in front of a blurred background can leak its color outward as a <strong>halo</strong>, or keep an unnaturally hard cut-out edge, depending on how the filter treats depth differences.</li>
+<li>A blurred object in the foreground should be semi-transparent at its edges, showing what is behind it. The image never stored what is behind it, because the depth buffer keeps only the nearest surface. The game has to guess from nearby pixels.</li>
+<li>Thin details such as hair, wires and fences have sparse depth information and often break up.</li>
+</ul>
+
+<p>Engines reduce these with separate near and far layers, and by drawing a sprite (a small flat image) for very bright points so they form clean bokeh shapes. EEVEE is built the same way: it renders with a pinhole and offers a post-process blur with sprites for highlights, or a slower method that jitters the camera across many samples.</p>
+
+<h2>Motion blur</h2>
+
+<p>A camera’s shutter is open for a short time, and anything that moves during it smears. The smear length is speed multiplied by shutter time. An object crossing the image at 1200 pixels per second, filmed with a shutter open for 1/48 s (the usual choice for 24 frames per second film), leaves a streak 25 pixels long. Blender’s <strong>Motion Blur</strong> panel in the render properties states shutter time in frames, so its default of 0.5 at 24 fps is the same 1/48 s. Cycles gets the blur by giving each sample a random moment within that interval.</p>
+
+<p>Games again work from the finished frame. The engine records a <strong>motion vector</strong> for each pixel, meaning how far that surface moved on screen since the previous frame, and smears pixels along it. The same kind of errors appear at object edges, where revealed background was never drawn.</p>
+
+<h3>Why players often turn both off</h3>
+
+<p>During play, the game has to guess what you’re looking at. A camera lens blurs by distance, so if the game focuses on the thing under the crosshair and you glance at the doorway behind it, you see a blur your eyes can’t remove by refocusing. That costs information, sometimes information you need. Motion blur does something similar when you turn quickly, and some people find it uncomfortable. At high frame rates each frame covers less movement, so there is less need to smooth it. There is also a performance saving, though it depends on the game and its quality level.</p>
+
+<p>Cutscenes are a different case. A director chooses the camera and knows where you’re meant to look, so shallow focus guides the eye as it does in film. Cameras in cutscenes follow planned paths, which makes artifacts easier to check, and some games spend more on blur quality there. Turning these effects off is a reasonable preference, and so is leaving them on for the look.</p>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>You focus at 1.0 m and switch from f/2.8 to f/5.6. What happens to the diameter and the area of every blur disc?</li>
+<li>With the 35 mm lens focused at 0.70 m, is an object 0.50 m away more or less blurred than one 0.90 m away? Both are 0.20 m from the focus distance.</li>
+<li>A game’s depth of field shows a thin outline of a sharp character glowing into the blurred street behind. Which step of the technique is responsible?</li>
+<li>Why would bokeh discs from neon signs look dull if a renderer clipped all values to 1 before blurring?</li>
+<li>A racing game at 120 fps and one at 30 fps both use motion vectors with a shutter lasting half a frame. For the same on-screen speed, how do the streak lengths compare?</li>
+</ol>
+
+<h2>Exercises</h2>
+<ol class="exercises">
+<li><p>Match the background blur of the photo. Build the scene with <code>blender -b --factory-startup -P scene/desk.py -- save desk.blend</code> and open the file. To frame the same area as the published photo, set the render resolution to 1262 × 1333, the camera’s Sensor Fit to Horizontal, its sensor width to 22.716 mm, Shift X to 0.292 and Shift Y to 0. Turn on Depth of Field.</p>
+<p>Start with f/2 and a focus distance of 0.70 m, which is what the course’s finished render uses, and compare the wall beside the light bar with the photo. The render is noticeably softer there. Try focusing on the tumbler and raising the f-number until the wall texture and the edges of the bar look about as soft as in the photo.</p></li>
+<li><p>Before the last render, predict the wall’s blur in pixels with the formula, using the distance to the wall near the light bar (about 1.7 m). Then render and see whether the softened edge of the bar is about that wide.</p></li>
+</ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://pbr-book.org/4ed/Cameras_and_Film/Projective_Camera_Models">Projective Camera Models</a> (<cite>Physically Based Rendering</cite>, 4th edition). The thin lens model as a path tracer implements it, with code.</li>
+<li><a href="https://en.wikipedia.org/wiki/Circle_of_confusion">Circle of confusion</a> (Wikipedia). Derivations of the formula and its use in photography.</li>
+<li><a href="https://developer.nvidia.com/gpugems/gpugems3/part-iv-image-effects/chapter-28-practical-post-process-depth-field">Practical Post-Process Depth of Field</a> (GPU Gems 3, chapter 28). A game developer’s account of blurring a finished image, including where it fails.</li>
+<li><a href="https://dev.epicgames.com/documentation/en-us/unreal-engine/cinematic-depth-of-field-in-unreal-engine">Cinematic Depth of Field</a> (Unreal Engine documentation). The settings a current engine exposes and what each trades away.</li>
+</ul>
+<p class="search-terms">Search terms: <span>circle of confusion</span>, <span>thin lens model ray tracing</span>, <span>scatter as gather depth of field</span>, <span>per object motion blur velocity buffer</span></p>
+
+</main>
+<script>
+(() => {
+  const root = document.getElementById("widget-coc");
+  const $ = id => root.querySelector("#" + id);
+  const stops = [1.4, 2, 2.8, 4, 5.6, 8, 11, 16];
+  const X0 = 36, X1 = 350, Y0 = 175, Y1 = 24, DMIN = 0.3, DMAX = 5, PMAX = 100;
+  const x = d => X0 + (d - DMIN) / (DMAX - DMIN) * (X1 - X0);
+  const y = p => Y0 - Math.min(p, PMAX * 1.02) / PMAX * (Y0 - Y1);
+
+  let axes = "";
+  for (const p of [0, 25, 50, 75, 100]) {
+    axes += `<line class="wc-grid" x1="${X0}" x2="${X1}" y1="${y(p)}" y2="${y(p)}"/><text x="${X0 - 6}" y="${y(p) + 4}" text-anchor="end">${p}</text>`;
+  }
+  for (const d of [1, 2, 3, 4, 5]) axes += `<text x="${x(d)}" y="${Y0 + 15}" text-anchor="middle">${d}</text>`;
+  axes += `<text x="4" y="10">px</text>`;
+  $("wc-axes").innerHTML = axes;
+
+  function render() {
+    const N = stops[$("wc-n").value], s = +$("wc-s").value, f = +$("wc-f").value, dist = +$("wc-d").value;
+    const px = d => (f / N) * Math.abs(d * 1000 - s * 1000) / (d * 1000) * f / (s * 1000 - f) * 2000 / 36;
+    $("wc-no").textContent = "f/" + N;
+    $("wc-so").textContent = s.toFixed(2) + " m";
+    $("wc-fo").textContent = f + " mm";
+    $("wc-do").textContent = dist.toFixed(2) + " m";
+    const ds = [];
+    for (let i = 0; i <= 300; i++) ds.push(DMIN + (DMAX - DMIN) * i / 300);
+    ds.push(s);
+    ds.sort((a, b) => a - b);
+    let path = "", off = false;
+    for (const d of ds) {
+      const p = px(d);
+      if (p > PMAX) { off = true; continue; }
+      path += (path && !off ? "L" : "M") + x(d).toFixed(1) + " " + y(p).toFixed(1);
+      off = false;
+    }
+    $("wc-curve").setAttribute("d", path);
+    for (const [id, d] of [["wc-focus", s], ["wc-probe", dist]]) {
+      $(id).setAttribute("x1", x(d));
+      $(id).setAttribute("x2", x(d));
+    }
+    const p = px(dist);
+    $("wc-dot").setAttribute("cx", x(dist));
+    $("wc-dot").setAttribute("cy", y(p));
+    $("wc-circle").setAttribute("r", Math.min(Math.max(p / 2, 0.5), 80));
+    $("wc-out").textContent = (p < 10 ? p.toFixed(1) : Math.round(p)) + " px";
+  }
+  root.querySelectorAll("input").forEach(i => i.addEventListener("input", render));
+  render();
+})();
+</script>
+</body>
+</html>

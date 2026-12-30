@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en" data-fonts="source">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frame time and bottlenecks · How 3D Scenes Become Images</title>
+<link rel="stylesheet" href="../reader/reader.css">
+<link rel="stylesheet" href="course.css">
+<script src="../reader/reader.js"></script>
+<script src="course-map.js" defer></script>
+<script src="course.js" defer></script>
+</head>
+<body data-module="frame-time">
+<nav class="course-map" aria-label="Course progress"></nav>
+<main class="module">
+<h1><span class="num">15</span> Frame time and bottlenecks</h1>
+
+<p>Frame rates are how games are usually measured, but they are awkward to do arithmetic with. Working in milliseconds lets you say what a setting costs, find which part of the computer is holding a game back, and tell in advance whether a change can help.</p>
+
+<h2>Milliseconds, then frames per second</h2>
+
+<p><strong>Frame time</strong> is how long one frame takes, in milliseconds (ms). Frames per second (FPS) is how many fit in 1,000 ms, so each converts to the other by the same division:</p>
+
+<math display="block"><mtext>frame time (ms)</mtext><mo>=</mo><mfrac><mn>1000</mn><mtext>FPS</mtext></mfrac><mspace width="2em"/><mtext>FPS</mtext><mo>=</mo><mfrac><mn>1000</mn><mtext>frame time (ms)</mtext></mfrac></math>
+
+<table>
+<tr><th>FPS</th><th>30</th><th>40</th><th>60</th><th>70</th><th>120</th><th>240</th></tr>
+<tr><td>ms</td><td>33.3</td><td>25.0</td><td>16.7</td><td>14.3</td><td>8.3</td><td>4.2</td></tr>
+</table>
+
+<p>Costs add up in milliseconds. If drawing shadows takes 3 ms and reflections take 2 ms of work done one after the other, together they take 5 ms. FPS figures can’t be added or subtracted that way.</p>
+
+<p>Suppose turning a setting off takes a game from 40 to 70 FPS. The saving is 25.0 − 14.3 = 10.7 ms per frame. Now consider a different situation running at 60 FPS, a 16.7 ms frame. If the same 10.7 ms could be saved there, 6.0 ms would remain, about 168 FPS. On a 120 Hz screen without tearing you would see 120 of them. The same “+30 FPS” added to 60 would have given 90.</p>
+
+<p>And the 10.7 ms saving can’t exist in a game that already runs at 120 FPS: an effect that costs 10.7 ms cannot be running inside an 8.3 ms frame.</p>
+
+<p>So FPS differences don’t carry over between games. Millisecond costs carry over only roughly, because the cost of an effect depends on resolution, on what is in the scene and on the hardware. An effect computed for every pixel costs less at 2560 × 1440, which has 44% as many pixels as 4K. A reflection effect costs more on a rain-soaked street than in a dry corridor. Treat a figure from one game as an estimate for another, then measure.</p>
+
+<h2>Processor and graphics card in parallel</h2>
+
+<p>Each frame needs work from two processors. The CPU runs game logic, physics, animation and audio, decides what is visible, and prepares the commands that say what to draw. The GPU (Module 14) executes those commands.</p>
+
+<p>They work as a <strong>pipeline</strong>, like a washer and dryer: while the GPU renders one frame, the CPU is already preparing the next. In steady state, a new frame comes out as often as the <em>slower</em> of the two can manage:</p>
+
+<math display="block"><mtext>frame time</mtext><mo>≈</mo><mi>max</mi><mo stretchy="false">(</mo><mtext>CPU time</mtext><mo>,</mo><mtext>GPU time</mtext><mo stretchy="false">)</mo></math>
+
+<p>With 6 ms of CPU work and 12 ms of GPU work, frames arrive every 12 ms (83 FPS), not every 18. The game is <strong>GPU-bound</strong>: the CPU finishes early and waits. Halving the CPU’s time would change nothing about the frame rate. Halving the GPU’s time would give 6 ms frames, and the two would then be tied.</p>
+
+<p>With 12 ms of CPU work and 6 ms of GPU work, the game is <strong>CPU-bound</strong>. Now lowering resolution or shadow quality on the GPU side does nothing. Settings that reduce the CPU’s work, such as crowd density or draw distance in many games, are the ones that can help.</p>
+
+<p>The pipeline affects frame rate, not the delay between your input and the picture. A single frame still passes through input, CPU, GPU and display in order, so that delay, the <strong>latency</strong>, is longer than one frame time.</p>
+
+<p>Use the sliders to set each side’s time, then add a limit.</p>
+
+<figure class="widget" id="widget-frame">
+<style>
+#widget-frame .wf-controls { display: grid; grid-template-columns: auto minmax(0, 1fr) 4.5rem; gap: .5rem .75rem; align-items: center; margin-bottom: .75rem; }
+#widget-frame .wf-controls input, #widget-frame .wf-controls select { width: 100%; min-width: 0; }
+#widget-frame .wf-controls select { grid-column: 2 / -1; }
+#widget-frame svg { display: block; width: 100%; max-width: 30rem; height: auto; }
+#widget-frame p { margin: .6rem 0 0; font-variant-numeric: tabular-nums; }
+#widget-frame .wf-fps { font-size: 1.3rem; font-weight: 650; }
+</style>
+<div class="wf-controls">
+<label for="wf-cpu">CPU time</label><input type="range" id="wf-cpu" min="2" max="40" step="0.5" value="7"><output id="wf-cpuv"></output>
+<label for="wf-gpu">GPU time</label><input type="range" id="wf-gpu" min="2" max="40" step="0.5" value="12"><output id="wf-gpuv"></output>
+<label for="wf-limit">Limit</label>
+<select id="wf-limit">
+<option value="none">None (VSync off)</option>
+<option value="cap60">Cap at 60 FPS</option>
+<option value="cap116">Cap at 116 FPS</option>
+<option value="vs120">VSync, 120 Hz, no VRR</option>
+<option value="vs60">VSync, 60 Hz, no VRR</option>
+</select>
+</div>
+<p class="wf-fps" id="wf-fps" aria-live="polite"></p>
+<p id="wf-why" aria-live="polite"></p>
+<svg id="wf-svg" viewBox="0 0 360 92" role="img" aria-label="Timeline of CPU and GPU work over several frames"></svg>
+<figcaption>A steady-state model; the VSync choices assume two buffers. The filled bars are work; the gaps are waiting. Vertical lines mark where each new frame starts. Real games vary from frame to frame.</figcaption>
+</figure>
+
+<h2>Why 25% CPU use can still be the limit</h2>
+
+<p>A <strong>thread</strong> is one sequence of instructions, and it runs on only one hardware thread at a time. Much of a game’s frame preparation often lives on one or two heavy threads that other work has to wait for.</p>
+
+<p>Task Manager’s overall CPU figure averages every hardware thread. On a CPU with 16 of them, one thread running flat out contributes 1/16 = 6.25%. A reading of 25% could be four threads’ worth of work spread thinly, or a completely saturated main thread with a few helpers. The per-core graph helps less than you might hope, since the operating system can move a busy thread between cores, showing several half-busy ones. Low overall CPU use therefore doesn’t show that the CPU isn’t the limit.</p>
+
+<p>Two signs are more reliable:</p>
+
+<ul>
+<li><strong>GPU use is well below about 95%.</strong> A GPU that has work waiting stays nearly fully busy. If it doesn’t, it is waiting for something, usually the CPU. First rule out VSync or a frame cap, which leave the GPU idle on purpose.</li>
+<li><strong>Lowering resolution doesn’t raise FPS.</strong> Fewer pixels mean less GPU work and about the same CPU work. If the frame rate barely moves, the pixels weren’t the problem. Set upscaling to a lower internal resolution if that is easier than changing the output.</li>
+</ul>
+
+<p>At 4K in graphically demanding games, the GPU usually is the limit. The CPU cases tend to show up in simulation-heavy games, dense crowds, and when chasing very high frame rates at low settings.</p>
+
+<h2>VSync, refresh rate and adaptive sync</h2>
+
+<p>A screen with a 120 Hz <strong>refresh rate</strong> redraws 120 times a second, once every 8.3 ms, reading the image from a memory area called the front buffer. The GPU draws the next image into a back buffer, and the two are swapped when it is done.</p>
+
+<p>If the swap happens while the screen is partway through reading, the top of the picture shows one frame and the bottom another. The visible step between them during movement is <strong>tearing</strong>.</p>
+
+<p><strong>VSync</strong> prevents it by swapping only between refreshes. With one back buffer, a frame that just misses a refresh waits for the next one, and the GPU can’t start the following frame until the swap. On a 120 Hz screen, a steady 9 ms of work then produces a frame every 16.7 ms, or 60 FPS. A third buffer, or a queue of them, lets the GPU keep working and softens this, at the price of possible extra latency. Try the two VSync options in the widget with a GPU time just under and just over 8.3 ms.</p>
+
+<p><strong>Variable refresh rate</strong> (VRR), sold as <strong>FreeSync</strong> with AMD cards, reverses the arrangement: the screen waits for the GPU and refreshes when a frame is ready. Within the range the screen supports, there is no tearing and no rounding up to the next refresh. Below that range, FreeSync can show each frame more than once to stay inside it, on screens that support this.</p>
+
+<p>VRR stops helping at the top of the range. Above 120 FPS on a 120 Hz screen, you get either tearing (VSync off) or frames queuing for their turn (VSync on), which adds latency. The usual setup is VRR on, VSync on as a backstop, and a <strong>frame cap</strong> a few FPS below the refresh rate, such as 116 on a 120 Hz screen, so the game stays inside the range.</p>
+
+<p>Where the cap is applied matters. A limiter built into the game can hold the CPU back <em>before</em> it reads your input for a frame. A cap applied by the driver acts later, after some of that work has been done, and can leave the input older by the time it appears. Prefer the in-game limiter when the game has a good one. A cap also reduces latency when the GPU would otherwise run at 100% with frames lined up waiting for it, and it lowers power and fan noise.</p>
+
+<h2>Averages and stutter</h2>
+
+<p>An average hides how evenly the frames arrived. Take 1,000 frames where 990 took 10 ms and 10 took 50 ms. The total is 10.4 seconds, so the average is 96 FPS. Those ten frames are plainly visible as hitches, and the average barely shows them.</p>
+
+<p>A <strong>1% low</strong> describes the slow end. One common definition averages the slowest 1% of frames, here the ten 50 ms frames, giving 20 FPS. Tools define it in more than one way (some report a percentile instead), so compare 1% lows only from the same tool with the same method. A frame time graph, which plots every frame, shows the pattern directly: a flat line is smooth, and spikes are stutters.</p>
+
+<p>Three common causes of spikes:</p>
+
+<ul>
+<li><strong>Shader compilation stutter.</strong> Shaders ship in a general form and have to be compiled for your particular GPU and driver. If that happens the first time an effect appears, the frame waits. It tends to happen once per effect and goes away on a second visit, until a driver or game update clears the compiled copies. Some games compile everything at startup, and Microsoft’s Advanced Shader Delivery, announced in 2025, aims to download compiled shaders along with the game.</li>
+<li><strong>Traversal stutter.</strong> Moving into a new area makes the game load and set up new objects. If part of that work lands on a heavy CPU thread, you get a hitch at the boundary. Lowering graphics resolution does little.</li>
+<li><strong>Running out of VRAM.</strong> When textures and buffers exceed the card’s memory, data is moved back and forth over the much slower link to system memory (Module 14). This can appear as hitches, sustained low frame rates or textures loading late. Lower texture quality or resolution and see whether it stops.</li>
+</ul>
+
+<h3>Tools for measuring</h3>
+
+<ul>
+<li><strong>AMD Software: Adrenalin Edition</strong> has a performance overlay showing FPS, frame time and GPU and CPU use while you play.</li>
+<li><strong>PresentMon</strong>, a free tool from Intel that also works with AMD and NVIDIA cards, records every frame. Its CPUBusy and GPUBusy columns show how long each side worked on a frame, which answers the bottleneck question directly.</li>
+<li><strong>CapFrameX</strong>, built on PresentMon, records a run and reports averages, percentiles, 1% lows and graphs.</li>
+</ul>
+
+<p>For a fair before-and-after comparison, turn off VSync and frame caps, change one setting, and measure the same stretch of the game each time. A built-in benchmark is ideal. Restart the game if a setting asks for it, and expect a few percent of variation between identical runs.</p>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>One setting takes a game from 50 to 60 FPS, another takes a second game from 100 to 120. Which saved more time per frame?</li>
+<li>A game takes 9 ms of CPU time and 14 ms of GPU time. You lower settings so the GPU takes 7 ms. What frame rate do you expect, and what limits it now?</li>
+<li>Your overlay shows 18% CPU use, 70% GPU use and 85 FPS with no cap and VSync off. Lowering resolution gives 86 FPS. What do you conclude, and what would you try next?</li>
+<li>On a fixed 120 Hz screen with VSync and two buffers, a game’s GPU time drops from 8.6 ms to 8.0 ms. What happens to the frame rate? What would happen with VRR?</li>
+<li>Two runs both average 90 FPS. One has a 1% low of 75 and the other of 30. Describe how they would feel and look on a frame time graph.</li>
+<li>A game hitches when you first see an explosion, but not the second time. Which cause is most likely?</li>
+</ol>
+
+<h2>Exercises</h2>
+<ol class="exercises">
+<li><p>In one game, turning a setting from High to Low raises the frame rate from 80 to 100 FPS. Convert both to milliseconds and find the cost of the difference. A second game, similar in style, runs at 50 FPS at the same resolution. If the setting cost the same there, what frame rate would Low give? Write down two reasons the real result could differ.</p></li>
+<li><p>Repeat the exercise for a 40 to 70 FPS change applied to a game running at 100 FPS, and explain what is wrong with the answer.</p></li>
+<li><p>With a game on your own PC, pick a setting and record the frame rate with it high and low in the same scene. Convert to milliseconds. Predict the frame rate the same change would give in a second game, then measure it and compare. If you have no suitable PC, use two results for one graphics card from a published review, at a stated resolution.</p></li>
+</ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://github.com/GameTechDev/PresentMon/blob/main/README-ConsoleApplication.md">PresentMon console application</a> (Intel). What each recorded column means, including CPU and GPU busy and wait times.</li>
+<li><a href="https://www.capframex.com/blog/post/Explanation%20of%20different%20performance%20metrics">Explanation of different performance metrics</a> (CapFrameX). Averages, percentiles and the different kinds of 1% low.</li>
+<li><a href="https://learn.microsoft.com/en-us/windows/win32/direct3ddxgi/variable-refresh-rate-displays">Variable refresh rate displays</a> (Microsoft Learn). Short developer note on how games present frames for VRR.</li>
+<li><a href="https://devblogs.microsoft.com/directx/introducing-advanced-shader-delivery/">Introducing Advanced Shader Delivery</a> (DirectX Developer Blog, 2025). Why compiling shaders during play causes stutter, and one plan to avoid it.</li>
+</ul>
+<p class="search-terms">Search terms: <span>frame time vs FPS</span>, <span>CPU bound GPU busy</span>, <span>VRR frame cap latency</span>, <span>1% low percentile</span>, <span>shader compilation stutter</span></p>
+
+</main>
+<script>
+(() => {
+  const root = document.getElementById("widget-frame");
+  const $ = id => root.querySelector("#" + id);
+
+  function render() {
+    const c = +$("wf-cpu").value, g = +$("wf-gpu").value, limit = $("wf-limit").value;
+    const slow = Math.max(c, g);
+    const side = c === g ? "the CPU and GPU equally" : c > g ? "the CPU" : "the GPU";
+    let t = slow, why = "Limited by " + side + ".";
+    if (limit.startsWith("cap")) {
+      const cap = +limit.slice(3);
+      if (1000 / cap > slow) { t = 1000 / cap; why = "Limited by the frame cap. Both processors have time to spare."; }
+      else why += " The cap is not being reached.";
+    } else if (limit.startsWith("vs")) {
+      const hz = +limit.slice(2), period = 1000 / hz;
+      t = Math.ceil(slow / period - 1e-9) * period;
+      if (slow <= period) why = "Limited by VSync at the refresh rate.";
+      else why += " VSync holds each frame for " + Math.round(t / period) + " refreshes.";
+    } else why += " Frames are swapped mid-refresh, so tearing is possible without VRR.";
+
+    $("wf-cpuv").textContent = c.toFixed(1) + " ms";
+    $("wf-gpuv").textContent = g.toFixed(1) + " ms";
+    $("wf-fps").textContent = (1000 / t).toFixed(0) + " FPS (" + t.toFixed(1) + " ms per frame)";
+    $("wf-why").textContent = why + " Per frame, the CPU waits " + (t - c).toFixed(1) + " ms and the GPU waits " + (t - g).toFixed(1) + " ms.";
+
+    // Four frame intervals; the GPU starts a frame when the CPU has finished it.
+    const x0 = 36, width = 320, span = 4 * t, s = width / span;
+    const rect = (start, len, y, color) => {
+      const a = Math.max(0, start), b = Math.min(span, start + len);
+      return b > a ? '<rect x="' + (x0 + a * s) + '" y="' + y + '" width="' + Math.max(0, (b - a) * s - 1) + '" height="22" rx="2" fill="' + color + '"/>' : "";
+    };
+    let out = "";
+    for (let i = -1; i < 4; i++) {
+      out += rect(i * t, c, 8, "var(--part-1)") + rect(i * t + c, g, 40, "var(--part-2)");
+    }
+    for (let i = 0; i <= 4; i++) out += '<line x1="' + (x0 + i * t * s) + '" x2="' + (x0 + i * t * s) + '" y1="2" y2="68" stroke="var(--muted)" stroke-dasharray="2 3"/>';
+    out += '<g fill="var(--text)" font-family="var(--sans)" font-size="12"><text x="0" y="23">CPU</text><text x="0" y="55">GPU</text>' +
+      '<text x="' + x0 + '" y="86">0</text><text x="356" y="86" text-anchor="end">' + span.toFixed(1) + ' ms</text></g>';
+    $("wf-svg").innerHTML = out;
+  }
+  root.querySelectorAll("input, select").forEach(el => el.addEventListener("input", render));
+  render();
+})();
+</script>
+</body>
+</html>

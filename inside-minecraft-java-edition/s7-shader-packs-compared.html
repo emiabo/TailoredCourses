@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en" data-palette="forest">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Three shader packs compared · Inside Minecraft Java Edition</title>
+<link rel="stylesheet" href="../reader/reader.css">
+<link rel="stylesheet" href="course.css">
+<script src="../reader/reader.js"></script>
+<script src="course-map.js" defer></script>
+<script src="course.js" defer></script>
+</head>
+<body data-module="shader-packs-compared">
+<nav class="course-map" aria-label="Course progress"></nav>
+<main class="module">
+<h1><span class="num">S7</span> Three shader packs compared</h1>
+
+<p>Miniature does one full-screen step after drawing the world. Larger packs do a dozen or more, and some of their features refuse to run on some computers. Reading three of them side by side shows how the layers stack and where the platform limits come from.</p>
+
+<p>This module uses the words from <a href="s6-shader-pack-anatomy.html">side module S6</a>: programs, passes, buffers, and lighting that is either forward (as each surface is drawn) or deferred (later, from stored data). Versions read for this page: Mellow at commit f61310b (24 December 2026), Glimmer at 0357f12 (25 December 2026), Complementary r5.10.1 (3 December 2026).</p>
+
+<div style="overflow-x:auto">
+<table>
+<thead><tr><th></th><th>Miniature</th><th>Mellow</th><th>Glimmer</th></tr></thead>
+<tbody>
+<tr><td>Aim</td><td>Vanilla look plus shadows and reflections</td><td>Colorful, for low-end computers</td><td>Physically based lighting</td></tr>
+<tr><td>GLSL version</td><td>1.20</td><td>4.00 (4.30 for compute stages)</td><td>4.30</td></tr>
+<tr><td>Terrain lit in</td><td>gbuffers</td><td>gbuffers</td><td>gbuffers</td></tr>
+<tr><td>Full-screen work</td><td><code>final</code></td><td><code>deferred</code>, many <code>composite</code>, <code>final</code></td><td><code>deferred</code>, many <code>composite</code>, <code>final</code></td></tr>
+<tr><td>Sun shadows</td><td>Shadow map</td><td>From the game’s sky light by default; shadow map optional</td><td>Shadow map, or from sky light</td></tr>
+<tr><td>Material data</td><td>Reflectivity table per block</td><td>Optional resource pack maps</td><td>LabPBR resource pack maps</td></tr>
+<tr><td>Block light color</td><td>Fixed torch gradient</td><td>Optional: voxel, screen-space or both</td><td>Optional: voxel flood fill</td></tr>
+<tr><td>macOS, OpenGL</td><td>Version is within Apple’s limit</td><td>Base pack within the limit; voxel light is not</td><td>Not supported</td></tr>
+<tr><td>License</td><td>MIT</td><td>MIT (part is Apache 2.0)</td><td>MIT</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>Mellow: a chain of effects</h2>
+
+<p>Mellow, by TheCMK, lights the world while drawing it, as Miniature does. Its <code>gbuffers_*</code> programs call a shared function in <code>global/lighting/lighting.glsl</code>, which starts from the game’s two light levels and adds handheld light, flicker, shadows and optional surface detail. Its core is a sum:</p>
+
+<pre><code>    LightColorFinal = TorchColor * LightmapCoords.x + mix(get_min_light(), LightColorFinal, LightmapCoords.y);
+    ...
+        LightColorFinal += SUN_DIRECT * NdotL * Shadow;
+    ...
+    LightColorFinal *= Albedo;</code></pre>
+<p><small><code>shaders/global/lighting/lighting.glsl</code></small></p>
+
+<p>Torch color scaled by the block light level, plus ambient light scaled by the sky level, plus direct sun (the surface’s dot product with the sun direction, times the shadow result). The total tints the texture’s own color, the <code>Albedo</code>.</p>
+
+<p>Everything else is a chain of full-screen programs, each reading the previous result:</p>
+
+<div style="overflow-x:auto">
+<table>
+<thead><tr><th>Program</th><th>Job</th></tr></thead>
+<tbody>
+<tr><td><code>deferred</code></td><td>A smaller copy of the depth buffer (optional)</td></tr>
+<tr><td><code>deferred1</code></td><td>Sky and clouds, soft corner shadowing, outlines, fog</td></tr>
+<tr><td><code>composite</code>, <code>composite1</code></td><td>Screen-space colored light (optional)</td></tr>
+<tr><td><code>composite2</code> to <code>composite7</code></td><td><strong>Bloom</strong>: keep a blurred copy of the image and mix it back so bright things glow</td></tr>
+<tr><td><code>composite8</code></td><td>Temporal anti-aliasing and motion blur (optional), exposure, tone mapping, <strong>LUT</strong> color grading (optional)</td></tr>
+<tr><td><code>composite9</code> to <code>composite11</code></td><td><strong>SMAA</strong> edge smoothing: find edges, work out blend amounts, blend (optional)</td></tr>
+<tr><td><code>composite12</code>, <code>composite13</code></td><td>Chromatic aberration, depth of field (optional)</td></tr>
+<tr><td><code>final</code></td><td>Sharpening, film grain, vignette and color adjustments</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Temporal anti-aliasing blends the current frame with earlier ones to calm jagged edges. A LUT (lookup table) is a small image that maps each input color to an output color, so a whole “look” can be swapped by changing a file. <code>shaders.properties</code> turns programs off with lines such as <code>program.world0/composite9.enabled=SMAA</code>, so a disabled effect costs no frame time.</p>
+
+<h2>Glimmer: physically based lighting</h2>
+
+<p>Glimmer, by jbritain, aims to treat light the way it behaves physically. It has no <code>gbuffers_terrain</code>: terrain and water fall back to <code>gbuffers_textured_lit</code>. That program computes lighting immediately, and also stores the normal and light level for later passes. Water and other translucent surfaces get extra work in <code>composite3</code>, followed by fog, a temporal filter, bloom and FXAA edge smoothing.</p>
+
+<p>The lighting function is a <strong>BRDF</strong>, a formula for how much of the light arriving from one direction leaves toward your eye. Glimmer’s, in <code>lib/lighting/brdf.glsl</code>, adds a matte part to a glossy part, and the glossy part multiplies three factors:</p>
+
+<pre><code>  vec3 Rs = F * D * G / (4.0 * NoV + 1e-6);
+  ...
+  vec3 Rd = material.albedo * (1.0 - F) * clamp01(NoL) / PI;</code></pre>
+<p><small><code>shaders/lib/lighting/brdf.glsl</code></small></p>
+
+<p>Think of a surface as covered in tiny mirrors. <code>D</code> says how many of them are angled to send the sun toward you; a smooth surface concentrates them into a small bright highlight. <code>G</code> accounts for mirrors blocking one another. <code>F</code>, the Fresnel factor, makes surfaces more mirror-like at grazing angles. Light that is reflected cannot also scatter as matte color, hence <code>1.0 - F</code>.</p>
+
+<p>Those formulas need to know how rough and how metallic each pixel is. Vanilla textures do not say, so Glimmer reads extra textures from the resource pack in a shared convention called <strong>LabPBR</strong>. Each channel of the “specular” texture has a meaning:</p>
+
+<pre><code>  material.roughness = pow2(1.0 - specularData.r);
+  if (specularData.g <= 229.0 / 255.0) {
+    material.f0 = vec3(specularData.g);
+    material.metalID = NO_METAL;</code></pre>
+<p><small><code>shaders/lib/common/material.glsl</code></small></p>
+
+<p>Red is smoothness. Green is how reflective the surface is head-on (<code>f0</code>); values above 229 instead name a specific metal. Without a LabPBR resource pack, the fancy formula runs on plain defaults.</p>
+
+<p>Glimmer’s colored block light uses <strong>voxels</strong>, a 3D grid with one cell per block around you (256×128×256 cells). The shadow pass records which cells hold light sources or walls. A <strong>compute shader</strong>, a GPU program that is not tied to drawing triangles, then averages each open cell with its six neighbors, once per frame, so light spreads outward and carries its color around corners. This is called flood fill. The terrain shader reads the grid at its own position. The setting is off in the potato, toaster and integrated-graphics profiles and on in the dedicated-GPU one.</p>
+
+<p>The pack’s README states the consequence: “OpenGL 4.3+ - macOS is <em>not</em> supported, nor is the Raspberry Pi.” It says OptiFine is not supported either. <code>shaders.properties</code> declares what it cannot do without:</p>
+
+<pre><code>iris.features.required=CUSTOM_IMAGES SSBO SEPARATE_HARDWARE_SAMPLERS BLOCK_EMISSION_ATTRIBUTE HIGHER_SHADOWCOLOR</code></pre>
+<p><small><code>shaders/shaders.properties</code></small></p>
+
+<p><small>Excerpts: <a href="https://codeberg.org/TheCMK/mellow-shader">Mellow</a>, Copyright (c) 2026 TheCMK, MIT License. <a href="https://github.com/jbritain/glimmer-shaders">Glimmer</a>, Copyright (c) 2024 Josh Britain (jbritain), MIT License. <code>...</code> marks removed lines.</small></p>
+
+<h2>How Complementary is organized</h2>
+
+<p><a href="https://github.com/ComplementaryDevelopment/ComplementaryReimagined">Complementary</a> (Reimagined and Unbound are two default styles of one pack) is far more widely known than the others. Its source is public, but the <a href="https://github.com/ComplementaryDevelopment/ComplementaryReimagined/blob/main/License.txt">Complementary License Agreement</a> is not an open-source license: it covers playing with the pack freely, restricts redistributing and modifying it, and forbids using it to train AI models. No code is quoted here.</p>
+
+<p>The layout is a useful model for a large pack. Under <code>shaders/</code>, a <code>program</code> folder holds one file per program name, and the dimension folders such as <code>world0</code> hold files with the names Iris looks for. Shared code sits in <code>lib</code>, sorted by subject: anti-aliasing, atmosphere, colors, lighting, material handling, voxelization and a few others. The settings menu follows the same idea, with profiles that set many options at once.</p>
+
+<p>Its voxel colored lighting is the setting called Advanced Color Tracing. The in-menu description says it uses voxelization and flood fill, needs real-time shadows, and “only works on Iris and supported platforms”. If you enable it on a Mac, the pack is written to show an on-screen error saying that colored lighting is not supported on Apple devices because Apple’s drivers lack the needed functionality.</p>
+
+<p>Release r5.10 (November 2026) also added “Dynamic Colored Lighting” for dropped items and some entities; see the <a href="https://www.complementary.dev/changelogs">changelogs</a>.</p>
+
+<h2>Why macOS misses features</h2>
+
+<p>OpenGL features arrive with version numbers, and Apple’s support <a href="https://support.apple.com/en-us/101525">stops at OpenGL 4.1</a>. Apple has also deprecated OpenGL on macOS, so that number is not expected to move. Voxel lighting typically wants things that came later:</p>
+
+<table>
+<thead><tr><th>Feature</th><th>Needs OpenGL</th><th>Used for</th></tr></thead>
+<tbody>
+<tr><td>Image load/store</td><td>4.2</td><td>Writing into a 3D grid at any position</td></tr>
+<tr><td>Compute shaders</td><td>4.3</td><td>Spreading light through the grid</td></tr>
+<tr><td>Shader storage buffers (SSBOs)</td><td>4.3</td><td>Large readable and writable data blocks</td></tr>
+</tbody>
+</table>
+
+<p>A normal fragment shader can only write to its own pixel, which is why these matter. Screen-space tricks, shadow maps, bloom and anti-aliasing need none of them, so they work on a Mac. Iris’s own documentation also warns that Apple’s OpenGL drivers have known problems and that macOS gets little support.</p>
+
+<p>The Vulkan backend changes the picture, because it does not go through Apple’s OpenGL at all. Apple has no Vulkan driver either, so <a href="https://github.com/KhronosGroup/MoltenVK">MoltenVK</a> translates Vulkan to Apple’s own graphics API, Metal. Mellow’s description of its colored-lights setting says the voxel mode “requires §aIris 1.7+§r (OptiFine will NOT work), and Vulkan Graphics API on macOS. Performance impact: §4EXTREME” (the <code>§</code> codes color the text in the menu). Mellow also offers a screen-space mode that estimates colored light from what is already visible, so it forgets sources that leave the screen.</p>
+
+<h2>What Vulkan changes for GLSL</h2>
+
+<p>Minecraft 26.2 added Vulkan as an experimental option. In 26.3 you can still choose either, and <a href="https://www.minecraft.net/en-us/article/minecraft-26-4-snapshot-1">26.4 makes Vulkan the default</a>, keeping OpenGL selectable.</p>
+
+<p>Vulkan does not read GLSL. It takes <strong>SPIR-V</strong>, a compiled binary form, so something has to compile the GLSL first. GLSL remains the language people write, under stricter rules. The vanilla game does this for its own core shaders: an <a href="https://github.com/carlodrift/minecraft-vanilla-shaders">unofficial, experiment-backed guide to 26.3 vanilla shaders</a> reports that they are compiled to SPIR-V on both backends. The main rules that older code breaks are that every input and output needs a numbered location, and ordinary values can no longer be declared as loose uniforms. They must be grouped in blocks.</p>
+
+<pre><code>// Older OpenGL style
+#version 120
+uniform float far;
+varying vec2 uv;
+void main() {
+    gl_Position = ftransform();
+    uv = gl_MultiTexCoord0.st;
+}</code></pre>
+
+<pre><code>// Accepted when compiling for Vulkan
+#version 330
+#extension GL_ARB_separate_shader_objects : require
+
+layout(location = 0) in vec3 Position;
+layout(location = 1) in vec2 UV0;
+layout(location = 0) out vec2 uv;
+layout(std140) uniform Matrices {
+    mat4 ModelViewMat;
+    mat4 ProjMat;
+};
+
+void main() {
+    gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);
+    uv = UV0;
+}</code></pre>
+
+<p>This pair illustrates the rules; a real replacement for a vanilla shader must use the block names the game provides.</p>
+
+<p>Shader packs are a separate path, because Iris already rewrites pack source before compiling it. Iris 1.12.3 for 26.3, released on 5 December 2026, is described in its changelog as “a large rewrite of Iris, adding support for running shaders on top of Vulkan”. Its source code shows the method: it parses the pack’s GLSL, assigns locations, gathers loose uniforms into blocks, replaces old built-ins such as <code>ftransform()</code>, and compiles the result to SPIR-V for Vulkan. So a pack written the old way does not necessarily need rewriting by its author.</p>
+
+<p>Know where the documentation stops. The release note does not say how many existing packs work on Vulkan, and no compatibility list accompanies it. Some things a pack can observe do differ. In the same source, on Vulkan, <code>IRIS_VULKAN</code> is defined and <code>MC_GL_VERSION</code> is 0, so a pack that switches features by OpenGL version can take another branch. Iris 1.12.3 also defines <code>MC_OS_MAC_VK</code> on macOS where earlier versions defined <code>MC_OS_MAC</code>, so a pack’s Mac-specific check written for the old name may no longer apply. Complementary’s Apple message is one such check; how it behaves with 1.12.3 is something to test. Guides written before December 2026 often say Iris cannot run on Vulkan at all, which was true of earlier versions. Glimmer’s macOS statement likewise does not say anything about Vulkan.</p>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>You turn off bloom in Mellow. Which programs stop running, and what setting in which file makes that happen?</li>
+<li>A pack uses LabPBR lighting, but you play with the default textures. Which part of its BRDF is now running on assumed values?</li>
+<li>Why can a shadow map work on a Mac under OpenGL when voxel flood fill cannot?</li>
+<li>A torch is behind you, out of view. How would Mellow’s screen-space and voxel colored-light modes differ?</li>
+<li>A pack runs on Windows with OpenGL, then breaks after switching to Vulkan. Name two things in the pack’s code you would look for.</li>
+</ol>
+
+<h2>Exercises</h2>
+<ol class="exercises">
+<li>
+<p>Compare packs from one viewpoint and match each difference to a pass.</p>
+<p>In a creative world, build a small scene with a pool, a wall casting a shadow, torches and a soul lantern around a corner. Run <code>/time set noon</code>, <code>/weather clear</code> and <code>/tick freeze</code>, hide the HUD with F1, and take an F2 screenshot with each pack your computer can load (Miniature, Mellow, Glimmer). Keep the same spot and view direction, then repeat at <code>/time set midnight</code>.</p>
+<p>List the visible differences: water, shadow edges, glow around bright blocks, sky, torch color. For each, name the program that produces it, using the tables above and the pack’s own files. Then turn that one feature off in the pack’s settings and check that your answer was right.</p>
+</li>
+</ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://codeberg.org/TheCMK/mellow-shader">mellow-shader</a> (Codeberg). The source, with features and compatibility notes.</li>
+<li><a href="https://github.com/jbritain/glimmer-shaders">glimmer-shaders</a> (GitHub). README with requirements and the references its lighting draws on.</li>
+<li><a href="https://github.com/carlodrift/minecraft-vanilla-shaders">minecraft-vanilla-shaders</a> (GitHub). What 26.3 requires of vanilla core shaders on both backends.</li>
+<li><a href="https://modrinth.com/mod/iris/version/1.12.3+26.3-fabric">1.12.3+26.3-fabric</a> (Modrinth, Iris Shaders). The release that added Vulkan support.</li>
+</ul>
+<p class="search-terms">Search terms: <span>LabPBR 1.3</span>, <span>voxel flood fill colored lighting</span>, <span>SPIR-V GLSL layout location</span>, <span>MoltenVK</span></p>
+
+</main>
+</body>
+</html>

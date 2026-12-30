@@ -92,8 +92,9 @@ table {
   font-size: 0.92rem;
   line-height: 1.45;
 }
-th, td { text-align: left; padding: 0.45rem 0.6rem 0.45rem 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th, td { overflow-wrap: break-word; hyphens: auto; text-align: left; padding: 0.45rem 0.6rem 0.45rem 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
 th { font-weight: 600; color: var(--muted); }
+td code { hyphens: none; }
 
 aside.note {
   margin: 0 0 1.4rem;

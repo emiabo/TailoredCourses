@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en" data-palette="forest">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anatomy of an Iris shader pack · Inside Minecraft Java Edition</title>
+<link rel="stylesheet" href="../reader/reader.css">
+<link rel="stylesheet" href="course.css">
+<script src="../reader/reader.js"></script>
+<script src="course-map.js" defer></script>
+<script src="course.js" defer></script>
+</head>
+<body data-module="shader-pack-anatomy">
+<nav class="course-map" aria-label="Course progress"></nav>
+<main class="module">
+<h1><span class="num">S6</span> Anatomy of an Iris shader pack</h1>
+
+<p>A shader pack is a folder of small GPU programs that replace how Minecraft draws the world. Once you can see which program runs when, and what it hands to the next one, a pack’s settings menu, its frame cost and its compile errors become much easier to reason about. This module follows one frame through Miniature, a small MIT-licensed pack by Mateus A. Kreuch.</p>
+
+<p>The details here are for Minecraft 26.3 with Iris on the OpenGL backend (Module 11 covers the two backends; side module S7 covers Vulkan).</p>
+
+<h2>Where Iris steps in</h2>
+
+<p>Module 11 introduced <strong>shaders</strong>: programs that run on the GPU. Vanilla Minecraft draws everything with its own set, called core shaders. <strong>Iris</strong> is a mod that intercepts those drawing calls and runs the pack’s programs in their place. It chooses by name. When the game is about to draw solid terrain, Iris looks in the pack for <code>gbuffers_terrain</code>; for the player’s hand, <code>gbuffers_hand</code>.</p>
+
+<p>A pack rarely supplies every name, so each one has a <strong>fallback</strong>. If the program is missing, Iris tries the next name in the chain:</p>
+
+<table>
+<thead><tr><th>What is being drawn</th><th>Programs tried, in order</th></tr></thead>
+<tbody>
+<tr><td>Solid terrain</td><td><code>gbuffers_terrain</code>, <code>gbuffers_textured_lit</code>, <code>gbuffers_textured</code>, <code>gbuffers_basic</code></td></tr>
+<tr><td>Water and other translucent blocks</td><td><code>gbuffers_water</code>, then the terrain chain</td></tr>
+<tr><td>Mobs and other entities</td><td><code>gbuffers_entities</code>, <code>gbuffers_textured_lit</code>, and so on</td></tr>
+<tr><td>Block entities such as chests</td><td><code>gbuffers_block</code>, then the terrain chain</td></tr>
+</tbody>
+</table>
+
+<p>If nothing in a chain exists, that object is drawn without any effect from the pack. Iris also supplies each program with information from the game, such as the sun’s position, the time of day and the fog color.</p>
+
+<p>Each program name stands for up to two main files: a <strong>vertex shader</strong> (<code>.vsh</code>) and a <strong>fragment shader</strong> (<code>.fsh</code>). Packs keep them under <code>shaders/</code>. A pack can also have separate folders per dimension: <code>world0</code> for the Overworld, <code>world-1</code> for the Nether and <code>world1</code> for the End.</p>
+
+<h2>Just enough 3D</h2>
+
+<p>The game describes surfaces as <strong>triangles</strong>. Each corner is a <strong>vertex</strong>, which carries a position and extra data such as a texture coordinate and a tint color. A block face is two triangles sharing four corners.</p>
+
+<p>To get a vertex onto the screen, its position is re-expressed several times. Each step is a multiplication by a <strong>matrix</strong>, a block of 16 numbers that moves, rotates or projects points.</p>
+
+<table>
+<thead><tr><th>Space</th><th>Measured from</th><th>Step that leads here</th></tr></thead>
+<tbody>
+<tr><td>Model</td><td>the object’s own origin (a chunk section, a mob’s body part)</td><td>none</td></tr>
+<tr><td>View</td><td>the camera, which looks down the −z axis</td><td>model-view matrix</td></tr>
+<tr><td>Clip, then screen</td><td>the window, plus a depth value</td><td>projection matrix, then a divide so distant things shrink</td></tr>
+</tbody>
+</table>
+
+<p>The optional page on <a href="../how-3d-scenes-become-images/03-camera.html">cameras and projection</a> works through that last step with numbers.</p>
+
+<p>The <strong>depth</strong> is a number from 0 (near) to 1 (far) stored for every pixel. When a new triangle covers a pixel that already holds something nearer, it is rejected. Later passes can read the depth to work out how far away each pixel is.</p>
+
+<p>A <strong>normal</strong> is an arrow of length 1 pointing straight out of a surface. The top of a block has the normal (0, 1, 0), meaning straight up.</p>
+
+<p>Lighting needs one operation on arrows, the <strong>dot product</strong>: multiply the matching parts and add. For two arrows of length 1, the result is 1 when they point the same way, 0 when they are at right angles and −1 when opposite. Say the direction toward the sun is (0.6, 0.8, 0). For the top of a block:</p>
+
+<p>(0, 1, 0) · (0.6, 0.8, 0) = 0×0.6 + 1×0.8 + 0×0 = <strong>0.8</strong></p>
+
+<p>A face pointing along +x gets 0.6, and a face pointing along −x gets −0.6, so it faces away from the sun. Miniature multiplies this value by 2.5 and then limits it to the range −0.33 to 1, which makes the top and the +x face fully sunlit and the −x face shaded. (<a href="../how-3d-scenes-become-images/07-shading.html">More on dot products and lighting</a>, optional.)</p>
+
+<h2>Just enough GLSL</h2>
+
+<p>Shaders for OpenGL are written in <strong>GLSL</strong>, which reads like C. The main addition is built-in vector types: <code>vec2</code>, <code>vec3</code> and <code>vec4</code> hold two, three or four decimal numbers, and <code>mat4</code> holds a 4×4 matrix. Arithmetic works on all parts at once, so <code>color * 0.5</code> halves red, green and blue together.</p>
+
+<p>You pick parts out with a <strong>swizzle</strong>: <code>color.rgb</code> is the first three values, <code>pos.xz</code> the first and third. The letter sets <code>xyzw</code>, <code>rgba</code> and <code>stpq</code> name the same four slots.</p>
+
+<p>The vertex shader runs once per vertex and must set <code>gl_Position</code>. The GPU then fills each triangle with pixel candidates called fragments, and runs the fragment shader once for each to decide a color. Data passes between them and in from the game through three kinds of declaration:</p>
+
+<table>
+<thead><tr><th>Kind</th><th>Old syntax (<code>#version 120</code>)</th><th>Newer syntax</th></tr></thead>
+<tbody>
+<tr><td>Per-vertex input</td><td><code>attribute</code></td><td><code>in</code></td></tr>
+<tr><td>Vertex to fragment, smoothly blended across the triangle</td><td><code>varying</code></td><td><code>out</code>, then <code>in</code></td></tr>
+<tr><td>Same value for the whole draw</td><td><code>uniform</code></td><td><code>uniform</code></td></tr>
+</tbody>
+</table>
+
+<p>A <code>sampler2D</code> is a uniform that refers to a texture. Reading it at a coordinate is called sampling: <code>texture2D(t, uv)</code> in the old syntax, <code>texture(t, uv)</code> in the newer one. Coordinates run from (0, 0) to (1, 1).</p>
+
+<p>Miniature uses the old syntax. This is the heart of its terrain vertex shader, with most lines removed:</p>
+
+<pre><code>void main() {
+   gl_Position = ftransform();
+   ...
+   color     = gl_Color;
+   texUV     = (gl_TextureMatrix[0] * gl_MultiTexCoord0).st;
+   lightUV   = (gl_TextureMatrix[1] * gl_MultiTexCoord1).st;</code></pre>
+<p><small><code>shaders/program/textured_lit.vsh</code></small></p>
+
+<p><code>ftransform()</code> applies the game’s model-view and projection matrices to the vertex. <code>texUV</code> says where on the block texture this corner sits. <code>lightUV</code> holds the two light levels Minecraft already computes: light from torches and other blocks, and light from the sky.</p>
+
+<h2>Programs, passes and buffers</h2>
+
+<p>A <strong>pass</strong> is one stage of the frame. Iris runs them in this order (compute-only stages are left out):</p>
+
+<ol>
+<li><strong>shadow</strong>: draws the world from the sun.</li>
+<li><strong>gbuffers_*</strong>, opaque: terrain, mobs, sky and so on.</li>
+<li><strong>deferred</strong>: full-screen programs that run before translucent things are drawn.</li>
+<li><strong>gbuffers_*</strong>, translucent: water, weather.</li>
+<li><strong>composite</strong>: up to 100 full-screen programs, named <code>composite</code>, <code>composite1</code> to <code>composite99</code>.</li>
+<li><strong>final</strong>: one full-screen program that writes what you see.</li>
+</ol>
+
+<p>A full-screen program draws a single rectangle covering the window, so its fragment shader runs once per pixel. It cannot see any triangles. It works from images that earlier passes saved, called <strong>buffers</strong>:</p>
+
+<ul>
+<li><code>colortex0</code> to <code>colortex15</code> are general-purpose images the size of the window (Iris 1.10.5 and later allow up to <code>colortex31</code>). The pack decides what each one means.</li>
+<li><code>depthtex0</code> holds the depth of everything. <code>depthtex1</code> leaves out translucent surfaces, and <code>depthtex2</code> also leaves out the hand.</li>
+<li><code>shadowtex0</code> and <code>shadowtex1</code> hold depth as seen from the sun; the second leaves out translucent surfaces.</li>
+</ul>
+
+<p>A fragment shader says which buffers its outputs go to with a special comment. Iris reads the comment, so it has an effect even though the compiler ignores it:</p>
+
+<pre><code>/* DRAWBUFFERS:067 */      // outputs 0, 1, 2 go to colortex0, 6, 7
+/* RENDERTARGETS: 0,6,7 */ // same, and also reaches colortex10 and above</code></pre>
+
+<p>The older <code>DRAWBUFFERS</code> form uses one digit per buffer. Writing several buffers from one terrain program is where the name <strong>G-buffer</strong> comes from: the pass stores facts about each pixel (color, direction, material) for a later program to use. The pure version of that design, where all lighting waits until later, is called <strong>deferred</strong> rendering; lighting each surface as it is drawn is called <strong>forward</strong>. (<a href="../how-3d-scenes-become-images/16-a-game-frame.html">A modern game frame</a>, optional.)</p>
+
+<h2>Shadows from the sun’s point of view</h2>
+
+<p>To decide whether a spot is in shadow, a pack asks whether the sun can see it. The <strong>shadow pass</strong> draws the world from the sun’s direction and keeps only depth: for each pixel of this <strong>shadow map</strong>, the distance to the nearest thing. Later, a terrain pixel is converted into the sun’s view and compared. If the map holds something nearer to the sun than this point, something is in the way. (<a href="../how-3d-scenes-become-images/10-rendering.html">Depth buffers and shadow maps</a>, optional.)</p>
+
+<p>The map has a fixed size, 1024×1024 by default in Miniature, and has to cover a large area around you (a shadow distance of 128 blocks). Spread evenly, that is about 4 map pixels per block, which gives chunky edges at your feet. Miniature bends the map so that the middle gets more of it:</p>
+
+<pre><code>vec3 getShadowDistortion(vec3 shadowClipPos){
+  shadowClipPos.xy /= 0.8*abs(shadowClipPos.xy) + 0.2;
+
+  return shadowClipPos;
+}</code></pre>
+<p><small><code>shaders/common/getShadowDistortion.glsl</code></small></p>
+
+<p>Positions across the map run from −1 to 1, with you at 0. Putting a few values through the formula <var>x</var> / (0.8 |<var>x</var>| + 0.2):</p>
+
+<table>
+<thead><tr><th>Before</th><th>0</th><th>0.1</th><th>0.25</th><th>0.5</th><th>1</th></tr></thead>
+<tbody><tr><td>After</td><td>0</td><td>0.36</td><td>0.63</td><td>0.83</td><td>1</td></tr></tbody>
+</table>
+
+<p>The nearest tenth of the range now gets more than a third of the map’s width, and the far half gets 17%. Nearby shadows are sharp and distant ones coarse, which is hard to notice because distant things are small on screen. The shadow program bends positions while drawing the map, and the terrain program applies the same function before looking a point up, so the two agree.</p>
+
+<h2>A frame through Miniature</h2>
+
+<p>Miniature’s Overworld folder, <code>shaders/world0</code>, is mostly stubs. The whole of the terrain fragment shader there is:</p>
+
+<pre><code>#version 120
+
+#define OVERWORLD
+#define GBUFFERS_TERRAIN
+
+#include "/program/textured_lit.fsh"</code></pre>
+<p><small><code>shaders/world0/gbuffers_terrain.fsh</code></small></p>
+
+<p>The real code lives in <code>shaders/program</code>. Terrain, entities and the hand all include <code>textured_lit</code>, with different <code>#define</code> switches, and <code>gbuffers_water</code> includes <code>translucent</code>. There is no <code>deferred</code> or <code>composite</code> program at all.</p>
+
+<figure>
+<svg viewBox="0 0 360 372" width="360" role="img" aria-label="Miniature frame: the shadow pass writes a shadow map; opaque geometry reads it and writes color, normal and reflectivity; translucent geometry writes the same three buffers; the final pass reads them with depth and draws the screen." style="display:block;margin:auto;font:13px system-ui,sans-serif">
+<g fill="var(--surface)" stroke="var(--rule)">
+<rect x="20" y="4" width="320" height="48" rx="6"/>
+<rect x="20" y="84" width="320" height="64" rx="6"/>
+<rect x="20" y="180" width="320" height="48" rx="6"/>
+<rect x="20" y="260" width="320" height="48" rx="6"/>
+<rect x="110" y="340" width="140" height="28" rx="6"/>
+</g>
+<g fill="var(--text)" text-anchor="middle">
+<text x="180" y="24">shadow</text>
+<text x="180" y="104">opaque gbuffers_* (textured_lit)</text>
+<text x="180" y="122">lit here, reads the shadow map</text>
+<text x="180" y="200">gbuffers_water, gbuffers_weather</text>
+<text x="180" y="280">final</text>
+<text x="180" y="359">screen</text>
+</g>
+<g fill="var(--muted)" text-anchor="middle">
+<text x="180" y="42">draws the world from the sun</text>
+<text x="180" y="140">writes colortex0, 6, 7 and depth</text>
+<text x="180" y="218">water writes colortex0, 6, 7 again</text>
+<text x="180" y="298">adds reflections to colortex0</text>
+</g>
+<g stroke="var(--accent)" stroke-width="2" fill="none">
+<path d="M180 52V80M175 74l5 6 5-6M180 148V176M175 170l5 6 5-6M180 228V256M175 250l5 6 5-6M180 308V336M175 330l5 6 5-6"/>
+</g>
+</svg>
+<figcaption>Miniature’s passes in the Overworld. The sky and cloud programs run alongside the opaque group.</figcaption>
+</figure>
+
+<p>Lighting happens during the geometry passes, so Miniature is a forward renderer. The terrain fragment shader samples the block texture, adds ambient and torch light, checks the shadow map, blends in fog, and then writes three results:</p>
+
+<pre><code>   /* DRAWBUFFERS:067 */
+   gl_FragData[0] = albedo;
+
+   #if BLOCK_REFLECTIONS > 0
+      ...
+      gl_FragData[1] = vec4(normal, 1.0);
+      gl_FragData[2] = vec4(reflectivity, blockReflectivity.z, 0.5, 1.0);</code></pre>
+<p><small><code>shaders/program/textured_lit.fsh</code></small></p>
+
+<p><code>colortex0</code> gets the finished color (the variable is named <code>albedo</code>, which usually means unlit color, but by this line it has been lit). <code>colortex6</code> gets the normal, shifted from the range −1…1 into 0…1 so it can be stored as a color. <code>colortex7</code> gets how reflective the pixel is, how rough it is, and a 0.5 that marks the pixel as written by these programs.</p>
+
+<p>The final pass is the one trick that needs the stored data: <strong>screen-space reflections</strong>. For each reflective pixel, it rebuilds the 3D position from depth, mirrors the viewing direction around the normal, and steps along that ray, comparing against <code>depthtex0</code> until the ray passes behind something on screen. It then borrows that pixel’s color.</p>
+
+<pre><code>   vec4 color = texture2D(colortex0, texUV);
+   vec4 reflectivityAndRoughness = texture2D(colortex7, texUV);
+   ...
+      float depth  = texture2D(depthtex0, texUV).x;</code></pre>
+<p><small><code>shaders/program/final.fsh</code></small></p>
+
+<p>It can only reflect what is already in the picture, so a tree above the top of your screen is missing from the pond in front of you.</p>
+
+<p><small>Code excerpts are from <a href="https://github.com/mateuskreuch/minecraft-miniature-shader">Miniature</a>, Copyright (c) 2022 Mateus A. Kreuch, <a href="https://github.com/mateuskreuch/minecraft-miniature-shader/blob/main/LICENSE">MIT License</a>, commit bdb6e00 (28 August 2026). <code>...</code> marks removed lines.</small></p>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>A pack contains <code>gbuffers_textured_lit</code> but no <code>gbuffers_terrain</code> or <code>gbuffers_water</code>. Which program draws stone, and which draws water?</li>
+<li>With the sun direction (0.6, 0.8, 0), what is the dot product for a face with normal (0, −1, 0)? What does Miniature’s ×2.5 and clamp turn it into?</li>
+<li>A pack author wants to write a fourth output into <code>colortex12</code>. Why can’t the <code>DRAWBUFFERS</code> comment express that?</li>
+<li>If the terrain program stopped calling <code>getShadowDistortion</code> but the shadow program kept it, what would you expect to see?</li>
+<li>Why does Miniature’s water reflect a hill that is on screen but lose it when you look down?</li>
+</ol>
+
+<h2>Exercises</h2>
+<ol class="exercises">
+<li>
+<p>Change one constant in Miniature and watch the result.</p>
+<p>Download Miniature 2.19 from <a href="https://modrinth.com/shader/miniature-shader">Modrinth</a>. In the game, open Video Settings, then Shader Packs, then Open Shader Pack Folder. Unzip the pack there into a folder named <code>miniature</code>, so that <code>miniature/shaders/shader.h</code> exists, and select it. In a creative world at midday, stand where a tree or wall casts a shadow and take a screenshot with F2.</p>
+<p>Open <code>shader.h</code> in a text editor and change <code>#define SHADOW_PIXEL 16</code> to <code>#define SHADOW_PIXEL 4</code>. Save and press F3 + R. Shadow edges should now step in squares a quarter of a block wide. This constant snaps the point being shaded to a grid before the shadow lookup. Put it back to 16 when you have compared.</p>
+<p>If nothing changes, check whether you have changed “Shadow pixelization” in the pack’s menu. A value saved from the menu (in <code>shaderpacks/miniature.txt</code>) overrides the default in the file.</p>
+</li>
+</ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://shaders.properties/current/reference/programs/overview/">Overview: programs</a> (Iris Docs). Every program type and the order they run in.</li>
+<li><a href="https://shaders.properties/current/reference/programs/gbuffers/">gbuffers</a> (Iris Docs). The full list of geometry programs and their fallbacks.</li>
+<li><a href="https://github.com/mateuskreuch/minecraft-miniature-shader">minecraft-miniature-shader</a> (GitHub). The source followed here, small enough to read in an evening.</li>
+</ul>
+<p class="search-terms">Search terms: <span>Iris gbuffers fallback</span>, <span>shadow map distortion</span>, <span>screen space reflections</span>, <span>OptiFine shader format</span></p>
+
+</main>
+</body>
+</html>
