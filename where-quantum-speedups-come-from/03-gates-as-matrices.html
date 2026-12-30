@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en" data-fonts="source">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gates as matrices · Where Quantum Speedups Come From</title>
+<link rel="stylesheet" href="../reader/reader.css">
+<link rel="stylesheet" href="course.css">
+<script src="../reader/reader.js"></script>
+<script src="course-map.js" defer></script>
+<script src="course.js" defer></script>
+</head>
+<body data-module="gates-as-matrices">
+<nav class="course-map" aria-label="Course progress"></nav>
+<main class="module">
+<h1><span class="num">3</span> Gates as matrices</h1>
+
+<p>A quantum gate is a function that takes a state vector and returns a new one. Every gate in this course can be written as a small grid of numbers called a matrix, and running a circuit is just multiplying matrices by vectors. Once you can do that by hand for one qubit, the exported code from circuit tools, with its arrays of 0.707s, becomes readable.</p>
+
+<h2>A matrix is a function on vectors</h2>
+
+<p>A <strong>matrix</strong> is a rectangular grid of numbers. A 2 × 2 matrix has two rows and two columns:</p>
+
+<math display="block"><mi>M</mi><mo>=</mo><mrow><mo>[</mo><mtable><mtr><mtd><mi>a</mi></mtd><mtd><mi>b</mi></mtd></mtr><mtr><mtd><mi>c</mi></mtd><mtd><mi>d</mi></mtd></mtr></mtable><mo>]</mo></mrow></math>
+
+<p>On its own, a grid is just storage. It becomes useful once you treat it as a function: feed it a vector and it produces another vector. Which function a matrix stands for is easiest to see from its columns.</p>
+
+<ul>
+<li>The first column is what the matrix does to (1, 0), which is |0⟩.</li>
+<li>The second column is what it does to (0, 1), which is |1⟩.</li>
+</ul>
+
+<p>That alone pins down the whole function, because gates are <strong>linear</strong>: applying one to a weighted sum gives the same weighted sum of the results.</p>
+
+<math display="block"><mi>M</mi><mrow><mo>(</mo><mi>α</mi><mrow><mo stretchy="false">|</mo><mn>0</mn><mo stretchy="false">⟩</mo></mrow><mo>+</mo><mi>β</mi><mrow><mo stretchy="false">|</mo><mn>1</mn><mo stretchy="false">⟩</mo></mrow><mo>)</mo></mrow><mo>=</mo><mi>α</mi><mspace width="0.15em"/><mi>M</mi><mrow><mo stretchy="false">|</mo><mn>0</mn><mo stretchy="false">⟩</mo></mrow><mo>+</mo><mi>β</mi><mspace width="0.15em"/><mi>M</mi><mrow><mo stretchy="false">|</mo><mn>1</mn><mo stretchy="false">⟩</mo></mrow></math>
+
+<p>In software terms, a linear function is one you can fully describe by a lookup table of its outputs on the basis vectors. Every other input is a weighted sum of basis vectors, so its output is the same weighted sum of table entries. A matrix is that lookup table, with one column per basis vector. With <var>n</var> qubits there are 2<sup><var>n</var></sup> basis vectors, so the table gets 2<sup><var>n</var></sup> columns; Module 5 builds those.</p>
+
+<h2>Multiplying a matrix by a vector</h2>
+
+<p>The column view gives the rule directly. To apply <var>M</var> to (α, β), take α copies of the first column plus β copies of the second:</p>
+
+<math display="block"><mrow><mo>[</mo><mtable><mtr><mtd><mi>a</mi></mtd><mtd><mi>b</mi></mtd></mtr><mtr><mtd><mi>c</mi></mtd><mtd><mi>d</mi></mtd></mtr></mtable><mo>]</mo></mrow><mrow><mo>[</mo><mtable><mtr><mtd><mi>α</mi></mtd></mtr><mtr><mtd><mi>β</mi></mtd></mtr></mtable><mo>]</mo></mrow><mo>=</mo><mi>α</mi><mrow><mo>[</mo><mtable><mtr><mtd><mi>a</mi></mtd></mtr><mtr><mtd><mi>c</mi></mtd></mtr></mtable><mo>]</mo></mrow><mo>+</mo><mi>β</mi><mrow><mo>[</mo><mtable><mtr><mtd><mi>b</mi></mtd></mtr><mtr><mtd><mi>d</mi></mtd></mtr></mtable><mo>]</mo></mrow><mo>=</mo><mrow><mo>[</mo><mtable><mtr><mtd><mi>a</mi><mi>α</mi><mo>+</mo><mi>b</mi><mi>β</mi></mtd></mtr><mtr><mtd><mi>c</mi><mi>α</mi><mo>+</mo><mi>d</mi><mi>β</mi></mtd></mtr></mtable><mo>]</mo></mrow></math>
+
+<p>The same result has a second reading, which is often quicker by hand: each output component is the dot product of one row of the matrix with the input vector. Row 1 is (<var>a</var>, <var>b</var>), and (<var>a</var>, <var>b</var>) · (α, β) = <var>a</var>α + <var>b</var>β.</p>
+
+<p>Here is a worked example with a matrix you’ll meet again in a moment:</p>
+
+<math display="block"><mrow><mo>[</mo><mtable><mtr><mtd><mn>0</mn></mtd><mtd><mn>1</mn></mtd></mtr><mtr><mtd><mn>1</mn></mtd><mtd><mn>0</mn></mtd></mtr></mtable><mo>]</mo></mrow><mrow><mo>[</mo><mtable><mtr><mtd><mn>0.6</mn></mtd></mtr><mtr><mtd><mn>0.8</mn></mtd></mtr></mtable><mo>]</mo></mrow><mo>=</mo><mrow><mo>[</mo><mtable><mtr><mtd><mn>0</mn><mo>×</mo><mn>0.6</mn><mo>+</mo><mn>1</mn><mo>×</mo><mn>0.8</mn></mtd></mtr><mtr><mtd><mn>1</mn><mo>×</mo><mn>0.6</mn><mo>+</mo><mn>0</mn><mo>×</mo><mn>0.8</mn></mtd></mtr></mtable><mo>]</mo></mrow><mo>=</mo><mrow><mo>[</mo><mtable><mtr><mtd><mn>0.8</mn></mtd></mtr><mtr><mtd><mn>0.6</mn></mtd></mtr></mtable><mo>]</mo></mrow></math>
+
+<p>The two amplitudes swapped places.</p>
+
+<h2>Chaining gates and why order matters</h2>
+
+<p>A circuit applies gates one after another. If gate <var>A</var> runs first and then gate <var>B</var>, the state goes from |ψ⟩ to <var>A</var>|ψ⟩ and then to <var>B</var>(<var>A</var>|ψ⟩).</p>
+
+<p>The two steps can be merged into a single matrix, the <strong>matrix product</strong> <var>BA</var>. Its first column is what the pair does to |0⟩: apply <var>A</var> to (1, 0), then apply <var>B</var> to the result. Same for the second column with |1⟩. Written out, each entry of <var>BA</var> is the dot product of a row of <var>B</var> with a column of <var>A</var>:</p>
+
+<math display="block"><mrow><mo>[</mo><mtable><mtr><mtd><mi>p</mi></mtd><mtd><mi>q</mi></mtd></mtr><mtr><mtd><mfrac><mn>1</mn><msqrt><mn>2</mn></msqrt></mfrac></mtd><mtd><mi>s</mi></mtd></mtr></mtable><mo>]</mo></mrow><mrow><mo>[</mo><mtable><mtr><mtd><mi>a</mi></mtd><mtd><mi>b</mi></mtd></mtr><mtr><mtd><mi>c</mi></mtd><mtd><mi>d</mi></mtd></mtr></mtable><mo>]</mo></mrow><mo>=</mo><mrow><mo>[</mo><mtable><mtr><mtd><mi>p</mi><mi>a</mi><mo>+</mo><mi>q</mi><mi>c</mi></mtd><mtd><mi>p</mi><mi>b</mi><mo>+</mo><mi>q</mi><mi>d</mi></mtd></mtr><mtr><mtd><mi>r</mi><mi>a</mi><mo>+</mo><mi>s</mi><mi>c</mi></mtd><mtd><mi>r</mi><mi>b</mi><mo>+</mo><mi>s</mi><mi>d</mi></mtd></mtr></mtable><mo>]</mo></mrow></math>
+
+<p>Notice the direction. Circuit diagrams are drawn left to right in time, but the product is written right to left, because the matrix nearest the vector acts first. A circuit that applies <var>A</var> and then <var>B</var> is the product <var>BA</var>. This is the same as function composition in code: <code>b(a(x))</code> calls <code>a</code> first even though <code>b</code> is written first.</p>
+
+<p>Unlike multiplying numbers, the order of a matrix product usually changes the answer. <var>BA</var> and <var>AB</var> are generally different matrices, just as <code>b(a(x))</code> and <code>a(b(x))</code> are generally different results. Some pairs of gates do give the same result in either order, and when they do, people say the gates <strong>commute</strong>. You’ll see a concrete non-commuting pair in the last section.</p>
+
+<h2>Gates that keep length: unitary matrices</h2>
+
+<p>Not every matrix is allowed as a gate. A qubit’s state must always be a unit vector, so its probabilities add up to 1, and so a gate must turn every unit vector into another unit vector. Here is a matrix that fails:</p>
+
+<math display="block"><mrow><mo>[</mo><mtable><mtr><mtd><mn>1</mn></mtd><mtd><mn>1</mn></mtd></mtr><mtr><mtd><mn>0</mn></mtd><mtd><mn>0</mn></mtd></mtr></mtable><mo>]</mo></mrow><mrow><mo>[</mo><mtable><mtr><mtd><mn>0.6</mn></mtd></mtr><mtr><mtd><mn>0.8</mn></mtd></mtr></mtable><mo>]</mo></mrow><mo>=</mo><mrow><mo>[</mo><mtable><mtr><mtd><mn>1.4</mn></mtd></mtr><mtr><mtd><mn>0</mn></mtd></mtr></mtable><mo>]</mo></mrow></math>
+
+<p>The output has length 1.4, which would mean a 196% chance of measuring 0. This matrix also sends |0⟩ and |1⟩ to the same output, (1, 0), so after it runs there’s no way to know which input you started with.</p>
+
+<p>Matrices that preserve the length of every vector are called <strong>unitary</strong>. With real numbers there are only two kinds of these, which you can picture on the unit circle from Module 2:</p>
+
+<ul>
+<li><strong>Rotations</strong> turn every arrow by the same angle.</li>
+<li><strong>Reflections</strong> flip every arrow across some line through the origin, like a mirror.</li>
+</ul>
+
+<p>Both move points around the circle without moving any of them off it. You can check a matrix with real entries for this property from its columns: it is unitary exactly when each column is a unit vector and the columns are orthogonal to each other (their dot product is 0). That makes sense given the column view: the columns are where |0⟩ and |1⟩ land, so they must still be unit vectors, and still perpendicular.</p>
+
+<p>A rotation by an angle φ (phi) has this matrix:</p>
+
+<math display="block"><mi>R</mi><mo>(</mo><mi>φ</mi><mo>)</mo><mo>=</mo><mrow><mo>[</mo><mtable><mtr><mtd><mi>cos</mi><mi>φ</mi></mtd><mtd><mo>−</mo><mi>sin</mi><mi>φ</mi></mtd></mtr><mtr><mtd><mi>sin</mi><mi>φ</mi></mtd><mtd><mi>cos</mi><mi>φ</mi></mtd></mtr></mtable><mo>]</mo></mrow></math>
+
+<p>Its first column (cos φ, sin φ) is where |0⟩ lands: the point at angle φ on the unit circle. Rotations come back in Module 8, where a rotation gate fixes an unequal state, and in Module 11, where Grover’s search turns out to be a sequence of small rotations.</p>
+
+<p>Every unitary gate can be undone, because a rotation can be rotated back and a reflection can be reflected again. The gate that undoes <var>M</var> is its <strong>inverse</strong>, written <var>M</var><sup>−1</sup>. For a real unitary matrix, the inverse is its <strong>transpose</strong> <var>M</var><sup>T</sup>, the same grid flipped across its diagonal so that rows become columns. Being reversible in this way is a strong requirement, and Module 4 looks at what it rules out.</p>
+
+<aside class="note">
+<p>Measurement is not a gate. It isn’t a matrix, it isn’t reversible, and it destroys the amplitudes. Everything between preparing a state and measuring it, though, is unitary.</p>
+</aside>
+
+<h2>X and H written out</h2>
+
+<p>Two gates appear in almost every circuit in this course.</p>
+
+<h3>X, the quantum NOT</h3>
+
+<math display="block"><mi>X</mi><mo>=</mo><mrow><mo>[</mo><mtable><mtr><mtd><mn>0</mn></mtd><mtd><mn>1</mn></mtd></mtr><mtr><mtd><mn>1</mn></mtd><mtd><mn>0</mn></mtd></mtr></mtable><mo>]</mo></mrow><mspace width="2em"/><mi>X</mi><mrow><mo stretchy="false">|</mo><mn>0</mn><mo stretchy="false">⟩</mo></mrow><mo>=</mo><mrow><mo stretchy="false">|</mo><mn>1</mn><mo stretchy="false">⟩</mo></mrow><mo>,</mo><mspace width="1em"/><mi>X</mi><mrow><mo stretchy="false">|</mo><mn>1</mn><mo stretchy="false">⟩</mo></mrow><mo>=</mo><mrow><mo stretchy="false">|</mo><mn>0</mn><mo stretchy="false">⟩</mo></mrow></math>
+
+<p>On |0⟩ and |1⟩ it behaves like a classical NOT gate. On a superposition α|0⟩ + β|1⟩ it swaps the two amplitudes, as in the worked example earlier. Geometrically, it reflects the unit circle across the diagonal line at 45°. Applying X twice gives back the original state, so X is its own inverse.</p>
+
+<h3>H, the Hadamard gate</h3>
+
+<math display="block"><mi>H</mi><mo>=</mo><mfrac><mn>1</mn><msqrt><mn>2</mn></msqrt></mfrac><mrow><mo>[</mo><mtable><mtr><mtd><mn>1</mn></mtd><mtd><mn>1</mn></mtd></mtr><mtr><mtd><mn>1</mn></mtd><mtd><mo>−</mo><mn>1</mn></mtd></mtr></mtable><mo>]</mo></mrow><mspace width="2em"/><mi>H</mi><mrow><mo stretchy="false">|</mo><mn>0</mn><mo stretchy="false">⟩</mo></mrow><mo>=</mo><mrow><mo stretchy="false">|</mo><mo form="prefix">+</mo><mo stretchy="false">⟩</mo></mrow><mo>,</mo><mspace width="1em"/><mi>H</mi><mrow><mo stretchy="false">|</mo><mn>1</mn><mo stretchy="false">⟩</mo></mrow><mo>=</mo><mrow><mo stretchy="false">|</mo><mo form="prefix">−</mo><mo stretchy="false">⟩</mo></mrow></math>
+
+<p>The <strong>Hadamard gate</strong>, named after the mathematician Jacques Hadamard, is the standard way to create an even superposition. Its columns are |+⟩ and |−⟩ from Module 2, so it sends |0⟩ to |+⟩ and |1⟩ to |−⟩. Each column is a unit vector, and their dot product is ½ − ½ = 0, so H is unitary.</p>
+
+<p>Geometrically, H reflects the unit circle across the line at 22.5°, halfway between |0⟩ and |+⟩. A reflection undone by itself means H is also its own inverse. It sends |+⟩ back to |0⟩ and |−⟩ back to |1⟩:</p>
+
+<math display="block"><mi>H</mi><mrow><mo stretchy="false">|</mo><mo form="prefix">+</mo><mo stretchy="false">⟩</mo></mrow><mo>=</mo><mfrac><mn>1</mn><msqrt><mn>2</mn></msqrt></mfrac><mrow><mo>[</mo><mtable><mtr><mtd><mn>1</mn></mtd><mtd><mn>1</mn></mtd></mtr><mtr><mtd><mn>1</mn></mtd><mtd><mo>−</mo><mn>1</mn></mtd></mtr></mtable><mo>]</mo></mrow><mrow><mo>[</mo><mtable><mtr><mtd><mfrac><mn>1</mn><msqrt><mn>2</mn></msqrt></mfrac></mtd></mtr><mtr><mtd><mfrac><mn>1</mn><msqrt><mn>2</mn></msqrt></mfrac></mtd></mtr></mtable><mo>]</mo></mrow><mo>=</mo><mrow><mo>[</mo><mtable><mtr><mtd><mfrac><mn>1</mn><mn>2</mn></mfrac><mo>+</mo><mfrac><mn>1</mn><mn>2</mn></mfrac></mtd></mtr><mtr><mtd><mfrac><mn>1</mn><mn>2</mn></mfrac><mo>−</mo><mfrac><mn>1</mn><mn>2</mn></mfrac></mtd></mtr></mtable><mo>]</mo></mrow><mo>=</mo><mrow><mo>[</mo><mtable><mtr><mtd><mn>1</mn></mtd></mtr><mtr><mtd><mn>0</mn></mtd></mtr></mtable><mo>]</mo></mrow><mo>=</mo><mrow><mo stretchy="false">|</mo><mn>0</mn><mo stretchy="false">⟩</mo></mrow></math>
+
+<p>This settles the question from Module 2. |+⟩ and |−⟩ give identical measurement statistics, but one Hadamard gate turns them into |0⟩ and |1⟩, which a measurement tells apart every time. In the calculation above, the second component came out as ½ − ½: the two contributions to the amplitude of |1⟩ cancelled. Module 6 runs this in Qiskit and looks at the cancellation closely.</p>
+
+<h3>Order matters: HX and XH</h3>
+
+<p>Here are the two orders of X and H, multiplied out:</p>
+
+<math display="block"><mi>H</mi><mi>X</mi><mo>=</mo><mfrac><mn>1</mn><msqrt><mn>2</mn></msqrt></mfrac><mrow><mo>[</mo><mtable><mtr><mtd><mn>1</mn></mtd><mtd><mn>1</mn></mtd></mtr><mtr><mtd><mo>−</mo><mn>1</mn></mtd><mtd><mn>1</mn></mtd></mtr></mtable><mo>]</mo></mrow><mspace width="2em"/><mi>X</mi><mi>H</mi><mo>=</mo><mfrac><mn>1</mn><msqrt><mn>2</mn></msqrt></mfrac><mrow><mo>[</mo><mtable><mtr><mtd><mn>1</mn></mtd><mtd><mo>−</mo><mn>1</mn></mtd></mtr><mtr><mtd><mn>1</mn></mtd><mtd><mn>1</mn></mtd></mtr></mtable><mo>]</mo></mrow></math>
+
+<p>They differ. Read from the first columns: running X then H (the product <var>HX</var>) sends |0⟩ to |−⟩, since X makes |1⟩ and H turns that into |−⟩. Running H then X (the product <var>XH</var>) sends |0⟩ to |+⟩, since H makes |+⟩ and swapping its two equal amplitudes changes nothing. Both products are rotations by 45°, in opposite directions.</p>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>Without multiplying anything out, write the matrix of a gate that sends |0⟩ to |1⟩ and |1⟩ to −|0⟩. Is it unitary? What does it do to the unit circle?</li>
+<li>Compute <var>H</var>(0.6, 0.8). Check that the result still has length 1.</li>
+<li>A circuit applies H, then X, then H to |0⟩. Write the product of matrices in the right order and find the final state. What would you measure?</li>
+<li>Why can’t a gate send both |+⟩ and |−⟩ to |0⟩? Give two reasons, one using length and one using reversibility.</li>
+<li>Exported circuit code sometimes contains a 2 × 2 array like <code>[[0.7071, 0.7071], [0.7071, -0.7071]]</code>. Which gate is it, and how can you tell from the columns alone?</li>
+</ol>
+
+<h2>Exercises</h2>
+<ol class="exercises">
+<li><p><strong>Set up a project.</strong> Install <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a>, a Python package and project manager, then create a project for this course’s exercises and add numpy, the standard Python library for arrays and matrices:</p>
+<pre><code>uv init quantum-lab
+cd quantum-lab
+uv add numpy</code></pre>
+<p>uv downloads a suitable Python if you don’t have one and keeps the project’s packages separate from the rest of your system. Module 6 adds Qiskit to the same project. Run any script in the folder with <code>uv run python <var>file</var>.py</code>.</p></li>
+<li><p><strong>Apply gates.</strong> Save this as <code>gates.py</code>. In numpy, <code>@</code> is matrix multiplication; <code>*</code> would multiply entries one by one, which is a different operation.</p>
+<pre><code>import numpy as np
+
+ket0 = np.array([1, 0])
+ket1 = np.array([0, 1])
+
+X = np.array([[0, 1],
+              [1, 0]])
+H = np.array([[1, 1],
+              [1, -1]]) / np.sqrt(2)
+
+plus = H @ ket0
+minus = H @ ket1
+print("H|0> =", plus)
+print("H|1> =", minus)
+print("H|+> =", H @ plus)
+print("H|-> =", H @ minus)
+print("HX =\n", H @ X)
+print("XH =\n", X @ H)
+print("length of H|1>:", np.linalg.norm(minus))</code></pre>
+<p>Running <code>uv run python gates.py</code> should print:</p>
+<pre><code>H|0> = [0.70710678 0.70710678]
+H|1> = [ 0.70710678 -0.70710678]
+H|+> = [1. 0.]
+H|-> = [0. 1.]
+HX =
+ [[ 0.70710678  0.70710678]
+ [-0.70710678  0.70710678]]
+XH =
+ [[ 0.70710678 -0.70710678]
+ [ 0.70710678  0.70710678]]
+length of H|1>: 0.9999999999999999</code></pre>
+<p>The last line isn’t exactly 1 because of floating-point rounding. When comparing results in code, use <code>np.allclose</code> instead of <code>==</code>.</p></li>
+<li><p><strong>Test for unitarity.</strong> Write a function <code>is_unitary(M)</code> that returns <code>np.allclose(M.T @ M, np.eye(2))</code>. (<code>M.T</code> is the transpose and <code>np.eye(2)</code> is the identity matrix, which leaves every vector unchanged.) Check that X, H and a rotation matrix built with <code>np.cos</code> and <code>np.sin</code> pass, and that <code>[[1, 1], [0, 0]]</code> fails. Apply each one to (0.6, 0.8) and print the length of the result: you should see 1.0 for the unitary ones and 1.4 for the other.</p></li>
+<li><p><strong>Undo a gate.</strong> Print <code>H @ H</code> and <code>X @ X</code>. Both should be the identity matrix; numpy may print <code>-0.</code> for some zeros, which is still zero. Then find a pair of gates from this module whose product depends on order and a pair whose product doesn’t.</p></li>
+</ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://www.3blue1brown.com/lessons/linear-transformations">Linear transformations and matrices</a> and <a href="https://www.3blue1brown.com/lessons/matrix-multiplication">Matrix multiplication as composition</a> (3Blue1Brown, <cite>Essence of Linear Algebra</cite>). Animated versions of the column view and of why products are read right to left.</li>
+<li><a href="https://quantum.country/qcvc">Quantum computing for the very curious</a> (Andy Matuschak and Michael Nielsen). Its sections on the NOT and Hadamard gates and on unitary matrices cover this module with spaced-repetition review.</li>
+<li><a href="https://numpy.org/doc/stable/user/absolute_beginners.html">NumPy: the absolute basics for beginners</a> (NumPy documentation). Arrays, shapes and the <code>@</code> operator.</li>
+<li><a href="https://docs.astral.sh/uv/guides/projects/">Working on projects</a> (uv documentation). How uv projects, dependencies and <code>uv run</code> work.</li>
+</ul>
+<p class="search-terms">Search terms: <span>matrix vector multiplication</span>, <span>unitary matrix</span>, <span>orthogonal matrix rotation reflection</span>, <span>Hadamard gate</span>, <span>matrix multiplication not commutative</span></p>
+
+</main>
+</body>
+</html>

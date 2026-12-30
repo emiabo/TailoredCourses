@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en" data-fonts="source">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Counting steps · Where Quantum Speedups Come From</title>
+<link rel="stylesheet" href="../reader/reader.css">
+<link rel="stylesheet" href="course.css">
+<script src="../reader/reader.js"></script>
+<script src="course-map.js" defer></script>
+<script src="course.js" defer></script>
+</head>
+<body data-module="counting-steps">
+<nav class="course-map" aria-label="Course progress"></nav>
+<main class="module">
+<h1><span class="num">1</span> Counting steps</h1>
+
+<p>“A quantum computer is faster” only means something once you say faster at what, and by how much as the problem grows. This module gives you the vocabulary computer scientists use for that, so that when Part 3 says Grover’s search takes about √N steps and Shor’s algorithm is exponentially faster than the best known classical method, you can tell what each claim is worth.</p>
+
+<h2>Counting operations instead of seconds</h2>
+
+<p>Timing a program with a stopwatch tells you about one program on one machine with one input. Run it on a faster CPU and the seconds change; rewrite the inner loop in C and they change again. None of that tells you whether the method itself is any good.</p>
+
+<p>So instead of seconds, count the basic operations an algorithm performs: comparisons, additions, lookups, calls to some function. Then ask how that count changes as the input gets bigger. The input size is usually written <var>N</var>.</p>
+
+<p>Take the phone-book question. You have <var>N</var> names and want one person’s entry.</p>
+
+<ul>
+<li><strong>Shuffled book.</strong> Nothing about one entry tells you where another is, so you check entries one at a time. If you’re unlucky, the name you want is the last one: <var>N</var> checks. On average you get it about halfway through, after <var>N</var>/2. Either way, doubling the book doubles the work. This is <strong>linear search</strong>.</li>
+<li><strong>Sorted book.</strong> Open it in the middle. The name you want is either on that page, before it, or after it, so one check throws away half the book. Repeat on the remaining half. After <var>k</var> checks, <var>N</var>/2<sup><var>k</var></sup> entries are left, and you’re done when that reaches 1. This is <strong>binary search</strong>.</li>
+</ul>
+
+<p>How many halvings does it take to get from <var>N</var> down to 1? That number is the <strong>base-2 logarithm</strong> of <var>N</var>, written log₂ <var>N</var>. It answers “2 to what power gives <var>N</var>?”, so it undoes the powers of two you already know. Since 2<sup>20</sup> = 1,048,576, a million-entry sorted book needs about 20 checks. Doubling it to two million adds exactly one more check, because one extra halving gets you back to a million.</p>
+
+<table>
+<thead><tr><th>Entries <var>N</var></th><th>Linear search, worst case</th><th>Binary search, worst case</th></tr></thead>
+<tbody>
+<tr><td>1,000</td><td>1,000</td><td>10</td></tr>
+<tr><td>1,000,000</td><td>1,000,000</td><td>20</td></tr>
+<tr><td>2,000,000</td><td>2,000,000</td><td>21</td></tr>
+<tr><td>1,000,000,000</td><td>1,000,000,000</td><td>30</td></tr>
+</tbody>
+</table>
+
+<p>The table is the important part. At small sizes the two methods are close enough that a slow implementation of binary search might lose to a fast linear one. As <var>N</var> grows, no constant-factor tuning can save linear search, because the gap itself keeps growing.</p>
+
+<h2>O(N), O(log N), O(√N) and O(2ⁿ)</h2>
+
+<p><strong>Big O notation</strong> is shorthand for “grows like”. Saying linear search is <em>O</em>(<var>N</var>), read “order <var>N</var>”, means its operation count grows in proportion to <var>N</var> once <var>N</var> is large. Two simplifications make this useful:</p>
+
+<ul>
+<li><strong>Constant factors are dropped.</strong> An algorithm that does 3<var>N</var> + 7 operations is <em>O</em>(<var>N</var>). The 3 depends on the machine and the code; the <var>N</var> is a property of the method.</li>
+<li><strong>Only the fastest-growing term is kept.</strong> <var>N</var>² + 100<var>N</var> is <em>O</em>(<var>N</var>²), because for large <var>N</var> the <var>N</var>² term swamps the rest.</li>
+</ul>
+
+<p>Strictly, big O is an upper bound: “at most proportional to”. In everyday use people treat it as “grows like”, and that reading is fine for this course. Unless someone says otherwise, it describes the worst case.</p>
+
+<p>These are the growth rates you’ll meet in this course, from slowest-growing to fastest:</p>
+
+<table>
+<thead><tr><th>Growth</th><th>Example</th><th>Steps when <var>N</var> = 1,000,000</th></tr></thead>
+<tbody>
+<tr><td><em>O</em>(log <var>N</var>)</td><td>Binary search in a sorted list</td><td>20</td></tr>
+<tr><td><em>O</em>(√<var>N</var>)</td><td>Grover’s quantum search over unsorted data (Module 11)</td><td>1,000</td></tr>
+<tr><td><em>O</em>(<var>N</var>)</td><td>Linear search; reading the input once</td><td>1,000,000</td></tr>
+<tr><td><em>O</em>(<var>N</var>²)</td><td>Comparing every item with every other item</td><td>1,000,000,000,000</td></tr>
+<tr><td><em>O</em>(2<sup><var>N</var></sup>)</td><td>Trying every subset of the items</td><td>A number with about 301,000 digits</td></tr>
+</tbody>
+</table>
+
+<p>The square root sits between logarithmic and linear. √<var>N</var> is the number that, multiplied by itself, gives <var>N</var>, so √1,000,000 = 1,000. A quadratic speedup, from <var>N</var> down to √<var>N</var>, is a real improvement, and it gets more valuable as <var>N</var> grows. It does not turn a hopeless problem into an easy one, as the next section shows.</p>
+
+<aside class="note">
+<p>Big O hides constants, and constants matter in practice. A quantum step today is far slower and more error-prone than a classical one, so an algorithm with better big O can still lose on every problem size anyone cares about. Module 14 comes back to this.</p>
+</aside>
+
+<h2>Why input size is measured in bits</h2>
+
+<p>“Input size” can be ambiguous. For a list, <var>N</var> is the number of items. For a single number, such as one you want to factor, the natural size is how many bits it takes to write it down. Write that as <var>n</var>.</p>
+
+<p>The two views are linked by the fact you already know: <var>n</var> bits can hold 2<sup><var>n</var></sup> values. So if you search through every possible <var>n</var>-bit input, <var>N</var> = 2<sup><var>n</var></sup>, and log₂ <var>N</var> = <var>n</var>.</p>
+
+<p>That changes how “fast” things look. Here is the simplest way to factor a number: try dividing it by every number up to its square root. For a number <var>M</var>, that’s about √<var>M</var> divisions, which sounds modest. But measured in bits, an <var>n</var>-bit number is around 2<sup><var>n</var></sup>, so √<var>M</var> is about 2<sup><var>n</var>/2</sup>. RSA keys use numbers with 2,048 bits, so trial division would need around 2<sup>1024</sup> divisions, a number with 309 digits.</p>
+
+<p>Computer scientists draw the line between practical and impractical here:</p>
+
+<ul>
+<li><strong>Polynomial time</strong> means the step count grows like <var>n</var>, <var>n</var>², <var>n</var>³ or some other fixed power of the input size. These are considered <em>efficient</em>, even when the power is large, because doubling the input multiplies the work by a fixed amount.</li>
+<li><strong>Exponential time</strong> means something like 2<sup><var>n</var></sup> or 2<sup><var>n</var>/2</sup>. Adding a single bit to the input doubles the work, or multiplies it by √2 ≈ 1.41 for 2<sup><var>n</var>/2</sup>. These are considered <em>infeasible</em> at scale.</li>
+</ul>
+
+<p>Better classical factoring methods than trial division exist (Module 13), but none is known to run in polynomial time. Shor’s quantum algorithm does, and that difference between exponential and polynomial is why it’s famous. Grover’s search, by contrast, turns 2<sup><var>n</var></sup> into 2<sup><var>n</var>/2</sup>: a big saving, still exponential.</p>
+
+<p>The chart below plots the four growth rates against <var>n</var>. Drag the slider to widen the range, and switch to the logarithmic scale to see the slower curves at all.</p>
+
+<figure class="widget" id="widget-growth">
+<style>
+#widget-growth .wg-controls { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; align-items: center; margin-bottom: .75rem; }
+#widget-growth .wg-controls label { margin: 0; }
+#widget-growth output { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--text); min-width: 2ch; display: inline-block; }
+#widget-growth svg { display: block; width: 100%; height: auto; }
+#widget-growth .wg-axis { stroke: var(--rule); stroke-width: 1; }
+#widget-growth .wg-tick { fill: var(--muted); font-size: 11px; font-family: var(--sans); }
+#widget-growth .wg-line { fill: none; stroke-width: 2.25; stroke-linejoin: round; }
+#widget-growth table { display: table; width: 100%; margin: .75rem 0 0; font-size: .85rem; }
+#widget-growth td, #widget-growth th { padding: .3rem .5rem .3rem 0; }
+#widget-growth td:nth-child(n+3), #widget-growth th:nth-child(n+3) { text-align: right; font-variant-numeric: tabular-nums; }
+#widget-growth .wg-key { display: inline-block; width: 1.6rem; height: 0; border-top: 2.5px solid; vertical-align: middle; margin-right: .35rem; }
+</style>
+<div class="wg-controls">
+<label for="wg-n">Input size: <output id="wg-nout">20</output> bits</label>
+<input type="range" id="wg-n" min="4" max="64" value="20">
+<label><input type="checkbox" id="wg-log"> Logarithmic scale</label>
+</div>
+<svg id="wg-chart" viewBox="0 0 600 300" role="img" aria-label="Step counts plotted against input size in bits"></svg>
+<table>
+<thead><tr><th>Growth in <var>n</var></th><th>Same in <var>N</var> = 2ⁿ</th><th>Steps at <var>n</var> = <span id="wg-nhead">20</span></th><th>At 10⁹ steps per second</th></tr></thead>
+<tbody id="wg-rows"></tbody>
+</table>
+<figcaption>Each line is a step count. At 10⁹ steps per second, roughly one simple operation per CPU clock cycle, the last column shows how long each would take.</figcaption>
+</figure>
+
+<h2>Counting queries to a black box</h2>
+
+<p>Counting every operation is hard to do exactly, and proving that <em>no</em> algorithm can do better is harder still. Quantum computing research mostly sidesteps this by counting something simpler.</p>
+
+<p>Suppose you’re given a function <var>f</var> as a <strong>black box</strong>: you can call it on any input and get the output, but you can’t read its source. Each call is a <strong>query</strong>, and the <strong>query complexity</strong> of a problem is how many queries the best algorithm needs. Everything else the algorithm does between queries is free.</p>
+
+<p>In software terms, think of <var>f</var> as a remote API with a strict rate limit. You don’t care how much local computation you do; you care how many requests you send.</p>
+
+<p>A standard example is the needle in a haystack. There are <var>N</var> possible inputs, and <var>f</var>(<var>x</var>) returns 1 for exactly one of them and 0 for the rest. Your job is to find that one input.</p>
+
+<ul>
+<li>Any classical method has to try inputs one at a time. In the worst case it needs <var>N</var> queries (or <var>N</var> − 1, since if the first <var>N</var> − 1 all return 0, the last must be the answer).</li>
+<li>Choosing inputs at random doesn’t help much: on average you still need about <var>N</var>/2.</li>
+<li>Grover’s quantum algorithm needs about 0.785 × √<var>N</var> queries, and Module 11 shows that nothing quantum can do fundamentally better.</li>
+</ul>
+
+<p>The query model is where quantum and classical algorithms are easiest to compare fairly, and where you can <em>prove</em> a gap exists. Deutsch–Jozsa (Module 10) and Grover (Module 11) are both stated in queries.</p>
+
+<p>The catch is that in a real program the black box has to be built from something. A query is only cheap if the function behind it is cheap to compute, and on a quantum computer it has to be built as a reversible circuit (Module 4). When you read a claim stated in queries, keep asking what one query costs.</p>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>Algorithm A takes 50<var>N</var> steps and algorithm B takes <var>N</var>²/2 steps. For which input sizes is B faster? Which would you choose for <var>N</var> = 1,000,000, and why does big O call A the better algorithm?</li>
+<li>A sorted list has 64 entries. What is the most checks binary search can need? How about after the list grows to 4,096 entries?</li>
+<li>A password is 40 random bits. How many guesses does brute force need in the worst case? If a method took the square root of that number, how many would it need? If each guess takes a microsecond, how long is each?</li>
+<li>A vendor says their algorithm runs in time proportional to the value of the number you give it. Is that polynomial or exponential in the size of the input? Explain using bits.</li>
+<li>Someone shows you an algorithm that finds the marked item using only 3 queries, but each query internally loops over all <var>N</var> inputs. What is wrong with comparing its query count with linear search?</li>
+</ol>
+
+<h2>Exercises</h2>
+<ol class="exercises">
+<li><p>Save this as <code>search.py</code> and run it with any Python 3. It counts checks and measures time for both searches as the list doubles.</p>
+<pre><code>import time
+
+def linear_search(items, target):
+    checks = 0
+    for item in items:
+        checks += 1
+        if item == target:
+            break
+    return checks
+
+def binary_search(items, target):
+    checks = 0
+    lo, hi = 0, len(items) - 1
+    while lo &lt;= hi:
+        checks += 1
+        mid = (lo + hi) // 2
+        if items[mid] == target:
+            break
+        if items[mid] &lt; target:
+            lo = mid + 1
+        else:
+            hi = mid - 1
+    return checks
+
+for n in [125_000, 250_000, 500_000, 1_000_000, 2_000_000]:
+    items = list(range(n))
+    target = n - 1          # worst case for linear search
+    t0 = time.perf_counter()
+    lin = linear_search(items, target)
+    t1 = time.perf_counter()
+    bin_ = binary_search(items, target)
+    t2 = time.perf_counter()
+    print(f"N={n:&gt;9,}  linear: {lin:&gt;9,} checks {1000*(t1-t0):7.2f} ms"
+          f"   binary: {bin_:&gt;2} checks {1e6*(t2-t1):6.1f} µs")</code></pre>
+<p>The check counts are exact; the times depend on your machine. One run gave:</p>
+<pre><code>N=  125,000  linear:   125,000 checks    2.62 ms   binary: 17 checks    7.5 µs
+N=  250,000  linear:   250,000 checks    5.10 ms   binary: 18 checks    3.8 µs
+N=  500,000  linear:   500,000 checks   10.64 ms   binary: 19 checks    3.1 µs
+N=1,000,000  linear: 1,000,000 checks   20.01 ms   binary: 20 checks    5.9 µs
+N=2,000,000  linear: 2,000,000 checks   40.69 ms   binary: 21 checks    5.6 µs</code></pre>
+<p>The linear times double with each row. The binary-search times are so small that timer noise dominates, which is itself a lesson: past a certain point the stopwatch can’t see the work, but the check count still can.</p></li>
+<li><p>Change the target to a random element and run the linear search a few hundred times per size. Confirm that the average number of checks is close to <var>N</var>/2, and that it still doubles when <var>N</var> doubles.</p></li>
+<li><p>Python’s standard library ships binary search in the <code>bisect</code> module. Replace <code>binary_search</code> with <code>bisect.bisect_left</code> and compare the times. The step count is the same; only the constant factor changes.</p></li>
+</ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://www.manning.com/books/grokking-algorithms-second-edition"><cite>Grokking Algorithms</cite>, second edition</a> (Aditya Y. Bhargava, Manning). An illustrated introduction; the first chapter covers binary search and big O for readers who haven’t met either.</li>
+<li><a href="https://web.stanford.edu/class/archive/cs/cs106b/cs106b.1262/lectures/07-bigo/">Big O and Asymptotic Analysis</a> (Stanford CS 106B lecture). Slides from an introductory programming course, with worked examples of counting steps in code.</li>
+<li><a href="https://quantum.cloud.ibm.com/learning/en/courses/fundamentals-of-quantum-algorithms/quantum-query-algorithms/introduction">Quantum query algorithms</a> (John Watrous, IBM Quantum Learning). A careful treatment of the query model, which you can read after Module 9.</li>
+<li><a href="https://docs.python.org/3/library/bisect.html"><code>bisect</code>: Array bisection algorithm</a> (Python documentation). Binary search as it ships in the standard library.</li>
+</ul>
+<p class="search-terms">Search terms: <span>big O notation introduction</span>, <span>polynomial vs exponential time</span>, <span>query complexity</span>, <span>trial division factoring complexity</span></p>
+
+</main>
+<script>
+(() => {
+  const root = document.getElementById("widget-growth");
+  const slider = root.querySelector("#wg-n");
+  const logBox = root.querySelector("#wg-log");
+  const svg = root.querySelector("#wg-chart");
+  const rows = root.querySelector("#wg-rows");
+  const NS = "http://www.w3.org/2000/svg";
+  const W = 600, H = 300, L = 72, R = 12, T = 12, B = 30;
+
+  // log10 of each step count, so 2^64 never overflows.
+  const curves = [
+    { name: "n", alt: "log₂ N", color: "var(--part-2)", dash: "", log10: n => Math.log10(n) },
+    { name: "n²", alt: "(log₂ N)²", color: "var(--part-1)", dash: "2 4", log10: n => 2 * Math.log10(n) },
+    { name: "2^(n/2)", alt: "√N", color: "var(--accent)", dash: "8 4", log10: n => (n / 2) * Math.LOG10E * Math.LN2 },
+    { name: "2ⁿ", alt: "N", color: "var(--part-0)", dash: "", log10: n => n * Math.LOG10E * Math.LN2 }
+  ];
+
+  const sup = d => String(d).replace(/[0-9-]/g, c => "⁰¹²³⁴⁵⁶⁷⁸⁹"["0123456789".indexOf(c)] ?? "⁻");
+  function count(l) {
+    if (l < 15) return Math.round(10 ** l).toLocaleString("en-US");
+    const e = Math.floor(l);
+    return `${(10 ** (l - e)).toFixed(1)} × 10${sup(e)}`;
+  }
+  const p2 = x => Number(x.toPrecision(2)).toLocaleString("en-US");
+  function duration(l) {
+    const s = 10 ** (l - 9);
+    if (s < 1e-6) return `${p2(s * 1e9)} ns`;
+    if (s < 1e-3) return `${p2(s * 1e6)} µs`;
+    if (s < 1) return `${p2(s * 1e3)} ms`;
+    if (s < 120) return `${p2(s)} s`;
+    if (s < 7200) return `${p2(s / 60)} minutes`;
+    if (s < 172800) return `${p2(s / 3600)} hours`;
+    const years = s / 3.156e7;
+    if (years < 2) return `${p2(s / 86400)} days`;
+    if (years < 1e6) return `${Math.round(years).toLocaleString("en-US")} years`;
+    const ages = years / 1.38e10;
+    if (ages < 1) return `${p2(years / 1e6)} million years`;
+    return ages < 1000 ? `${p2(ages)} × age of the universe` : `${count(Math.log10(ages))} × age of the universe`;
+  }
+
+  function el(name, attrs, text) {
+    const e = document.createElementNS(NS, name);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    svg.append(e);
+    return e;
+  }
+
+  function draw() {
+    const n = +slider.value, log = logBox.checked;
+    root.querySelector("#wg-nout").textContent = n;
+    root.querySelector("#wg-nhead").textContent = n;
+    svg.replaceChildren();
+    const top = Math.max(...curves.map(c => c.log10(n)));
+    const yOf = l => {
+      const f = log ? l / Math.max(top, 1) : 10 ** (l - top);
+      return T + (H - T - B) * (1 - f);
+    };
+    const xOf = k => L + (W - L - R) * (k - 1) / (n - 1);
+
+    el("line", { x1: L, y1: H - B, x2: W - R, y2: H - B, class: "wg-axis" });
+    el("line", { x1: L, y1: T, x2: L, y2: H - B, class: "wg-axis" });
+    const step = n <= 16 ? 2 : n <= 32 ? 4 : 8;
+    for (let k = step; k <= n; k += step) el("text", { x: xOf(k), y: H - B + 16, "text-anchor": "middle", class: "wg-tick" }, k);
+    el("text", { x: W - R, y: H - 4, "text-anchor": "end", class: "wg-tick" }, "bits n");
+    if (log) {
+      const decStep = Math.max(1, Math.ceil(top / 6));
+      for (let d = 0; d <= top; d += decStep) el("text", { x: L - 6, y: yOf(d) + 4, "text-anchor": "end", class: "wg-tick" }, "10" + sup(d));
+    } else {
+      el("text", { x: L - 6, y: H - B + 4, "text-anchor": "end", class: "wg-tick" }, "0");
+      el("text", { x: L - 6, y: T + 8, "text-anchor": "end", class: "wg-tick" }, count(top));
+    }
+
+    rows.replaceChildren();
+    for (const c of curves) {
+      const pts = [];
+      for (let k = 1; k <= n; k += (n > 32 ? 0.5 : 0.25)) pts.push(`${xOf(k).toFixed(1)},${yOf(c.log10(k)).toFixed(1)}`);
+      el("polyline", { points: pts.join(" "), class: "wg-line", stroke: c.color, "stroke-dasharray": c.dash });
+      const tr = document.createElement("tr");
+      const l = c.log10(n);
+      tr.innerHTML = `<td><span class="wg-key"></span></td><td></td><td></td><td></td>`;
+      const key = tr.querySelector(".wg-key");
+      key.style.borderTopColor = c.color;
+      if (c.dash) key.style.borderTopStyle = "dashed";
+      key.after(c.name);
+      tr.children[1].textContent = c.alt;
+      tr.children[2].textContent = count(l);
+      tr.children[3].textContent = duration(l);
+      rows.append(tr);
+    }
+  }
+  slider.addEventListener("input", draw);
+  logBox.addEventListener("change", draw);
+  draw();
+})();
+</script>
+</body>
+</html>

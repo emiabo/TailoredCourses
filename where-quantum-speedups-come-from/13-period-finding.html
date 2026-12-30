@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en" data-fonts="source">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Period finding: the core of Shor’s algorithm · Where Quantum Speedups Come From</title>
+<link rel="stylesheet" href="../reader/reader.css">
+<link rel="stylesheet" href="course.css">
+<script src="../reader/reader.js"></script>
+<script src="course-map.js" defer></script>
+<script src="course.js" defer></script>
+</head>
+<body data-module="period-finding">
+<nav class="course-map" aria-label="Course progress"></nav>
+<main class="module">
+<h1><span class="num">13</span> Period finding: the core of Shor’s algorithm</h1>
+
+<p>Deutsch–Jozsa’s advantage shrinks to almost nothing once classical algorithms may guess at random, and Grover’s is quadratic. Shor’s algorithm is the famous one: it factors large numbers in polynomial time, where the best known classical method takes longer than any polynomial. This module shows where that gap comes from. A function with a hidden repeating pattern goes into superposition, and the quantum Fourier transform turns the pattern into a few sharp peaks by making every other answer cancel.</p>
+
+<h2>Turning factoring into period finding</h2>
+
+<p>RSA encryption rests on one assumption: multiplying two large primes <em>p</em> and <em>q</em> is easy, but recovering them from their product <em>N</em> = <em>p</em> · <em>q</em> is impractically slow. Peter Shor’s 1994 algorithm doesn’t attack factoring head-on. It uses an older number-theory trick that turns factoring into a different problem, finding the period of a function, and then solves that problem on a quantum computer.</p>
+
+<h3>The function</h3>
+
+<p>Pick any whole number <em>a</em> between 1 and <em>N</em> and look at the powers of <em>a</em>, keeping only the remainder after dividing by <em>N</em> (Python’s <code>%</code> operator, or “mod <em>N</em>”):</p>
+
+<math display="block"><mi>f</mi><mo>(</mo><mi>x</mi><mo>)</mo><mo>=</mo><msup><mi>a</mi><mi>x</mi></msup><mspace width="0.3em"/><mo lspace="0.3em">mod</mo><mspace width="0.3em"/><mi>N</mi></math>
+
+<p>With <em>N</em> = 15 and <em>a</em> = 7:</p>
+
+<table>
+<thead><tr><th><em>x</em></th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th></tr></thead>
+<tbody><tr><td>7<sup><em>x</em></sup> mod 15</td><td>1</td><td>7</td><td>4</td><td>13</td><td>1</td><td>7</td><td>4</td><td>13</td><td>1</td></tr></tbody>
+</table>
+
+<p>The values repeat every 4 steps. Once some power lands on 1, multiplying by 7 again starts the cycle over. The length of the cycle is the <strong>period</strong> <em>r</em>, also called the <strong>order</strong> of <em>a</em> modulo <em>N</em>: the smallest <em>r</em> &gt; 0 with <em>a</em><sup><em>r</em></sup> mod <em>N</em> = 1. Such an <em>r</em> always exists as long as <em>a</em> and <em>N</em> share no factor.</p>
+
+<h3>From the period to the factors</h3>
+
+<p>Suppose <em>r</em> is even. Then <em>a</em><sup><em>r</em></sup> − 1 is a multiple of <em>N</em> (that is what “<em>a</em><sup><em>r</em></sup> mod <em>N</em> = 1” means), and it factors as a difference of squares:</p>
+
+<math display="block"><msup><mi>a</mi><mi>r</mi></msup><mo>−</mo><mn>1</mn><mo>=</mo><mo>(</mo><msup><mi>a</mi><mrow><mi>r</mi><mo>/</mo><mn>2</mn></mrow></msup><mo>−</mo><mn>1</mn><mo>)</mo><mo>(</mo><msup><mi>a</mi><mrow><mi>r</mi><mo>/</mo><mn>2</mn></mrow></msup><mo>+</mo><mn>1</mn><mo>)</mo></math>
+
+<p><em>N</em> divides the product. Unless one bracket is itself a multiple of <em>N</em>, the primes <em>p</em> and <em>q</em> must be split between the two brackets, and the <strong>greatest common divisor</strong> (gcd) of each bracket with <em>N</em> reveals a factor. For <em>a</em> = 7, <em>r</em> = 4: 7<sup>2</sup> = 49, so the brackets are 48 and 50. gcd(48, 15) = 3 and gcd(50, 15) = 5.</p>
+
+<pre><code>from math import gcd
+
+N = 15
+a = 7
+
+# The hard part, done by brute force: the smallest r &gt; 0 with a**r % N == 1.
+r = 1
+while pow(a, r, N) != 1:
+    r += 1
+print("powers:", [pow(a, x, N) for x in range(8)])
+print("period r =", r)
+
+if r % 2 == 0 and pow(a, r // 2, N) != N - 1:
+    half = pow(a, r // 2, N)
+    print("factors:", gcd(half - 1, N), gcd(half + 1, N))
+else:
+    print("unlucky choice of a; pick another")</code></pre>
+
+<pre><code>powers: [1, 7, 4, 13, 1, 7, 4, 13]
+period r = 4
+factors: 3 5</code></pre>
+
+<p>The test <code>pow(a, r // 2, N) != N - 1</code> rules out the case where the second bracket is a multiple of <em>N</em>. If <em>r</em> is odd or that test fails, you pick a different <em>a</em> and try again. For a random <em>a</em>, the chance of success is at least 1/2, so a handful of tries is enough.</p>
+
+<p>Every step except one is fast on an ordinary computer. Euclid’s algorithm computes a gcd in a number of steps proportional to the number of digits. Python’s three-argument <code>pow</code> computes <em>a</em><sup><em>x</em></sup> mod <em>N</em> by repeated squaring, also polynomial in the number of bits <em>n</em> of <em>N</em>. The slow step is the <code>while</code> loop. The period can be almost as large as <em>N</em>, which is about 2<sup><em>n</em></sup>, so stepping through powers one at a time is exponential in <em>n</em> (Module 1). No classical method is known that finds periods like this efficiently. That loop is the one piece Shor’s algorithm replaces.</p>
+
+<h2>The quantum Fourier transform as a frequency detector</h2>
+
+<h3>Setting up a periodic state</h3>
+
+<p>The circuit uses two registers. The first, with <em>t</em> qubits, will hold inputs <em>x</em>. The second holds values of <em>f</em>. The first three steps follow the recipe from Module 9:</p>
+
+<ol>
+<li>Apply H to every qubit of the first register, putting all inputs from 0 to 2<sup><em>t</em></sup> − 1 into equal superposition.</li>
+<li>Compute <em>f</em>(<em>x</em>) into the second register with the spare-register pattern from Module 4: |<em>x</em>⟩|<em>y</em>⟩ → |<em>x</em>⟩|<em>y</em> ⊕ <em>f</em>(<em>x</em>)⟩. The circuit for this step, <strong>modular exponentiation</strong>, is built from many controlled multiplications, and it accounts for nearly all of the algorithm’s gates.</li>
+<li>Imagine measuring the second register. Say it shows 4. The first register is left holding only the inputs whose <em>f</em>-value is 4: <em>x</em> = 2, 6, 10, 14, …, all with equal amplitudes. That is a <strong>comb</strong> of equally spaced values, spaced exactly <em>r</em> apart, starting at an unknown offset.</li>
+</ol>
+
+<p>(The real algorithm doesn’t need to measure the second register; the math comes out the same without it. Imagining the measurement just makes the state easier to picture.)</p>
+
+<p>The period is now written into the state, but you can’t read it directly. Measuring the first register returns one random tooth of the comb, such as 10, which says nothing about the spacing. Running again gives a different offset entirely, because the second register will show a different value. You need an operation that converts “spacing <em>r</em>” into something a single measurement reveals.</p>
+
+<h3>The transform</h3>
+
+<p>The <strong>quantum Fourier transform</strong> (QFT) on <em>t</em> qubits does that. Write <em>M</em> = 2<sup><em>t</em></sup> and let ω = e<sup>2π<em>i</em>/<em>M</em></sup>, the first <em>M</em>th root of unity from Module 12. The QFT sends each basis state |<em>x</em>⟩ to an equal spread over every output |<em>k</em>⟩, with phases that turn at a rate set by <em>x</em>:</p>
+
+<math display="block"><mrow><mo>|</mo><mi>x</mi><mo>⟩</mo></mrow><mspace width="0.4em"/><mo>↦</mo><mspace width="0.4em"/><mfrac><mn>1</mn><msqrt><mi>M</mi></msqrt></mfrac><munderover><mo>∑</mo><mrow><mi>k</mi><mo>=</mo><mn>0</mn></mrow><mrow><mi>M</mi><mo>−</mo><mn>1</mn></mrow></munderover><msup><mi>ω</mi><mrow><mi>x</mi><mi>k</mi></mrow></msup><mrow><mo>|</mo><mi>k</mi><mo>⟩</mo></mrow></math>
+
+<p>The ∑ means “add up these terms for <em>k</em> = 0, 1, …, <em>M</em> − 1”. Input 0 gets phase 1 on every output, so the QFT of |0⟩ is the plain equal superposition, the same thing H on every qubit produces. Input 1 gets phases 1, ω, ω<sup>2</sup>, … that walk once around the circle as <em>k</em> grows. Input 2 walks around twice, and so on. Like every gate, the QFT is a unitary matrix (Module 3): <em>M</em> rows and <em>M</em> columns, with ω<sup><em>xk</em></sup>/√<em>M</em> in row <em>k</em>, column <em>x</em>.</p>
+
+<p>If you have used a fast Fourier transform (FFT), for example in an audio spectrum analyzer, this is the same transform. A signal that repeats every <em>r</em> samples shows up in the spectrum as spikes at frequencies that are multiples of <em>M</em>/<em>r</em>. The QFT does the same thing to the list of amplitudes. There are two differences. The QFT runs in about <em>t</em><sup>2</sup> gates (H gates and controlled phase gates), where the FFT needs about <em>M</em> log <em>M</em> = <em>t</em> · 2<sup><em>t</em></sup> arithmetic operations. And you don’t get the spectrum back as a list, only one sample from it per run. For period finding, one sample is enough.</p>
+
+<p>Qiskit provides the transform as <code>QFTGate</code> in <code>qiskit.circuit.library</code>, using exactly the formula above. Some texts apply its inverse at this point, which reverses the direction the phases turn. For reading off a period that makes no difference to the probabilities.</p>
+
+<h2>Interference of roots of unity</h2>
+
+<p>Apply the QFT to the comb. The comb has <em>m</em> teeth at <em>x</em><sub>0</sub>, <em>x</em><sub>0</sub> + <em>r</em>, <em>x</em><sub>0</sub> + 2<em>r</em>, …, each with amplitude 1/√<em>m</em>. Each tooth sends a contribution to every output <em>k</em>, and those contributions add. Collecting everything that lands on one output <em>k</em>:</p>
+
+<math display="block"><mtext>amplitude of </mtext><mrow><mo>|</mo><mi>k</mi><mo>⟩</mo></mrow><mo>=</mo><mfrac><mn>1</mn><msqrt><mrow><mi>m</mi><mi>M</mi></mrow></msqrt></mfrac><mspace width="0.2em"/><msup><mi>ω</mi><mrow><msub><mi>x</mi><mn>0</mn></msub><mi>k</mi></mrow></msup><mspace width="0.2em"/><munderover><mo>∑</mo><mrow><mi>j</mi><mo>=</mo><mn>0</mn></mrow><mrow><mi>m</mi><mo>−</mo><mn>1</mn></mrow></munderover><msup><mrow><mo>(</mo><msup><mi>ω</mi><mrow><mi>r</mi><mi>k</mi></mrow></msup><mo>)</mo></mrow><mi>j</mi></msup></math>
+
+<p>Two things happen in this expression.</p>
+
+<ul>
+<li><strong>The offset falls out.</strong> The unknown starting point <em>x</em><sub>0</sub> only appears in ω<sup><em>x</em><sub>0</sub><em>k</em></sup>, which is a single unit-circle number multiplying the whole amplitude. It changes the amplitude’s phase but not its magnitude, so it has no effect on the probabilities. Every run of the algorithm starts from a different random comb, and the probabilities after the QFT are the same regardless.</li>
+<li><strong>The sum is the roots-of-unity sum from Module 12.</strong> It adds the powers of a single unit-circle number, ω<sup><em>rk</em></sup>. If <em>rk</em> is a multiple of <em>M</em>, every term is exactly 1, they all point the same way, and the amplitude is large. Otherwise the terms are spread around the circle and mostly cancel. So the probability ends up concentrated on outputs <em>k</em> close to multiples of <em>M</em>/<em>r</em>.</li>
+</ul>
+
+<p>When <em>r</em> divides <em>M</em> exactly, the cancellation is perfect. Four qubits (<em>M</em> = 16) and a comb with period 4 starting at 1:</p>
+
+<pre><code>from qiskit import QuantumCircuit
+from qiskit.circuit.library import QFTGate
+from qiskit.quantum_info import Statevector
+
+def peaks(n, offset, r):
+    """Equal superposition of offset, offset + r, offset + 2r, ... on n qubits, then a QFT."""
+    xs = range(offset, 2**n, r)
+    amps = [0.0] * 2**n
+    for x in xs:
+        amps[x] = 1 / len(xs) ** 0.5
+    qc = QuantumCircuit(n)
+    qc.initialize(amps, range(n))
+    qc.append(QFTGate(n), range(n))
+    probs = Statevector(qc).probabilities()
+    return {k: round(float(p), 3) for k, p in enumerate(probs) if p &gt; 0.01}
+
+print("n=4, r=4:", peaks(4, 1, 4))
+print("n=5, r=3:", peaks(5, 2, 3))</code></pre>
+
+<pre><code>n=4, r=4: {0: 0.25, 4: 0.25, 8: 0.25, 12: 0.25}
+n=5, r=3: {0: 0.313, 9: 0.014, 10: 0.07, 11: 0.225, 12: 0.011, 20: 0.011, 21: 0.225, 22: 0.07, 23: 0.014}</code></pre>
+
+<p>With period 4 in 16 slots, the only possible outcomes are 0, 4, 8 and 12, the multiples of 16/4. Every other output got contributions that cancelled exactly. With period 3 in 32 slots, the ideal peaks would sit at 32/3 ≈ 10.67 and 21.33, between whole numbers, so the probability gathers on the nearest outputs (11 and 21) and leaks a little onto their neighbors.</p>
+
+<figure>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem; font-family: var(--sans); font-size: 0.88rem;">
+<div><p style="margin: 0 0 0.3rem; color: var(--muted);">Before the QFT</p>
+<svg viewBox="0 0 320 132" role="img" aria-label="Probabilities before the QFT: equal bars at 2, 5, 8, through 29">
+<line x1="0" y1="110" x2="320" y2="110" stroke="var(--rule)" stroke-width="1"/>
+<rect x="21.0" y="80.3" width="8.0" height="29.7" fill="var(--accent)"/>
+<rect x="51.0" y="80.3" width="8.0" height="29.7" fill="var(--accent)"/>
+<rect x="81.0" y="80.3" width="8.0" height="29.7" fill="var(--accent)"/>
+<rect x="111.0" y="80.3" width="8.0" height="29.7" fill="var(--accent)"/>
+<rect x="141.0" y="80.3" width="8.0" height="29.7" fill="var(--accent)"/>
+<rect x="171.0" y="80.3" width="8.0" height="29.7" fill="var(--accent)"/>
+<rect x="201.0" y="80.3" width="8.0" height="29.7" fill="var(--accent)"/>
+<rect x="231.0" y="80.3" width="8.0" height="29.7" fill="var(--accent)"/>
+<rect x="261.0" y="80.3" width="8.0" height="29.7" fill="var(--accent)"/>
+<rect x="291.0" y="80.3" width="8.0" height="29.7" fill="var(--accent)"/>
+<text x="5.0" y="123" font-size="9" text-anchor="middle" fill="var(--muted)">0</text>
+<text x="45.0" y="123" font-size="9" text-anchor="middle" fill="var(--muted)">4</text>
+<text x="85.0" y="123" font-size="9" text-anchor="middle" fill="var(--muted)">8</text>
+<text x="125.0" y="123" font-size="9" text-anchor="middle" fill="var(--muted)">12</text>
+<text x="165.0" y="123" font-size="9" text-anchor="middle" fill="var(--muted)">16</text>
+<text x="205.0" y="123" font-size="9" text-anchor="middle" fill="var(--muted)">20</text>
+<text x="245.0" y="123" font-size="9" text-anchor="middle" fill="var(--muted)">24</text>
+<text x="285.0" y="123" font-size="9" text-anchor="middle" fill="var(--muted)">28</text>
+</svg>
+</div>
+<div><p style="margin: 0 0 0.3rem; color: var(--muted);">After the QFT</p>
+<svg viewBox="0 0 320 132" role="img" aria-label="Probabilities after the QFT: tall bars at 0, 11 and 21, small bars beside them">
+<line x1="0" y1="110" x2="320" y2="110" stroke="var(--rule)" stroke-width="1"/>
+<rect x="1.0" y="17.1" width="8.0" height="92.9" fill="var(--accent)"/>
+<rect x="11.0" y="109.6" width="8.0" height="0.4" fill="var(--accent)"/>
+<rect x="21.0" y="109.6" width="8.0" height="0.4" fill="var(--accent)"/>
+<rect x="31.0" y="109.5" width="8.0" height="0.5" fill="var(--accent)"/>
+<rect x="41.0" y="109.5" width="8.0" height="0.5" fill="var(--accent)"/>
+<rect x="51.0" y="109.4" width="8.0" height="0.6" fill="var(--accent)"/>
+<rect x="61.0" y="109.2" width="8.0" height="0.8" fill="var(--accent)"/>
+<rect x="71.0" y="108.9" width="8.0" height="1.1" fill="var(--accent)"/>
+<rect x="81.0" y="108.1" width="8.0" height="1.9" fill="var(--accent)"/>
+<rect x="91.0" y="106.0" width="8.0" height="4.0" fill="var(--accent)"/>
+<rect x="101.0" y="89.2" width="8.0" height="20.8" fill="var(--accent)"/>
+<rect x="111.0" y="43.2" width="8.0" height="66.8" fill="var(--accent)"/>
+<rect x="121.0" y="106.8" width="8.0" height="3.2" fill="var(--accent)"/>
+<rect x="131.0" y="109.3" width="8.0" height="0.7" fill="var(--accent)"/>
+<rect x="141.0" y="109.8" width="8.0" height="0.2" fill="var(--accent)"/>
+<rect x="181.0" y="109.8" width="8.0" height="0.2" fill="var(--accent)"/>
+<rect x="191.0" y="109.3" width="8.0" height="0.7" fill="var(--accent)"/>
+<rect x="201.0" y="106.8" width="8.0" height="3.2" fill="var(--accent)"/>
+<rect x="211.0" y="43.2" width="8.0" height="66.8" fill="var(--accent)"/>
+<rect x="221.0" y="89.2" width="8.0" height="20.8" fill="var(--accent)"/>
+<rect x="231.0" y="106.0" width="8.0" height="4.0" fill="var(--accent)"/>
+<rect x="241.0" y="108.1" width="8.0" height="1.9" fill="var(--accent)"/>
+<rect x="251.0" y="108.9" width="8.0" height="1.1" fill="var(--accent)"/>
+<rect x="261.0" y="109.2" width="8.0" height="0.8" fill="var(--accent)"/>
+<rect x="271.0" y="109.4" width="8.0" height="0.6" fill="var(--accent)"/>
+<rect x="281.0" y="109.5" width="8.0" height="0.5" fill="var(--accent)"/>
+<rect x="291.0" y="109.5" width="8.0" height="0.5" fill="var(--accent)"/>
+<rect x="301.0" y="109.6" width="8.0" height="0.4" fill="var(--accent)"/>
+<rect x="311.0" y="109.6" width="8.0" height="0.4" fill="var(--accent)"/>
+<text x="5.0" y="123" font-size="9" text-anchor="middle" fill="var(--muted)">0</text>
+<text x="45.0" y="123" font-size="9" text-anchor="middle" fill="var(--muted)">4</text>
+<text x="85.0" y="123" font-size="9" text-anchor="middle" fill="var(--muted)">8</text>
+<text x="125.0" y="123" font-size="9" text-anchor="middle" fill="var(--muted)">12</text>
+<text x="165.0" y="123" font-size="9" text-anchor="middle" fill="var(--muted)">16</text>
+<text x="205.0" y="123" font-size="9" text-anchor="middle" fill="var(--muted)">20</text>
+<text x="245.0" y="123" font-size="9" text-anchor="middle" fill="var(--muted)">24</text>
+<text x="285.0" y="123" font-size="9" text-anchor="middle" fill="var(--muted)">28</text>
+</svg>
+</div>
+</div>
+<figcaption>Probabilities over the 32 outputs of a five-qubit register. Before the QFT, a comb with period 3 starting at 2 reveals nothing in one measurement. After the QFT, most of the probability sits near multiples of 32/3, wherever the offset was.</figcaption>
+</figure>
+
+<h3>From a peak to the period</h3>
+
+<p>A measurement returns some <em>k</em> close to <em>j</em> · <em>M</em>/<em>r</em> for a random whole number <em>j</em>. Divide by <em>M</em>, and <em>k</em>/<em>M</em> is close to the fraction <em>j</em>/<em>r</em>. You know that <em>r</em> is smaller than <em>N</em>, so you look for the simplest fraction near <em>k</em>/<em>M</em> whose denominator is below <em>N</em>. The classical tool for this is the <strong>continued fraction algorithm</strong>, and Python’s <code>fractions</code> module implements it as <code>Fraction.limit_denominator</code>. For the period-3 example, a measured 11 gives 11/32 = 0.34375, and <code>Fraction(11, 32).limit_denominator(15)</code> returns 1/3, so the period guess is 3.</p>
+
+<h3>The whole algorithm for N = 15</h3>
+
+<p>The program below runs every step on the simulator. Its one shortcut is in the oracle. A real circuit would build modular exponentiation out of gates. This program writes the oracle out as a 256 × 256 permutation matrix, filled in by computing 7<sup><em>x</em></sup> mod 15 classically for every <em>x</em>. That uses the very loop the algorithm is supposed to avoid, so treat it as a stand-in for the circuit, not a way to factor anything. The bit layout follows Module 5: qubits 0–3 hold <em>x</em> and qubits 4–7 hold <em>y</em>, so a basis state’s index is <em>x</em> + 16<em>y</em>.</p>
+
+<pre><code>from fractions import Fraction
+
+import numpy as np
+from qiskit import QuantumCircuit
+from qiskit.circuit.library import QFTGate
+from qiskit.primitives import StatevectorSampler
+
+N, a = 15, 7
+n = 4  # qubits in each register
+
+# Oracle |x&gt;|y&gt; -&gt; |x&gt;|y XOR a^x mod N&gt;, written out as a permutation matrix.
+# Qubits 0-3 hold x and qubits 4-7 hold y, so a basis index is x + 16*y.
+size = 2 ** (2 * n)
+oracle = np.zeros((size, size))
+for x in range(2**n):
+    for y in range(2**n):
+        oracle[x + 2**n * (y ^ pow(a, x, N)), x + 2**n * y] = 1
+
+qc = QuantumCircuit(2 * n, n)
+qc.h(range(n))                         # superpose every x
+qc.unitary(oracle, range(2 * n))       # compute a^x mod N into y
+qc.append(QFTGate(n), range(n))        # interfere
+qc.measure(range(n), range(n))         # measure x only
+
+counts = StatevectorSampler().run([qc], shots=1000).result()[0].data.c.get_counts()
+print(counts)
+
+for bits in sorted(counts):
+    k = int(bits, 2)
+    guess = Fraction(k, 2**n).limit_denominator(N)
+    print(f"{bits} -&gt; k = {k:2}, k/16 = {guess}, period guess {guess.denominator}")</code></pre>
+
+<p>One run gave the following. Your counts will differ a little, since the sampler draws random shots:</p>
+
+<pre><code>{'0000': 248, '1000': 281, '1100': 251, '0100': 220}
+0000 -&gt; k =  0, k/16 = 0, period guess 1
+0100 -&gt; k =  4, k/16 = 1/4, period guess 4
+1000 -&gt; k =  8, k/16 = 1/2, period guess 2
+1100 -&gt; k = 12, k/16 = 3/4, period guess 4</code></pre>
+
+<p>Because Qiskit prints qubit 0 on the right, <code>int(bits, 2)</code> reads a register’s bitstring directly as its value. About half the shots (<em>k</em> = 4 or 12) give the right period immediately. <em>k</em> = 8 gives 1/2, the reduced form of 2/4: the random <em>j</em> shared a factor with <em>r</em>, so the guess 2 fails the check 7<sup>2</sup> mod 15 = 1, and you run again. <em>k</em> = 0 carries no information. Checking a guess is cheap, so a few runs are enough. Real implementations also combine guesses from several runs, for example by taking the least common multiple of the denominators.</p>
+
+<h2>Comparing with the best classical methods</h2>
+
+<p>Count costs in terms of <em>n</em>, the number of bits in <em>N</em>, as Module 1 recommends. For a 2048-bit RSA key, <em>n</em> = 2048.</p>
+
+<ul>
+<li><strong>Shor’s algorithm</strong> needs a number of gates that grows roughly like <em>n</em><sup>3</sup> with schoolbook arithmetic. That is <strong>polynomial</strong> in <em>n</em>. Doubling the key size multiplies the work by about 8.</li>
+<li><strong>The general number field sieve</strong> (GNFS), the fastest known classical factoring method for large numbers, takes time roughly exp(1.92 · (ln <em>N</em>)<sup>1/3</sup> · (ln ln <em>N</em>)<sup>2/3</sup>). That is <strong>sub-exponential</strong>: much faster than trying every divisor, but faster-growing than any polynomial. By that formula, going from 1024 to 2048 bits multiplies the work by roughly a billion.</li>
+</ul>
+
+<p>A gap like this, polynomial against something that grows faster than any polynomial, is called <strong>superpolynomial</strong>. People often call it “exponential” for short. One caveat matters for Module 14: nobody has proved that factoring is hard for classical computers. If someone found a fast classical factoring algorithm tomorrow, the gap would disappear. Shor’s advantage is a comparison with the best classical method known.</p>
+
+<p>Better engineering changes the constants, not the shape of the curve. In February 2020, a team factored the 829-bit challenge number RSA-250 with the open-source CADO-NFS software in about 2,700 CPU core-years. In September 2026, two groups ported CADO-NFS to GPUs with the help of AI coding agents and set new records within sixteen days of each other: RSA-260 (862 bits), and then RSA-896 (896 bits, about 30 GPU-years over 10 days on up to 2,048 GPUs). Those are large practical improvements. Plugging 896 and 2048 bits into the GNFS formula above still puts RSA-2048 at around 10<sup>10</sup> times the work of RSA-896.</p>
+
+<p>On the quantum side, published estimates of the hardware needed to break RSA-2048 have fallen quickly. All of them assume physical error rates around 0.1% and full error correction (Side module S1):</p>
+
+<ul>
+<li>Gidney and Ekerå (2019): about 20 million noisy physical qubits, running for 8 hours.</li>
+<li>Gidney (May 2025): fewer than a million noisy qubits, running for less than a week.</li>
+<li>Webster et al. (February 2026): fewer than 100,000 physical qubits, using a different family of error-correcting codes.</li>
+</ul>
+
+<p>For comparison, today’s largest chips have physical qubit counts in the hundreds to a few thousand, and none yet runs error-corrected computations at anything near this scale.</p>
+
+<h2>Reading the Wikipedia article</h2>
+
+<p>The <a href="https://en.wikipedia.org/wiki/Shor%27s_algorithm">Wikipedia article on Shor’s algorithm</a> describes the same algorithm in slightly different language. This list connects its terms to this module:</p>
+
+<ul>
+<li><strong>Classical reduction</strong> is the factoring-to-period step from the first section, including the checks for even <em>r</em> and the gcds.</li>
+<li><strong>Order</strong> and the <strong>order-finding subroutine</strong> mean the period <em>r</em> and the quantum circuit that finds it.</li>
+<li><strong>Quantum phase estimation</strong> is a second way of describing the same circuit. Take the operation “multiply the second register by <em>a</em>, mod <em>N</em>”. Some special states are left unchanged by it except for a phase, a rotation by e<sup>2π<em>i</em> <em>j</em>/<em>r</em></sup>. These are its <strong>eigenvectors</strong>, and the phase is the <strong>eigenvalue</strong>. Phase estimation reads such a phase out with a QFT. It produces the same peaks at <em>j</em> · 2<sup><em>t</em></sup>/<em>r</em> that the comb picture gives.</li>
+<li><strong>Choosing the size of the first register</strong>: the article uses <em>t</em> = 2<em>n</em> qubits. More qubits make the peaks narrower, and 2<em>n</em> is enough for continued fractions to always recover <em>j</em>/<em>r</em> from the best outcome.</li>
+<li><strong>Continued-fraction algorithm</strong> is what <code>limit_denominator</code> does.</li>
+<li><strong>The bottleneck</strong> is modular exponentiation, the oracle this module’s program cheated on. Resource estimates like the ones above are mostly counts of the Toffoli gates (Module 4) it needs.</li>
+<li><strong>Discrete logarithms</strong>: a variant of the same period-finding idea also breaks the discrete-logarithm problem, which is what elliptic-curve cryptography relies on.</li>
+</ul>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>For <em>N</em> = 21, find the period of <em>a</em> = 2 by hand (list the powers of 2 mod 21), then use it to find the factors. Which values of <em>a</em> between 2 and 20 would you reject before running anything, and why?</li>
+<li>A comb with period 5 sits in a register of 6 qubits (<em>M</em> = 64). Near which outputs do you expect peaks after the QFT, and would they be exact or spread out? What changes if the comb starts at a different offset?</li>
+<li>A run for some <em>N</em> below 100, with <em>t</em> = 14 counting qubits, returns <em>k</em> = 5461. What fraction does <em>k</em>/2<sup>14</sup> approximate, and what period does that suggest? What would you do if checking that period failed?</li>
+<li>Explain in your own words why measuring the first register right after the oracle, without a QFT, is useless, even though the period is written into the state at that point.</li>
+<li>A news article says “quantum computers try all possible factors at once.” Using the steps of this module, explain what actually happens to the possible inputs and why the answer comes out.</li>
+<li>Doubling the key length multiplies Shor’s work by about 8. What does that mean for defenders choosing key sizes against a quantum attacker, compared with a classical one?</li>
+</ol>
+
+<h2>Exercises</h2>
+<ol class="exercises">
+<li><p>Run the classical script above for <em>N</em> = 15 with every <em>a</em> from 2 to 14, and for <em>N</em> = 21 and <em>N</em> = 35 with a few choices each. Add a gcd check so that an <em>a</em> sharing a factor with <em>N</em> is reported straight away (it gives a factor without any period finding). Note which values of <em>a</em> fail because <em>r</em> is odd or because <em>a</em><sup><em>r</em>/2</sup> mod <em>N</em> = <em>N</em> − 1.</p></li>
+<li><p>Use the <code>peaks</code> function to try several periods and register sizes: <em>r</em> = 2, 4 and 8 in 4 qubits, then <em>r</em> = 3, 5 and 6 in 5 and 6 qubits. Confirm that the peaks are exact when <em>r</em> divides 2<sup><em>t</em></sup> and get sharper as you add qubits when it doesn’t. Change the offset and check that the probabilities don’t move.</p></li>
+<li><p>Change the full simulation to <em>a</em> = 2, 4, 11 and 13 for <em>N</em> = 15 and predict the peaks from each period before running. Then try <em>N</em> = 21 with <em>a</em> = 2, using <code>t, n = 6, 5</code> (6 counting qubits, 5 value qubits; the oracle matrix becomes 2048 × 2048). The period is 6, which doesn’t divide 64, so some outcomes give wrong denominators such as 17. Find the most frequent correct guesses (2 and 3) and show that their least common multiple recovers <em>r</em> = 6. Explain why 6 counting qubits fall short of the 2<em>n</em> = 10 that the Wikipedia article recommends.</p></li>
+</ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://en.wikipedia.org/wiki/Shor%27s_algorithm">Shor’s algorithm</a> (Wikipedia). The phase-estimation version of the algorithm, with the register-size and continued-fraction details this module skips.</li>
+<li><a href="https://scottaaronson.blog/?p=208">Shor, I’ll do it</a> (Scott Aaronson, Shtetl-Optimized, 2007). A widely read plain-language explanation of period finding, using clocks instead of formulas.</li>
+<li><a href="https://quantum.cloud.ibm.com/learning/en/courses/fundamentals-of-quantum-algorithms/phase-estimation-and-factoring/introduction">Phase estimation and factoring</a> (John Watrous, IBM Quantum Learning). A rigorous lesson that builds phase estimation and the QFT circuit gate by gate, with Qiskit code.</li>
+<li><a href="https://arxiv.org/abs/2505.15917">How to factor 2048 bit RSA integers with less than a million noisy qubits</a> (Craig Gidney, 2025). The resource estimate cited above; the introduction and the comparison with the 2019 estimate are readable without the details.</li>
+<li><a href="https://arxiv.org/abs/quant-ph/9508027">Polynomial-Time Algorithms for Prime Factorization and Discrete Logarithms on a Quantum Computer</a> (Peter Shor, 1995). The original paper, if you want to see how the argument was first made.</li>
+</ul>
+<p class="search-terms">Search terms: <span>order finding modular exponentiation</span>, <span>quantum phase estimation Shor</span>, <span>continued fractions period recovery</span>, <span>general number field sieve complexity</span>, <span>RSA-2048 quantum resource estimate</span></p>
+
+</main>
+</body>
+</html>

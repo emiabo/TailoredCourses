@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en" data-fonts="source">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bell states · Where Quantum Speedups Come From</title>
+<link rel="stylesheet" href="../reader/reader.css">
+<link rel="stylesheet" href="course.css">
+<script src="../reader/reader.js"></script>
+<script src="course-map.js" defer></script>
+<script src="course.js" defer></script>
+</head>
+<body data-module="bell-states">
+<nav class="course-map" aria-label="Course progress"></nav>
+<main class="module">
+<h1><span class="num">7</span> Bell states</h1>
+
+<p>A Bell state is the smallest example of entanglement, where two qubits share one state that can’t be described as two separate ones. Every algorithm in Part 3 passes through states like this. A quantum computer that never entangles its qubits can be simulated cheaply on an ordinary computer, so entanglement is a precondition for any speedup.</p>
+
+<p>This module uses Qiskit’s bit order from Module 5: in a ket like <span class="ket">|01⟩</span>, the rightmost bit is qubit 0.</p>
+
+<h2>The Bell circuit, step by step</h2>
+
+<p>An early level in circuit puzzle games such as Quantum Odyssey gives you two qubits that start as <span class="ket">|00⟩</span>, plus one H gate, one X gate and one CNOT. The goal is a state where the outcomes 00 and 11 each show an amplitude of about 0.71 and the outcomes 01 and 10 show nothing. In ket notation, the target is</p>
+
+<math display="block">
+  <mfrac><mn>1</mn><msqrt><mn>2</mn></msqrt></mfrac>
+  <mo>(</mo><mo>|</mo><mn>00</mn><mo>⟩</mo><mo>+</mo><mo>|</mo><mn>11</mn><mo>⟩</mo><mo>)</mo>
+</math>
+
+<p>The amplitude 1/√2 ≈ 0.71 gives each of the two outcomes a probability of 1/2, which is why the game shows 0.71 and not 0.5. The solution uses two of the three gates: H on qubit 0, then a CNOT with qubit 0 as the control and qubit 1 as the target.</p>
+
+<h3>Step 1: H on qubit 0</h3>
+
+<p>H turns <span class="ket">|0⟩</span> into an equal superposition and leaves qubit 1 alone. Writing qubit 1 on the left and qubit 0 on the right:</p>
+
+<math display="block">
+  <mo>|</mo><mn>0</mn><mo>⟩</mo><mo>⊗</mo>
+  <mfrac><mrow><mo>|</mo><mn>0</mn><mo>⟩</mo><mo>+</mo><mo>|</mo><mn>1</mn><mo>⟩</mo></mrow><msqrt><mn>2</mn></msqrt></mfrac>
+  <mo>=</mo>
+  <mfrac><mn>1</mn><msqrt><mn>2</mn></msqrt></mfrac>
+  <mo>(</mo><mo>|</mo><mn>00</mn><mo>⟩</mo><mo>+</mo><mo>|</mo><mn>01</mn><mo>⟩</mo><mo>)</mo>
+</math>
+
+<p>This is still a product state: qubit 1 is definitely 0 and qubit 0 is 50/50. Measuring would give 00 or 01.</p>
+
+<h3>Step 2: CNOT from qubit 0 to qubit 1</h3>
+
+<p>A gate is a matrix, and matrix multiplication distributes over addition, so a gate acts on each term of a superposition separately and keeps its amplitude. CNOT flips the target only when the control is 1:</p>
+
+<ul>
+<li><span class="ket">|00⟩</span>: the control (qubit 0, on the right) is 0, so nothing changes.</li>
+<li><span class="ket">|01⟩</span>: the control is 1, so qubit 1 flips and the term becomes <span class="ket">|11⟩</span>.</li>
+</ul>
+
+<p>The result is (|00⟩ + |11⟩)/√2, the target. Module 4 used this gate to copy a classical bit. A copy of qubit 0 here would be two separate qubits each in (|0⟩ + |1⟩)/√2, which has all four outcomes. The CNOT made a pair whose outcomes always match instead. Here is the same step as matrix arithmetic. In Qiskit’s order the basis runs <span class="ket">|00⟩</span>, <span class="ket">|01⟩</span>, <span class="ket">|10⟩</span>, <span class="ket">|11⟩</span>, and this CNOT swaps the second and fourth entries:</p>
+
+<math display="block">
+  <mrow><mo>[</mo><mtable>
+    <mtr><mtd><mn>1</mn></mtd><mtd><mn>0</mn></mtd><mtd><mn>0</mn></mtd><mtd><mn>0</mn></mtd></mtr>
+    <mtr><mtd><mn>0</mn></mtd><mtd><mn>0</mn></mtd><mtd><mn>0</mn></mtd><mtd><mn>1</mn></mtd></mtr>
+    <mtr><mtd><mn>0</mn></mtd><mtd><mn>0</mn></mtd><mtd><mn>1</mn></mtd><mtd><mn>0</mn></mtd></mtr>
+    <mtr><mtd><mn>0</mn></mtd><mtd><mn>1</mn></mtd><mtd><mn>0</mn></mtd><mtd><mn>0</mn></mtd></mtr>
+  </mtable><mo>]</mo></mrow>
+  <mfrac><mn>1</mn><msqrt><mn>2</mn></msqrt></mfrac>
+  <mrow><mo>[</mo><mtable>
+    <mtr><mtd><mn>1</mn></mtd></mtr><mtr><mtd><mn>1</mn></mtd></mtr><mtr><mtd><mn>0</mn></mtd></mtr><mtr><mtd><mn>0</mn></mtd></mtr>
+  </mtable><mo>]</mo></mrow>
+  <mo>=</mo>
+  <mfrac><mn>1</mn><msqrt><mn>2</mn></msqrt></mfrac>
+  <mrow><mo>[</mo><mtable>
+    <mtr><mtd><mn>1</mn></mtd></mtr><mtr><mtd><mn>0</mn></mtd></mtr><mtr><mtd><mn>0</mn></mtd></mtr><mtr><mtd><mn>1</mn></mtd></mtr>
+  </mtable><mo>]</mo></mrow>
+</math>
+
+<h3>Why the order matters</h3>
+
+<p>The puzzle is easy to get almost right. Each wrong arrangement below gives a valid state, just not the target:</p>
+
+<table>
+<thead><tr><th>Circuit</th><th>Final state</th><th>What lights up</th></tr></thead>
+<tbody>
+<tr><td>H on qubit 0, then CNOT 0 → 1</td><td>(|00⟩ + |11⟩)/√2</td><td>00 and 11, the target</td></tr>
+<tr><td>H on qubit 1, then CNOT 1 → 0</td><td>(|00⟩ + |11⟩)/√2</td><td>Also the target. The H goes on whichever qubit is the control.</td></tr>
+<tr><td>CNOT 0 → 1 first, then H on qubit 0</td><td>(|00⟩ + |01⟩)/√2</td><td>00 and 01. The CNOT ran while its control was still 0, so it did nothing.</td></tr>
+<tr><td>H on qubit 0, then CNOT 1 → 0</td><td>(|00⟩ + |01⟩)/√2</td><td>00 and 01. The control, qubit 1, is 0 in both terms.</td></tr>
+<tr><td>X on qubit 0, H on qubit 0, CNOT 0 → 1</td><td>(|00⟩ − |11⟩)/√2</td><td>00 and 11 with the same probabilities, but 11 has amplitude −0.71. Games often draw negative amplitudes in a different color.</td></tr>
+<tr><td>X on qubit 1, H on qubit 0, CNOT 0 → 1</td><td>(|01⟩ + |10⟩)/√2</td><td>01 and 10</td></tr>
+</tbody>
+</table>
+
+<p>The X gate isn’t needed for this goal. Its job in the level is to produce the other Bell states, covered below.</p>
+
+<h3>Reading the exported code</h3>
+
+<p>Quantum Odyssey can export a solved level as Qiskit code. The export for this level is below, with its complex-number entries such as <code>1.+0.j</code> shortened to plain integers:</p>
+
+<pre><code>from numpy import array
+from qiskit import QuantumCircuit, QuantumRegister, ClassicalRegister
+from qiskit.primitives import StatevectorSampler
+
+qc = QuantumCircuit(QuantumRegister(2), ClassicalRegister(2))
+qc.barrier()
+qc.h(0)
+qc.id(1)
+qc.barrier()
+unit = array([[1, 0, 0, 0],
+              [0, 1, 0, 0],
+              [0, 0, 0, 1],
+              [0, 0, 1, 0]])
+qubits = [0, 1]
+name = "c_0_x_1_"
+qc.unitary(unit, qubits[::-1], name)
+qc.measure(qc.qregs[0][0], qc.cregs[0][1])
+qc.measure(qc.qregs[0][1], qc.cregs[0][0])
+
+result = StatevectorSampler().run([qc], shots=1000).result()
+print(result[0].join_data().get_counts())</code></pre>
+
+<pre><code>{'00': 514, '11': 486}</code></pre>
+
+<p>Your counts will differ slightly on each run. Line by line:</p>
+
+<ul>
+<li><code>barrier()</code> draws a divider between columns of the puzzle grid. It has no effect on the state.</li>
+<li><code>id(1)</code> is the identity gate, which does nothing. The game fills empty grid cells with it.</li>
+<li>The matrix named <code>c_0_x_1_</code> (“control 0, X on 1”) is a CNOT written in the game’s own bit order, with qubit 0 on the <em>left</em>. In that order the basis runs |q0 q1⟩ = 00, 01, 10, 11, and the matrix swaps the last two rows: when qubit 0 is 1, flip qubit 1.</li>
+<li><code>qubits[::-1]</code> passes the qubits as <code>[1, 0]</code>. As Module 5 explained, <code>qc.unitary</code> treats the first qubit in its list as the rightmost bit of the matrix’s basis, so reversing the list makes Qiskit read the game’s matrix the way the game meant it.</li>
+<li>The two <code>measure</code> lines cross over: qubit 0 goes to classical bit 1, which Qiskit prints on the left. The printed counts therefore read in the game’s order. For this state it makes no difference, because 00 and 11 read the same either way.</li>
+<li><code>join_data()</code> collects every classical register into one set of counts, so you don’t need to know the register’s automatically generated name.</li>
+</ul>
+
+<p>With Qiskit’s named gates, the same circuit is two lines: <code>qc.h(0)</code> and <code>qc.cx(0, 1)</code>.</p>
+
+<h2>States that don’t split into separate qubits</h2>
+
+<p>Module 5 built two-qubit states as tensor products. Take any state of qubit 1, a|0⟩ + b|1⟩, and any state of qubit 0, c|0⟩ + d|1⟩. Their product is</p>
+
+<math display="block">
+  <mo>(</mo><mi>a</mi><mo>|</mo><mn>0</mn><mo>⟩</mo><mo>+</mo><mi>b</mi><mo>|</mo><mn>1</mn><mo>⟩</mo><mo>)</mo>
+  <mo>⊗</mo>
+  <mo>(</mo><mi>c</mi><mo>|</mo><mn>0</mn><mo>⟩</mo><mo>+</mo><mi>d</mi><mo>|</mo><mn>1</mn><mo>⟩</mo><mo>)</mo>
+  <mo>=</mo>
+  <mi>a</mi><mi>c</mi><mo>|</mo><mn>00</mn><mo>⟩</mo><mo>+</mo>
+  <mi>a</mi><mi>d</mi><mo>|</mo><mn>01</mn><mo>⟩</mo><mo>+</mo>
+  <mi>b</mi><mi>c</mi><mo>|</mo><mn>10</mn><mo>⟩</mo><mo>+</mo>
+  <mi>b</mi><mi>d</mi><mo>|</mo><mn>11</mn><mo>⟩</mo>
+</math>
+
+<p>Can the Bell state be written this way? It would need ad = 0 and bc = 0, while ac and bd are both 1/√2. If ac isn’t zero, neither a nor c is zero. If bd isn’t zero, neither b nor d is zero. But then ad isn’t zero either, which is a contradiction. No choice of single-qubit states multiplies out to the Bell state.</p>
+
+<p>A state of several qubits that can’t be written as a tensor product of single-qubit states is <strong>entangled</strong>. That is the whole definition. There is nothing extra in an entangled state, only a missing ability to factor it.</p>
+
+<h3>A quick test for two qubits</h3>
+
+<p>In the product above, the outer pair of amplitudes multiplies to ac · bd and the inner pair multiplies to ad · bc, and those are always equal. So for a two-qubit state with amplitudes α<sub>00</sub>, α<sub>01</sub>, α<sub>10</sub>, α<sub>11</sub>:</p>
+
+<math display="block">
+  <msub><mi>α</mi><mn>00</mn></msub><msub><mi>α</mi><mn>11</mn></msub>
+  <mo>=</mo>
+  <msub><mi>α</mi><mn>01</mn></msub><msub><mi>α</mi><mn>10</mn></msub>
+  <mspace width="1em"/><mtext>exactly when the state is a product</mtext>
+</math>
+
+<p>The reverse direction also holds for two qubits: if the two products are equal, the state factors. For the Bell state, the left side is 1/2 and the right side is 0, so it’s entangled. For (|00⟩ + |01⟩ + |10⟩ + |11⟩)/2, both sides are 1/4, and indeed that state is just H applied to each qubit separately.</p>
+
+<h3>The software view</h3>
+
+<p>Think of a two-qubit state as a table of joint outcomes with an amplitude on each row. A product state is the cross join of two one-column tables, one per qubit. You can store the two small tables and rebuild the big one on demand. An entangled state is a table that isn’t the cross join of anything, so you have to store every row.</p>
+
+<p>That difference is what makes quantum computers hard to simulate. n unentangled qubits need 2n amplitudes, which is O(n) memory. A general n-qubit state needs 2ⁿ amplitudes. At 16 bytes per amplitude (two 64-bit floats, for reasons Module 12 explains), 30 qubits take 16 GiB and 40 qubits take 16 TiB. Clever simulators can do better for states with limited entanglement, but no known method avoids the exponential cost for heavily entangled states in general.</p>
+
+<h2>Correlated measurements</h2>
+
+<p>Measuring both qubits of the Bell state gives 00 half the time and 11 half the time, and never 01 or 10:</p>
+
+<pre><code>from qiskit import QuantumCircuit
+from qiskit.primitives import StatevectorSampler
+
+qc = QuantumCircuit(2)
+qc.h(0)
+qc.cx(0, 1)
+qc.measure_all()
+counts = StatevectorSampler().run([qc], shots=1000).result()[0].data.meas.get_counts()
+print(counts)</code></pre>
+
+<pre><code>{'11': 507, '00': 493}</code></pre>
+
+<h3>Measuring one qubit</h3>
+
+<p>So far every measurement read all the qubits at once. You can also measure just one, and the rule for that has two parts:</p>
+
+<ol>
+<li>The probability of reading 0 on that qubit is the sum of the squared amplitudes of every term where that qubit is 0. The same goes for 1.</li>
+<li>Afterwards, the state keeps only the terms that agree with the result, scaled up so the squares add to 1 again.</li>
+</ol>
+
+<p>For the Bell state, measuring qubit 0 gives 0 with probability (1/√2)² = 1/2. If it reads 0, only the <span class="ket">|00⟩</span> term survives, and qubit 1 will certainly read 0 too. If it reads 1, the state becomes <span class="ket">|11⟩</span>. Either qubit on its own looks like a fair coin, but the two coins always agree.</p>
+
+<p>Qiskit’s <code>Statevector.measure</code> does exactly this and returns both the outcome and the state left behind:</p>
+
+<pre><code>from qiskit.quantum_info import Statevector
+
+qc = QuantumCircuit(2)
+qc.h(0)
+qc.cx(0, 1)
+outcome, after = Statevector(qc).measure([0])
+print(outcome, after)</code></pre>
+
+<pre><code>1 Statevector([0.+0.j, 0.+0.j, 0.+0.j, 1.+0.j],
+            dims=(2, 2))</code></pre>
+
+<h3>Is this just two glued coins?</h3>
+
+<p>Two coins glued so they always land the same way would produce the same 00/11 statistics. Quantum mechanics calls that a <strong>classical mixture</strong>: half the time the pair is definitely <span class="ket">|00⟩</span>, half the time definitely <span class="ket">|11⟩</span>, and you don’t know which. The difference shows up when you transform the qubits before measuring.</p>
+
+<p>Apply H to both qubits of the Bell state. Working through the algebra, the four terms that appear combine so that the 01 and 10 terms cancel:</p>
+
+<math display="block">
+  <mo>(</mo><mi>H</mi><mo>⊗</mo><mi>H</mi><mo>)</mo>
+  <mfrac><mrow><mo>|</mo><mn>00</mn><mo>⟩</mo><mo>+</mo><mo>|</mo><mn>11</mn><mo>⟩</mo></mrow><msqrt><mn>2</mn></msqrt></mfrac>
+  <mo>=</mo>
+  <mfrac><mrow><mo>|</mo><mn>00</mn><mo>⟩</mo><mo>+</mo><mo>|</mo><mn>11</mn><mo>⟩</mo></mrow><msqrt><mn>2</mn></msqrt></mfrac>
+</math>
+
+<p>The qubits are still perfectly correlated. For the glued coins, H on both turns <span class="ket">|00⟩</span> into an equal spread over all four outcomes, and <span class="ket">|11⟩</span> into another equal spread with some signs flipped. Either way the four outcomes come out 1/4 each, and the correlation is gone. A Bell pair stays correlated however you rotate both qubits together. A mixture doesn’t.</p>
+
+<p>You can make a mixture in Qiskit by letting a third qubit “record” qubit 0 with a CNOT. Nobody ever looks at the record, but its existence is enough to destroy the interference:</p>
+
+<pre><code>qc = QuantumCircuit(2)
+qc.h(0)
+qc.cx(0, 1)
+qc.h([0, 1])
+qc.measure_all()
+print(StatevectorSampler().run([qc], shots=1000).result()[0].data.meas.get_counts())
+
+qc = QuantumCircuit(3, 2)
+qc.h(0)
+qc.cx(0, 1)
+qc.cx(0, 2)      # qubit 2 keeps a record of qubit 0
+qc.h([0, 1])
+qc.measure([0, 1], [0, 1])
+print(StatevectorSampler().run([qc], shots=1000).result()[0].data.c.get_counts())</code></pre>
+
+<pre><code>{'11': 507, '00': 493}
+{'11': 244, '01': 256, '10': 272, '00': 228}</code></pre>
+
+<p>Stray interactions with a qubit’s physical surroundings act like that recording qubit, which is why real hardware loses entanglement over time. The optional module on noise and error correction picks this up.</p>
+
+<aside class="note">
+<p>This comparison doesn’t rule out every classical explanation. A cleverer pair of coins could carry instructions for both kinds of measurement. In 1964 John Bell showed that once measurements at in-between angles are included, no set of pre-agreed instructions can match the correlations quantum mechanics predicts. Experiments confirmed the quantum predictions, and the 2022 Nobel Prize in Physics went to Alain Aspect, John Clauser and Anton Zeilinger for that work.</p>
+</aside>
+
+<h2>The four Bell states</h2>
+
+<p>Running the same H-then-CNOT circuit on each of the four basis states gives four different entangled states. Together they are called the <strong>Bell states</strong>:</p>
+
+<table>
+<thead><tr><th>Input</th><th>How to prepare it</th><th>Output</th><th>Name</th></tr></thead>
+<tbody>
+<tr><td>|00⟩</td><td>nothing</td><td>(|00⟩ + |11⟩)/√2</td><td>Φ⁺ (“phi plus”)</td></tr>
+<tr><td>|01⟩</td><td>X on qubit 0</td><td>(|00⟩ − |11⟩)/√2</td><td>Φ⁻</td></tr>
+<tr><td>|10⟩</td><td>X on qubit 1</td><td>(|01⟩ + |10⟩)/√2</td><td>Ψ⁺ (“psi plus”)</td></tr>
+<tr><td>|11⟩</td><td>X on both</td><td>(|10⟩ − |01⟩)/√2</td><td>Ψ⁻, up to an overall sign</td></tr>
+</tbody>
+</table>
+
+<p>Ψ⁻ is usually written (|01⟩ − |10⟩)/√2, and the circuit produces −1 times that. Multiplying a whole state by −1 never changes any measurement, because every probability is a square. Physicists treat the two as the same state.</p>
+
+<p>The four Bell states are unit vectors, and the dot product of any two of them is 0. That makes them a basis for two qubits, just as <span class="ket">|00⟩</span>, <span class="ket">|01⟩</span>, <span class="ket">|10⟩</span> and <span class="ket">|11⟩</span> are. Because gates are reversible (Module 4), running the circuit backwards, CNOT and then H, sends each Bell state back to a different basis state. Measuring afterwards tells you which Bell state you had. This is called a <strong>Bell measurement</strong>, and quantum teleportation and superdense coding are built on it.</p>
+
+<p>A gate on just one qubit can also move between Bell states. Z on qubit 0 flips the sign of every term where qubit 0 is 1, turning Φ⁺ into Φ⁻. X on qubit 0 flips its bit in every term, turning Φ⁺ into Ψ⁺. A single local gate changes the shared state.</p>
+
+<h2>Why entanglement can’t send messages</h2>
+
+<p>That last fact can sound like a communication channel. Suppose Alice keeps qubit 0 and Bob takes qubit 1 far away. Alice chooses whether to apply X or Z to her qubit, and the joint state changes between Bell states. Can Bob detect the change?</p>
+
+<p>Bob can only measure his own qubit. His chance of reading 0 is the sum of the squared amplitudes of every term where qubit 1 is 0. Check the table: for each of the four Bell states that sum is 1/2. Whatever Alice does, Bob sees a fair coin.</p>
+
+<pre><code>for gate in ["id", "x", "z", "h"]:
+    qc = QuantumCircuit(2)
+    qc.h(0)
+    qc.cx(0, 1)
+    getattr(qc, gate)(0)                     # Alice acts on qubit 0 only
+    print(gate, Statevector(qc).probabilities([1]))   # Bob's odds for qubit 1</code></pre>
+
+<pre><code>id [0.5 0.5]
+x [0.5 0.5]
+z [0.5 0.5]
+h [0.5 0.5]</code></pre>
+
+<p>The same holds if Alice measures. Bob’s results are still 50/50 from where he stands. The correlation only shows up when the two of them compare their lists of results, and comparing lists needs an ordinary channel such as a network connection. This is the <strong>no-signaling</strong> principle, and it holds for any operation applied to one side alone. Teleportation follows the rule too: it uses up a Bell pair and also sends two ordinary bits, and the receiver can’t recover the state until those bits arrive.</p>
+
+<p>For messaging purposes, a shared Bell pair acts like two servers that were handed identical random tapes before they parted: their outputs are correlated, but neither can use the tape to tell the other anything. The difference from shared randomness only appears in the statistics across different measurement choices, which is Bell’s result above.</p>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>Starting from <span class="ket">|00⟩</span>, a circuit applies H to qubit 1, then a CNOT with qubit 1 as control and qubit 0 as target. Write the state after each gate. Which Bell state do you end with?</li>
+<li>Use the two-qubit product test to decide whether (|00⟩ + |01⟩ + |10⟩ − |11⟩)/2 is entangled.</li>
+<li>A puzzle already has H on qubit 0 and a CNOT from qubit 0 to qubit 1 in place, and the output shows 01 and 10 lit at 0.71 each. Find two different places the X gate could have gone to produce that result, and explain each.</li>
+<li>Someone proposes signaling across a distance by choosing whether or not to measure their half of a Bell pair, since measuring “instantly sets” the far qubit. Describe what the receiver sees in each case, and why it carries no message.</li>
+<li>A laptop can track 1,000 unentangled qubits easily but not 50 heavily entangled ones. Estimate the memory for 50 qubits at 16 bytes per amplitude, and explain where the difference comes from.</li>
+<li>You prepare Φ⁺, apply H to both qubits and measure, expecting only 00 and 11. On real hardware you see all four outcomes about equally often. Using the recording-qubit example, explain what could have happened between preparation and measurement.</li>
+</ol>
+
+<h2>Exercises</h2>
+<ol class="exercises">
+<li><p>In your <code>quantum-lab</code> project, build the Bell circuit with <code>qc.h(0)</code> and <code>qc.cx(0, 1)</code>. Print <code>Statevector(qc)</code>, then add <code>measure_all()</code> and sample 1,000 shots. You should see amplitudes of about 0.707 on the first and last entries, and counts near 500 for 00 and 11 with none for 01 or 10.</p></li>
+<li><p>Prepare all four Bell states by adding X gates before the circuit, as in the table. Print each statevector and find the overall minus sign in the |11⟩ case. Then write a small function that takes the four amplitudes and applies the product test. It should report all four Bell states as entangled, and report the state from H on both qubits as a product.</p></li>
+<li><p>Reproduce the glued-coins comparison: Bell state then H on both, versus the version with a recording qubit. Then move the recording CNOT so it copies qubit 1 instead of qubit 0, and check whether the result changes.</p></li>
+<li><p>Play Alice and Bob. After preparing Φ⁺, apply different gates to qubit 0 and print <code>Statevector(qc).probabilities([1])</code> each time. Then call <code>Statevector(qc).measure([0])</code> in a loop ten times and print both the outcome and the remaining state. Qubit 1 should match qubit 0 every time, and qubit 0 alone should look random.</p></li>
+<li><p>If you play a circuit puzzle game that exports Qiskit code, run the export for a level you solved and rewrite it with named gates (<code>cx</code>, <code>ch</code> and so on) in place of <code>qc.unitary</code>. Check that both versions give the same <code>Statevector</code>, keeping the bit order in mind.</p></li>
+</ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://quantum.cloud.ibm.com/learning/en/courses/basics-of-quantum-information/entanglement-in-action/introduction">Entanglement in action</a> (John Watrous, IBM Quantum Learning). Teleportation, superdense coding and the CHSH game worked out carefully, with a Qiskit companion notebook.</li>
+<li><a href="https://quantum.country/teleportation">How quantum teleportation works</a> (Andy Matuschak and Michael Nielsen, Quantum Country). An essay with built-in review questions that uses Bell states to move a qubit’s state, and shows why the classical bits are needed.</li>
+<li><a href="https://www.nobelprize.org/prizes/physics/2022/popular-information/">The Nobel Prize in Physics 2022: popular science background</a> (NobelPrize.org). A non-technical account of Bell’s inequality and the experiments that tested it.</li>
+<li><a href="https://quantum.cloud.ibm.com/docs/en/api/qiskit/qiskit.quantum_info.Statevector">Statevector</a> (Qiskit documentation). Reference for <code>measure</code>, <code>probabilities</code> and the other methods used here.</li>
+</ul>
+<p class="search-terms">Search terms: <span>Bell states</span>, <span>CHSH inequality</span>, <span>no-signaling theorem</span>, <span>superdense coding</span>, <span>Schmidt decomposition</span></p>
+
+</main>
+</body>
+</html>

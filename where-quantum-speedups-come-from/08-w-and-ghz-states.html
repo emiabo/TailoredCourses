@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en" data-fonts="source">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>W and GHZ states · Where Quantum Speedups Come From</title>
+<link rel="stylesheet" href="../reader/reader.css">
+<link rel="stylesheet" href="course.css">
+<script src="../reader/reader.js"></script>
+<script src="course-map.js" defer></script>
+<script src="course.js" defer></script>
+</head>
+<body data-module="w-ghz-states">
+<nav class="course-map" aria-label="Course progress"></nav>
+<main class="module">
+<h1><span class="num">8</span> W and GHZ states</h1>
+
+<p>Three qubits can be entangled in two different ways, and the GHZ and W states are the standard example of each. Reading a W-state circuit is also good practice with controlled gates, which the oracles in Part 3 are built from.</p>
+
+<p>Bitstrings use Qiskit’s order, so <span class="ket">|100⟩</span> means qubit 2 is 1 and qubits 1 and 0 are 0.</p>
+
+<h2>GHZ: Bell with three qubits</h2>
+
+<p>Extend the Bell circuit with a second CNOT from qubit 0 to qubit 2:</p>
+
+<pre><code>from qiskit import QuantumCircuit
+
+ghz = QuantumCircuit(3)
+ghz.h(0)
+ghz.cx(0, 1)
+ghz.cx(0, 2)
+print(ghz.draw("text"))</code></pre>
+
+<pre><code>     ┌───┐
+q_0: ┤ H ├──■────■──
+     └───┘┌─┴─┐  │
+q_1: ─────┤ X ├──┼──
+          └───┘┌─┴─┐
+q_2: ──────────┤ X ├
+               └───┘</code></pre>
+
+<p>Each gate acts on each term separately, just as in Module 7:</p>
+
+<table>
+<thead><tr><th>After</th><th>State</th></tr></thead>
+<tbody>
+<tr><td>H on qubit 0</td><td>(|000⟩ + |001⟩)/√2</td></tr>
+<tr><td>CNOT 0 → 1</td><td>(|000⟩ + |011⟩)/√2</td></tr>
+<tr><td>CNOT 0 → 2</td><td>(|000⟩ + |111⟩)/√2</td></tr>
+</tbody>
+</table>
+
+<p>The result, (|000⟩ + |111⟩)/√2, is the <strong>GHZ state</strong>, named after Daniel Greenberger, Michael Horne and Anton Zeilinger. One more CNOT per qubit extends it to any number of qubits: all zeros or all ones, each with probability 1/2. Measuring any one qubit tells you the value of all the others.</p>
+
+<h2>The W state</h2>
+
+<p>The <strong>W state</strong> spreads a single 1 across the qubits instead:</p>
+
+<math display="block">
+  <mfrac><mn>1</mn><msqrt><mn>3</mn></msqrt></mfrac>
+  <mo>(</mo><mo>|</mo><mn>001</mn><mo>⟩</mo><mo>+</mo><mo>|</mo><mn>010</mn><mo>⟩</mo><mo>+</mo><mo>|</mo><mn>100</mn><mo>⟩</mo><mo>)</mo>
+</math>
+
+<p>Exactly one of the three qubits is 1, and each is equally likely to be the one. The amplitude is 1/√3 ≈ 0.577, so each outcome has probability 1/3.</p>
+
+<h3>Controlled-H and Toffoli in an exported circuit</h3>
+
+<p>Quantum Odyssey has a level built around the W state, and its Qiskit export is a good reading exercise. Here it is with the identity gates and barriers removed and the complex entries shortened, as in Module 7:</p>
+
+<pre><code>from numpy import array
+from qiskit import QuantumCircuit, QuantumRegister, ClassicalRegister
+from qiskit.quantum_info import Statevector
+from qiskit.primitives import StatevectorSampler
+
+qc = QuantumCircuit(QuantumRegister(3), ClassicalRegister(3))
+qc.h(2)
+qc.x(2)
+unit = array([[1, 0, 0, 0],
+              [0, 1, 0, 0],
+              [0, 0, 0.70710679, 0.70710679],
+              [0, 0, 0.70710679, -0.70710679]])
+qubits = [2, 1]
+name = "c_2_h_1_"
+qc.unitary(unit, qubits[::-1], name)
+qc.x(2)
+qc.x(1)
+qc.x(2)
+unit = array([[1, 0, 0, 0, 0, 0, 0, 0],
+              [0, 1, 0, 0, 0, 0, 0, 0],
+              [0, 0, 1, 0, 0, 0, 0, 0],
+              [0, 0, 0, 1, 0, 0, 0, 0],
+              [0, 0, 0, 0, 1, 0, 0, 0],
+              [0, 0, 0, 0, 0, 1, 0, 0],
+              [0, 0, 0, 0, 0, 0, 0, 1],
+              [0, 0, 0, 0, 0, 0, 1, 0]])
+qubits = [1, 2, 0]
+name = "c_1_2_x_0_"
+qc.unitary(unit, qubits[::-1], name)
+qc.x(1)
+qc.x(2)
+qc.measure(qc.qregs[0][0], qc.cregs[0][2])
+qc.measure(qc.qregs[0][1], qc.cregs[0][1])
+qc.measure(qc.qregs[0][2], qc.cregs[0][0])</code></pre>
+
+<p>The two matrices follow the same pattern as the CNOT in Module 7: each is written in the game’s order, with the first-listed qubit as the leftmost bit, and <code>qubits[::-1]</code> makes Qiskit read it that way.</p>
+
+<ul>
+<li><code>c_2_h_1_</code> is a <strong>controlled-H</strong>, with qubit 2 as the control and qubit 1 as the target. The top-left 2×2 block, used when the control is 0, is the identity. The bottom-right block, used when the control is 1, is H, with 0.70710679 standing in for 1/√2.</li>
+<li><code>c_1_2_x_0_</code> is the 8×8 identity with its last two rows swapped. It flips qubit 0 only when qubits 1 and 2 are both 1, which makes it a Toffoli gate (Module 4).</li>
+</ul>
+
+<p>Qiskit has named versions of both: <code>ch(control, target)</code> and <code>ccx(control1, control2, target)</code>. The same circuit, without measurements, reads:</p>
+
+<pre><code>w_game = QuantumCircuit(3)
+w_game.h(2)
+w_game.x(2)
+w_game.ch(2, 1)
+w_game.x(2)
+w_game.x([1, 2])
+w_game.ccx(1, 2, 0)
+w_game.x([1, 2])
+print(w_game.draw("text"))</code></pre>
+
+<pre><code>                              ┌───┐
+q_0: ─────────────────────────┤ X ├─────
+               ┌───┐┌───┐     └─┬─┘┌───┐
+q_1: ──────────┤ H ├┤ X ├───────■──┤ X ├
+     ┌───┐┌───┐└─┬─┘├───┤┌───┐  │  ├───┤
+q_2: ┤ H ├┤ X ├──■──┤ X ├┤ X ├──■──┤ X ├
+     └───┘└───┘     └───┘└───┘     └───┘</code></pre>
+
+<h3>Tracing the state</h3>
+
+<p>Follow the state one step at a time. Each row applies the gate to every term:</p>
+
+<table>
+<thead><tr><th>Step</th><th>Gate</th><th>State</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>H on qubit 2</td><td>(1/√2)|000⟩ + (1/√2)|100⟩</td></tr>
+<tr><td>2</td><td>X on qubit 2</td><td>(1/√2)|100⟩ + (1/√2)|000⟩, the same state with its terms swapped</td></tr>
+<tr><td>3</td><td>controlled-H, 2 → 1</td><td>(1/√2)|000⟩ + (1/2)|100⟩ + (1/2)|110⟩</td></tr>
+<tr><td>4</td><td>X on qubit 2</td><td>(1/√2)|100⟩ + (1/2)|000⟩ + (1/2)|010⟩</td></tr>
+<tr><td>5</td><td>X on qubits 1 and 2</td><td>(1/√2)|010⟩ + (1/2)|110⟩ + (1/2)|100⟩</td></tr>
+<tr><td>6</td><td>Toffoli, 1 and 2 → 0</td><td>(1/√2)|010⟩ + (1/2)|111⟩ + (1/2)|100⟩</td></tr>
+<tr><td>7</td><td>X on qubits 1 and 2</td><td>(1/√2)|100⟩ + (1/2)|001⟩ + (1/2)|010⟩</td></tr>
+</tbody>
+</table>
+
+<p>Two patterns are worth recognizing:</p>
+
+<ul>
+<li><strong>X on both sides of a control means “control on 0”.</strong> Steps 2–4 together apply H to qubit 1 only in the term where qubit 2 is 0. Steps 5–7 flip qubit 0 only in the term where qubits 1 and 2 are both 0. Circuit diagrams draw this as an open circle on the control wire, and Qiskit offers it directly through a <code>ctrl_state</code> argument, used below. That also explains step 2. On its own it changes nothing, because swapping two equal terms leaves the state the same, but it is the first half of a pair.</li>
+<li><strong>The final Toffoli completes the one-hot pattern.</strong> After step 4 the term <span class="ket">|000⟩</span> has no 1 at all, so the zero-controlled Toffoli adds a 1 on qubit 0 in exactly that term.</li>
+</ul>
+
+<h3>The weights come out uneven</h3>
+
+<p>The final state has the W pattern, exactly one qubit set in every term, but the amplitudes are 1/√2, 1/2 and 1/2, which gives probabilities 1/2, 1/4 and 1/4 instead of 1/3 each. Running the export confirms it:</p>
+
+<pre><code>probs = Statevector(qc.remove_final_measurements(inplace=False)).probabilities_dict(decimals=4)
+print({str(k): float(v) for k, v in probs.items()})
+
+result = StatevectorSampler().run([qc], shots=1000).result()
+print(result[0].join_data().get_counts())</code></pre>
+
+<pre><code>{'001': 0.25, '010': 0.25, '100': 0.5}
+{'001': 516, '100': 242, '010': 242}</code></pre>
+
+<p>The <code>Statevector</code> output is in Qiskit’s order, with qubit 2’s term at probability 1/2. The sampled counts have the half on <code>'001'</code> instead, because the export’s measurement lines reverse the bits into the game’s order, with qubit 0 on the left. The cause of the imbalance is visible in step 1: the first H gives the <span class="ket">|100⟩</span> branch half the probability, and only the other half gets split again.</p>
+
+<h2>Measuring one qubit of GHZ vs W</h2>
+
+<p>The two states behave very differently when one qubit is measured. Apply the rule from Module 7: keep the terms that agree with the result and rescale. For the equal-weight W state:</p>
+
+<table>
+<thead><tr><th>State</th><th>Qubit 0 reads</th><th>Probability</th><th>Qubits 2 and 1 afterwards</th></tr></thead>
+<tbody>
+<tr><td>GHZ</td><td>0</td><td>1/2</td><td>|00⟩, not entangled</td></tr>
+<tr><td>GHZ</td><td>1</td><td>1/2</td><td>|11⟩, not entangled</td></tr>
+<tr><td>W</td><td>1</td><td>1/3</td><td>|00⟩, not entangled</td></tr>
+<tr><td>W</td><td>0</td><td>2/3</td><td>(|01⟩ + |10⟩)/√2, the Bell state Ψ⁺</td></tr>
+</tbody>
+</table>
+
+<p>Measuring one qubit of a GHZ state always leaves the others in a plain product state, so all the entanglement is gone. Measuring one qubit of a W state leaves the other two as an entangled Bell pair two-thirds of the time. GHZ is the more strongly correlated state, since one result fixes everything. W is the more robust one, because its entanglement is shared out pairwise and losing one qubit doesn’t destroy all of it.</p>
+
+<p>The difference runs deeper than these examples. In 2000, Wolfgang Dür, Guifré Vidal and Ignacio Cirac proved that no sequence of operations on the individual qubits, even with ordinary communication between their holders and accepting some chance of failure, can turn a GHZ state into a W state or the reverse. Three qubits can be fully entangled in exactly these two inequivalent ways. With four or more qubits there are infinitely many classes.</p>
+
+<h2>Fixing the weights with a rotation</h2>
+
+<p>To get 1/3 each, the first split has to send 1/3 of the probability to the branch that stays unsplit, and 2/3 to the branch that the controlled-H later halves. H can’t do that. Its split is always even.</p>
+
+<aside class="note">
+<p>No circuit built only from H, X, CNOT, controlled-H and Toffoli can make an exact 1/3. Each amplitude such a circuit produces has the form (p + q√2)/2<sup>k</sup> with whole numbers p and q. Squaring gives (p² + 2q² + 2pq√2)/4<sup>k</sup>. For that to equal 1/3, the √2 part must vanish, which leaves a whole number divided by a power of 4. Since 3 doesn’t divide any power of 4, the answer can never be exactly 1/3.</p>
+</aside>
+
+<p>The gate that can is a <strong>Y-rotation</strong>, RY(θ):</p>
+
+<math display="block">
+  <mi>R</mi><mi>Y</mi><mo>(</mo><mi>θ</mi><mo>)</mo>
+  <mo>=</mo>
+  <mrow><mo>[</mo><mtable>
+    <mtr><mtd><mi>cos</mi><mo>⁡</mo><mo>(</mo><mi>θ</mi><mo>/</mo><mn>2</mn><mo>)</mo></mtd><mtd><mo>−</mo><mi>sin</mi><mo>⁡</mo><mo>(</mo><mi>θ</mi><mo>/</mo><mn>2</mn><mo>)</mo></mtd></mtr>
+    <mtr><mtd><mi>sin</mi><mo>⁡</mo><mo>(</mo><mi>θ</mi><mo>/</mo><mn>2</mn><mo>)</mo></mtd><mtd><mi>cos</mi><mo>⁡</mo><mo>(</mo><mi>θ</mi><mo>/</mo><mn>2</mn><mo>)</mo></mtd></mtr>
+  </mtable><mo>]</mo></mrow>
+  <mspace width="1.5em"/>
+  <mi>R</mi><mi>Y</mi><mo>(</mo><mi>θ</mi><mo>)</mo><mo>|</mo><mn>0</mn><mo>⟩</mo>
+  <mo>=</mo>
+  <mi>cos</mi><mo>⁡</mo><mo>(</mo><mi>θ</mi><mo>/</mo><mn>2</mn><mo>)</mo><mo>|</mo><mn>0</mn><mo>⟩</mo>
+  <mo>+</mo>
+  <mi>sin</mi><mo>⁡</mo><mo>(</mo><mi>θ</mi><mo>/</mo><mn>2</mn><mo>)</mo><mo>|</mo><mn>1</mn><mo>⟩</mo>
+</math>
+
+<p>It turns the state arrow from Module 2 by θ/2. The halved angle is Qiskit’s convention, which comes from a picture of the qubit called the Bloch sphere, outside this course. You choose θ to put any probability you want on <span class="ket">|1⟩</span>.</p>
+
+<p>Here the <span class="ket">|1⟩</span> branch of qubit 2 is the one that stays unsplit, so it needs sin²(θ/2) = 1/3:</p>
+
+<math display="block">
+  <mi>θ</mi><mo>=</mo><mn>2</mn><mi>arcsin</mi><mo>⁡</mo><mfrac><mn>1</mn><msqrt><mn>3</mn></msqrt></mfrac>
+  <mo>≈</mo><mn>1.231</mn><mtext> radians</mtext><mo>≈</mo><mn>70.5</mn><mo>°</mo>
+</math>
+
+<p>The <span class="ket">|0⟩</span> branch gets the other 2/3, and the controlled-H splits that into 1/3 and 1/3. With <code>ctrl_state</code> replacing the X sandwiches, the whole circuit is three gates:</p>
+
+<pre><code>import math
+
+theta = 2 * math.asin(1 / math.sqrt(3))
+w = QuantumCircuit(3)
+w.ry(theta, 2)
+w.ch(2, 1, ctrl_state=0)            # H on qubit 1 when qubit 2 is 0
+w.ccx(1, 2, 0, ctrl_state="00")     # flip qubit 0 when qubits 1 and 2 are both 0
+print(w.draw("text"))
+print(Statevector(w))</code></pre>
+
+<pre><code>                       ┌───┐
+q_0: ──────────────────┤ X ├
+                  ┌───┐└─┬─┘
+q_1: ─────────────┤ H ├──o──
+     ┌───────────┐└─┬─┘  │
+q_2: ┤ Ry(1.231) ├──o────o──
+     └───────────┘
+Statevector([0.        +0.j, 0.57735027+0.j, 0.57735027+0.j,
+             0.        +0.j, 0.57735027+0.j, 0.        +0.j,
+             0.        +0.j, 0.        +0.j],
+            dims=(2, 2, 2))</code></pre>
+
+<p>The three nonzero entries sit at positions 1, 2 and 4, which are <span class="ket">|001⟩</span>, <span class="ket">|010⟩</span> and <span class="ket">|100⟩</span>, each with amplitude 1/√3. The open circles in the drawing are the zero-controls.</p>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>Write the state produced by the GHZ circuit if you add an X on qubit 0 before the H.</li>
+<li>Design a circuit for a four-qubit GHZ state. How many CNOTs does it need? Does every CNOT have to use qubit 0 as its control?</li>
+<li>For the uneven state (1/√2)|100⟩ + (1/2)|010⟩ + (1/2)|001⟩, measure qubit 2. Give the probability of each result and the state left on qubits 1 and 0 in each case.</li>
+<li>A four-qubit W state has four one-hot terms, each with probability 1/4. Sketch a circuit in the style of the equal-weight version above. What probability should the first rotation give its unsplit branch, and what angle does that require?</li>
+<li>A device loses one of three qubits to the environment at random, which works like an unread measurement. If you need some entanglement to survive, would you rather have stored a GHZ state or a W state? Why?</li>
+</ol>
+
+<h2>Exercises</h2>
+<ol class="exercises">
+<li><p>Run the exported W circuit from this module. Confirm the 1/2, 1/4, 1/4 split with <code>Statevector</code>, then sample it and check that the half lands on <code>'001'</code> in the counts because of the reversed measurement lines. Remove the crossing by measuring each qubit into the classical bit with the same index, and check that the counts now agree with the statevector order.</p></li>
+<li><p>Write a function <code>ghz(n)</code> that returns an n-qubit GHZ circuit using a loop. Sample it for n = 3 and n = 5. You should only ever see all zeros and all ones.</p></li>
+<li><p>Build the equal-weight W circuit and sample 3,000 shots. Expect roughly 1,000 each for 001, 010 and 100. Then replace <code>ry</code> with <code>h</code> and confirm that you’re back to the uneven split.</p></li>
+<li><p>Call <code>Statevector(circuit).measure([0])</code> twenty times on each of GHZ and W, and print the outcome and the remaining state. For W, count how often the remaining two qubits are still entangled. It should be close to two-thirds. Use the product test from Module 7 on qubits 2 and 1 to decide.</p></li>
+<li><p>Extend the equal-weight construction to a four-qubit W state, using your answer to question 4. Verify that all four one-hot amplitudes equal 0.5.</p></li>
+</ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://arxiv.org/abs/quant-ph/0005115">Three qubits can be entangled in two inequivalent ways</a> (Dür, Vidal and Cirac, arXiv, 2000). The original proof that GHZ and W are separate classes. The introduction is readable even if the proofs aren’t yet.</li>
+<li><a href="https://quantum.cloud.ibm.com/learning/en/courses/basics-of-quantum-information/multiple-systems/introduction">Multiple systems</a> (John Watrous, IBM Quantum Learning). A careful treatment of multi-qubit states, partial measurement and tensor products, with Qiskit examples.</li>
+<li><a href="https://quantum.cloud.ibm.com/docs/en/api/qiskit/qiskit.circuit.QuantumCircuit">QuantumCircuit</a> (Qiskit documentation). Reference for <code>ch</code>, <code>ccx</code>, <code>ry</code>, <code>unitary</code> and the <code>ctrl_state</code> argument.</li>
+</ul>
+<p class="search-terms">Search terms: <span>GHZ state</span>, <span>W state preparation circuit</span>, <span>SLOCC entanglement classes</span>, <span>open-controlled gate</span>, <span>Qiskit ctrl_state</span></p>
+
+</main>
+</body>
+</html>
