@@ -1,82 +1,106 @@
-// Reading settings shared by the landing page and every course. Load it in
-// <head> without defer so saved themes apply before the first paint.
+// Reading settings shared by the landing page and every course. Load it in <head>
+// without defer, after the stylesheets, so saved settings apply before the first paint.
+// Each page keeps its own theme; these settings exist for readers who need larger text,
+// more contrast, other colors or a font they can read more easily.
 (() => {
-  const KEY = "tailored-courses:reader";
+  const KEY = "tailored-courses:settings";
   const root = document.documentElement;
-  const dark = matchMedia("(prefers-color-scheme: dark)");
+  const darkQuery = matchMedia("(prefers-color-scheme: dark)");
+  const contrastQuery = matchMedia("(prefers-contrast: more)");
 
-  const PALETTES = { stone: "Stone", forest: "Forest", ocean: "Ocean", brick: "Brick", heather: "Heather", contrast: "High contrast" };
-  const FONTS = ["system", "source", "literata", "bitter", "sans"];
-  const COLORS = { bg: "Background", surface: "Panels", text: "Text", accent: "Links" };
-  const FACES = { heading: "Headings", body: "Body", mono: "Code" };
-  const BUNDLED = ["Source Sans 3", "Source Serif 4", "Work Sans", "Literata", "Bitter", "Figtree"];
-  const APPLE_SANS = "San Francisco";
   const SLIDERS = {
-    margin: { label: "Side margins", min: 8, max: 36, step: 1, value: 20, unit: "px" },
-    measure: { label: "Column width", min: 60, max: 100, step: 1, value: 85, unit: "%" },
-    size: { label: "Text size", min: 14, max: 26, step: 1, value: 17, unit: "px" },
-    leading: { label: "Line spacing", min: 1.3, max: 2.2, step: 0.05, value: 1.65, unit: "" },
+    scale: { label: "Text size", min: 0.8, max: 1.6, step: 0.05, value: 1, prop: "--text-scale", show: (v) => Math.round(v * 100) + "%" },
+    leading: { label: "Line spacing", min: 1.3, max: 2.2, step: 0.05, value: 1.6, prop: "--leading", show: (v) => v.toFixed(2) },
+    chars: { label: "Line length", min: 50, max: 90, step: 2, value: 68, prop: "--chars", show: (v) => v + " characters", course: true },
+  };
+  const COLORS = { bg: "Background", text: "Text", accent: "Links and accents" };
+  const FACES = {
+    body: { label: "Body", prop: "--body-font" },
+    heading: { label: "Headings", prop: "--heading-font" },
+    code: { label: "Code", prop: "--mono" },
   };
 
-  // A page can name a shared palette or font pairing as its default on <html>.
-  const pageDefault = { palette: root.dataset.palette, fonts: root.dataset.fonts };
-
   let prefs = {};
-  try { prefs = JSON.parse(localStorage.getItem(KEY)) ?? {}; } catch {}
+  try {
+    prefs = JSON.parse(localStorage.getItem(KEY)) ?? {};
+    localStorage.removeItem("tailored-courses:reader"); // settings from the previous design
+  } catch {}
   const save = () => {
     try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch { /* applies to this page only */ }
   };
+  const isDark = () => (prefs.mode ? prefs.mode === "dark" : darkQuery.matches);
 
-  const isDark = () => (prefs.mode ? prefs.mode === "dark" : dark.matches);
-
-  function setCustomColors(el) {
-    for (const name in COLORS) {
-      const c = prefs.customColors;
-      if (c) el.style.setProperty("--" + name, `light-dark(${c.light[name]}, ${c.dark[name]})`);
-      else el.style.removeProperty("--" + name);
-    }
-  }
-
-  function setCustomFonts(el) {
-    for (const face in FACES) {
-      const name = prefs.customFonts?.[face].replace(/["\\]/g, "").trim();
-      const prop = face === "mono" ? "--mono" : `--${face}-font`;
-      const fallback = face === "mono" ? "monospace" : "system-ui, sans-serif";
-      if (name) el.style.setProperty(prop, name === APPLE_SANS ? fallback : `"${name}", ${fallback}`);
-      else el.style.removeProperty(prop);
-    }
+  const loaded = new Set();
+  function linkGoogleFont(url) {
+    if (loaded.has(url)) return;
+    loaded.add(url);
+    document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: url }));
   }
 
   function apply() {
-    const choose = (key, value) => (value ? (root.dataset[key] = value) : delete root.dataset[key]);
-    choose("mode", prefs.mode);
-    choose("palette", prefs.palette ?? pageDefault.palette);
-    choose("fonts", prefs.fonts ?? pageDefault.fonts);
+    const set = (key, value) => (value ? (root.dataset[key] = value) : delete root.dataset[key]);
+    set("mode", prefs.mode);
+    const contrast = prefs.colors === "contrast" || (!prefs.colors && contrastQuery.matches);
+    set("contrast", contrast ? "more" : null);
 
     root.removeAttribute("style");
-    if (prefs.palette === "custom") setCustomColors(root);
-    if (prefs.fonts === "custom") setCustomFonts(root);
-    if (prefs.measure) root.style.setProperty("--fraction", prefs.measure / 100);
-    if (prefs.size) root.style.setProperty("--size", prefs.size + "px");
-    if (prefs.margin) root.style.setProperty("--margin", prefs.margin + "px");
-    if (prefs.leading) root.style.setProperty("--leading", prefs.leading);
+    if (prefs.colors === "custom" && prefs.custom) {
+      const { light, dark } = prefs.custom;
+      for (const name in COLORS) root.style.setProperty("--" + name, `light-dark(${light[name]}, ${dark[name]})`);
+      root.style.setProperty("--surface",
+        `light-dark(color-mix(in oklab, ${light.text} 9%, ${light.bg}), color-mix(in oklab, ${dark.text} 9%, ${dark.bg}))`);
+    }
+    for (const s of Object.keys(SLIDERS)) {
+      if (prefs[s]) root.style.setProperty(SLIDERS[s].prop, prefs[s]);
+    }
+    // A chosen font goes first, with the page's own stack behind it as the fallback.
+    for (const [face, { prop }] of Object.entries(FACES)) {
+      const font = prefs.fonts?.[face];
+      if (!font) continue;
+      if (font.url) linkGoogleFont(font.url);
+      const own = getComputedStyle(root).getPropertyValue(prop).trim();
+      root.style.setProperty(prop, `"${font.name}", ${own}`);
+    }
     // Canvas widgets redraw with the new colors.
     dispatchEvent(new Event("readerchange"));
   }
   apply();
-  dark.addEventListener("change", apply);
+  darkQuery.addEventListener("change", apply);
+  contrastQuery.addEventListener("change", apply);
 
-  // Name the font a stack resolves to on this device.
+  // Font detection: a font this browser can use changes the width of a test string.
   const pen = document.createElement("canvas").getContext("2d");
-  const width = (font) => { pen.font = "40px " + font; return pen.measureText("Hamburgefonstiv 0123").width; };
-  const installed = (name) => ["serif", "monospace"].some((f) => width(`"${name}", ${f}`) !== width(f));
+  const width = (font) => { pen.font = "40px " + font; return pen.measureText("Hamburgefonstiv 0123 il1").width; };
+  const available = (name) => ["serif", "monospace"].some((f) => width(`"${name}", ${f}`) !== width(f));
+  const GENERIC = /^(system-ui|-apple-system|ui-monospace|ui-serif|ui-sans-serif|serif|sans-serif|monospace|math|sans-serif-condensed)$/;
   function fontName(stack) {
     const names = stack.split(",").map((s) => s.trim().replace(/^["']|["']$/g, ""));
-    if (/^(system-ui|ui-monospace)$/.test(names[0]) && /Mac|iPhone|iPad/.test(navigator.platform)) {
-      return names[0] === "system-ui" ? APPLE_SANS : "SF Mono";
+    for (const n of names) {
+      if (n === "system-ui" || n === "-apple-system") return /Mac|iPhone|iPad/.test(navigator.platform) ? "San Francisco" : "System font";
+      if (n === "ui-monospace" && /Mac|iPhone|iPad/.test(navigator.platform)) return "SF Mono";
+      if (!GENERIC.test(n) && available(n)) return n;
     }
-    const real = names.filter((n) => !/^(system-ui|-apple-system|ui-monospace|serif|sans-serif|monospace)$/.test(n));
-    return real.find((n) => BUNDLED.includes(n) || installed(n)) ?? (/^system/.test(names[0]) ? "System font" : real.at(-1));
+    return names.find((n) => !GENERIC.test(n)) ?? names[0];
+  }
+
+  function googleFont(name) {
+    const family = encodeURIComponent(name).replace(/%20/g, "+");
+    const urls = [
+      `https://fonts.googleapis.com/css2?family=${family}:ital,wght@0,400;0,700;1,400;1,700&display=swap`,
+      `https://fonts.googleapis.com/css2?family=${family}&display=swap`,
+    ];
+    const attempt = (i) => new Promise((resolve) => {
+      if (i >= urls.length) return resolve(null);
+      const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: urls[i] });
+      link.onload = async () => {
+        const faces = await document.fonts.load(`16px "${name}"`).catch(() => []);
+        if (faces.length) { loaded.add(urls[i]); resolve(urls[i]); }
+        else { link.remove(); resolve(null); }
+      };
+      link.onerror = () => { link.remove(); resolve(attempt(i + 1)); };
+      document.head.append(link);
+    });
+    return attempt(0);
   }
 
   const el = (tag, props = {}, ...children) => {
@@ -85,109 +109,65 @@
     return node;
   };
 
-  function tile(group, value, ...content) {
-    const input = el("input", { type: "radio", name: group, value });
-    return el("label", { className: "tile" }, input, ...content);
-  }
-
-  function swatches() {
-    const row = el("span", { className: "swatches" });
-    for (const name of ["surface", "accent", "text"]) {
-      const s = el("span");
-      s.style.background = `var(--${name})`;
-      row.append(s);
-    }
-    return row;
+  function segmented(legend, name, options) {
+    const labels = Object.entries(options).map(([value, text]) =>
+      el("label", {}, el("input", { type: "radio", name, value }), text));
+    return el("fieldset", {}, el("legend", { textContent: legend }), el("div", { className: "segmented" }, ...labels));
   }
 
   function buildMenu() {
-    const theme = window.COURSE?.theme ?? {};
-    const inCourse = !!window.COURSE;
-    // The page's own theme is stored as "no choice", so each course keeps its look.
-    const own = {
-      palette: theme.palette ? "page" : pageDefault.palette ?? "stone",
-      fonts: theme.fonts ? "page" : pageDefault.fonts ?? "system",
-    };
-
-    const button = el("button", { type: "button", className: "gear", title: "Reading settings" });
-    button.setAttribute("aria-label", "Reading settings");
-    button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M10.3 2h3.4l.5 2.7 1.7.7L18.2 3.8l2.4 2.4-1.6 2.3.7 1.7 2.7.5v3.4l-2.7.5-.7 1.7 1.6 2.3-2.4 2.4-2.3-1.6-1.7.7-.5 2.7h-3.4l-.5-2.7-1.7-.7-2.3 1.6-2.4-2.4 1.6-2.3-.7-1.7-2.7-.5v-3.4l2.7-.5.7-1.7L3.4 6.2l2.4-2.4 2.3 1.6 1.7-.7zM12 8.4a3.6 3.6 0 1 0 0 7.2 3.6 3.6 0 0 0 0-7.2z"/></svg>';
-    const menu = el("form", { id: "reader-menu", popover: "auto" });
+    const inCourse = !!root.dataset.course;
+    const menu = el("form", { id: "reader-settings", className: "settings", popover: "auto" });
     menu.setAttribute("aria-label", "Reading settings");
-    button.popoverTargetElement = menu;
 
-    const group = (title, className, ...tiles) => {
-      const set = el("fieldset", {}, el("legend", { textContent: title }), el("div", { className }, ...tiles));
-      menu.append(set);
-      return set;
-    };
+    menu.append(segmented("Appearance", "mode", { system: "System", light: "Light", dark: "Dark" }));
 
-    group("Appearance", "modes", tile("mode", "system", "System"), tile("mode", "light", "Light"), tile("mode", "dark", "Dark"));
-
-    const paletteTile = (value, name) => {
-      const t = tile("palette", value, el("span", { textContent: name }), swatches());
-      t.dataset.palette = value;
-      return t;
-    };
-    const customPalette = tile("palette", "custom");
-    const palettes = Object.entries(PALETTES).map(([value, name]) => paletteTile(value, name));
-    if (theme.palette) palettes.unshift(paletteTile("page", theme.palette));
-    const colorEditor = el("div", { className: "editor" });
-    for (const [name, label] of Object.entries(COLORS)) {
-      colorEditor.append(el("label", {}, label, el("input", { type: "color", name: "color-" + name })));
+    const pickers = el("div", { className: "pickers" });
+    for (const [name, text] of Object.entries(COLORS)) {
+      pickers.append(el("label", {}, text, el("input", { type: "color", name: "color-" + name })));
     }
-    group("Colors", "tiles", ...palettes, customPalette).append(colorEditor);
+    const colors = segmented("Colors", "colors", { page: "Default", contrast: "High contrast", custom: "Custom" });
+    colors.append(pickers);
+    menu.append(colors);
 
-    const fontTile = (value) => {
-      const t = tile("fonts", value);
-      t.dataset.fonts = value;
-      return t;
-    };
-    const customFonts = tile("fonts", "custom");
-    const fonts = (theme.fonts ? ["page", ...FONTS] : FONTS).map(fontTile);
-    const fontEditor = el("div", { className: "editor" });
-    for (const [face, label] of Object.entries(FACES)) {
-      const input = el("input", { name: "font-" + face, autocomplete: "off", spellcheck: false });
+    for (const [name, s] of Object.entries(SLIDERS)) {
+      if (s.course && !inCourse) continue;
+      const range = el("input", { type: "range", name, min: s.min, max: s.max, step: s.step });
+      menu.append(el("label", { className: "slider" }, s.label, el("output"), range));
+    }
+
+    const fonts = el("fieldset", {}, el("legend", { textContent: "Fonts" }));
+    for (const [face, { label }] of Object.entries(FACES)) {
+      const input = el("input", { name: "font-" + face, autocomplete: "off", spellcheck: false, enterKeyHint: "done" });
       input.setAttribute("list", "reader-fonts");
-      fontEditor.append(el("label", {}, label, input));
+      input.setAttribute("aria-describedby", "font-status-" + face);
+      fonts.append(el("label", { className: "font" }, label, input, el("output", { id: "font-status-" + face })));
     }
-    const known = [...BUNDLED, "Georgia", "Verdana", "Charter", "Iowan Old Style", "Palatino", "Avenir Next", "Segoe UI", "Roboto", "SF Mono", "Menlo", "Consolas", "Cascadia Code", "JetBrains Mono"];
-    fontEditor.append(el("datalist", { id: "reader-fonts" },
-      ...known.filter((n) => BUNDLED.includes(n) || installed(n)).map((value) => el("option", { value }))));
-    group("Fonts", "tiles", ...fonts, customFonts).append(fontEditor);
+    const suggestions = ["Literata", "Source Serif 4", "Lexend", "Inter", "IBM Plex Sans", "JetBrains Mono",
+      "Georgia", "Verdana", "Iowan Old Style", "Palatino", "Avenir Next", "Segoe UI", "Cascadia Code", "Consolas", "Menlo"];
+    fonts.append(el("datalist", { id: "reader-fonts" }, ...suggestions.map((value) => el("option", { value }))));
+    menu.append(fonts);
 
-    if (inCourse) {
-      for (const [name, s] of Object.entries(SLIDERS)) {
-        const range = el("input", { type: "range", name, min: s.min, max: s.max, step: s.step });
-        menu.append(el("label", { className: "slider " + name }, s.label, el("output"), range));
-      }
-    }
     menu.append(el("button", { type: "button", className: "reset", textContent: "Restore defaults" }));
 
-    (document.querySelector(".course-map") ?? document.body).append(button, menu);
-
-    // One line per role; headings and body share a line when they match.
-    const listFonts = (t, { heading, body, mono }) => {
-      t.append(el("span", { className: "heading", textContent: heading }));
-      if (body !== heading) t.append(el("span", { className: "body", textContent: body }));
-      t.append(el("span", { className: "mono", textContent: mono }));
+    // One button per slot; on course pages the top bar and the sidebar each have one.
+    const slots = document.querySelectorAll("[data-settings]");
+    const button = () => {
+      const b = el("button", { type: "button", className: "icon-button settings-button", title: "Reading settings" },
+        el("span", { textContent: "Aa", ariaHidden: "true" }));
+      b.setAttribute("aria-label", "Reading settings");
+      b.popoverTargetElement = menu;
+      return b;
     };
-    const fontsOf = (t) => {
-      const css = getComputedStyle(t);
-      return {
-        heading: fontName(css.getPropertyValue("--heading-font")),
-        body: fontName(css.getPropertyValue("--body-font")),
-        mono: fontName(css.getPropertyValue("--mono")),
-      };
-    };
-    fonts.forEach((t) => listFonts(t, fontsOf(t)));
+    slots.forEach((slot) => slot.append(button()));
+    if (!slots.length) document.body.append(button());
+    document.body.append(menu);
 
     const field = (name) => menu.elements[name];
 
     // Seed custom colors from what is on screen, in both modes.
     function currentColors() {
       const probe = el("i");
-      probe.dataset.palette = prefs.palette ?? own.palette;
       root.append(probe);
       const read = (scheme) => {
         probe.style.colorScheme = scheme;
@@ -197,75 +177,91 @@
           return [name, "#" + rgb.map((n) => Math.round(n).toString(16).padStart(2, "0")).join("")];
         }));
       };
-      const colors = { light: read("light"), dark: read("dark") };
+      const result = { light: read("light"), dark: read("dark") };
       probe.remove();
-      return colors;
+      return result;
     }
 
-    function showCustom(t, exists, label) {
-      t.classList.toggle("add", !exists);
-      t.querySelectorAll("span").forEach((s) => s.remove());
-      t.querySelector("input").setAttribute("aria-label", label);
-      if (!exists) t.append(el("span", { textContent: "+" }));
-    }
-
+    const status = {};
     function refresh() {
       field("mode").value = prefs.mode ?? "system";
-      field("palette").value = prefs.palette ?? own.palette;
-      field("fonts").value = prefs.fonts ?? own.fonts;
-
-      showCustom(customPalette, !!prefs.customColors, "Custom colors");
-      setCustomColors(customPalette);
-      if (prefs.customColors) customPalette.append(el("span", { textContent: "Custom" }), swatches());
-      colorEditor.hidden = prefs.palette !== "custom";
-      if (!colorEditor.hidden) {
-        const colors = prefs.customColors[isDark() ? "dark" : "light"];
-        for (const name in COLORS) field("color-" + name).value = colors[name];
+      field("colors").value = prefs.colors ?? "page";
+      pickers.hidden = prefs.colors !== "custom";
+      if (!pickers.hidden) {
+        const c = prefs.custom[isDark() ? "dark" : "light"];
+        for (const name in COLORS) field("color-" + name).value = c[name];
       }
+      for (const [name, s] of Object.entries(SLIDERS)) {
+        if (!field(name)) continue;
+        field(name).value = prefs[name] ?? s.value;
+        field(name).previousElementSibling.value = s.show(Number(field(name).value));
+      }
+      for (const [face, { prop }] of Object.entries(FACES)) {
+        const input = field("font-" + face);
+        const own = prefs.fonts?.[face] ? null : getComputedStyle(root).getPropertyValue(prop);
+        if (own) input.placeholder = fontName(own);
+        if (input !== document.activeElement) input.value = prefs.fonts?.[face]?.name ?? "";
+        menu.querySelector("#font-status-" + face).value = status[face] ?? "";
+      }
+    }
 
-      showCustom(customFonts, !!prefs.customFonts, "Custom fonts");
-      setCustomFonts(customFonts);
-      if (prefs.customFonts) listFonts(customFonts, prefs.customFonts);
-      fontEditor.hidden = prefs.fonts !== "custom";
-      if (!fontEditor.hidden) {
-        for (const face in FACES) {
-          if (field("font-" + face) !== document.activeElement) field("font-" + face).value = prefs.customFonts[face];
+    async function chooseFont(face, name) {
+      name = name.replace(/["\\]/g, "").trim();
+      prefs.fonts ??= {};
+      if (!name) {
+        delete prefs.fonts[face];
+        status[face] = "";
+      } else if (available(name)) {
+        prefs.fonts[face] = { name };
+        status[face] = "Found on this device.";
+      } else {
+        status[face] = "Looking on Google Fonts…";
+        refresh();
+        const url = await googleFont(name);
+        if (url) {
+          prefs.fonts[face] = { name, url };
+          status[face] = "Loaded from Google Fonts.";
+        } else {
+          status[face] = "This browser can’t use that font, and Google Fonts doesn’t have it.";
         }
       }
-
-      if (inCourse) {
-        for (const [name, s] of Object.entries(SLIDERS)) {
-          field(name).value = prefs[name] ?? s.value;
-          field(name).previousElementSibling.value = field(name).value + s.unit;
-        }
-      }
+      save();
+      apply();
+      refresh();
     }
 
     menu.addEventListener("input", ({ target: { name, value } }) => {
+      if (name.startsWith("font-")) return;
       if (name === "mode") prefs.mode = value === "system" ? undefined : value;
-      else if (name === "palette") {
-        if (value === "custom") prefs.customColors ??= currentColors();
-        prefs.palette = value === own.palette ? undefined : value;
-      } else if (name === "fonts") {
-        if (value === "custom") prefs.customFonts ??= fontsOf(root);
-        prefs.fonts = value === own.fonts ? undefined : value;
-      } else if (name.startsWith("color-")) prefs.customColors[isDark() ? "dark" : "light"][name.slice(6)] = value;
-      else if (name.startsWith("font-")) prefs.customFonts[name.slice(5)] = value;
-      else prefs[name] = Number(value);
+      else if (name === "colors") {
+        if (value === "custom") prefs.custom ??= currentColors();
+        prefs.colors = value === "page" ? undefined : value;
+      } else if (name.startsWith("color-")) prefs.custom[isDark() ? "dark" : "light"][name.slice(6)] = value;
+      else prefs[name] = Number(value) === SLIDERS[name].value ? undefined : Number(value);
       save();
       apply();
       refresh();
     });
-    menu.addEventListener("submit", (e) => e.preventDefault());
+    menu.addEventListener("change", ({ target }) => {
+      if (target.name?.startsWith("font-")) chooseFont(target.name.slice(5), target.value);
+    });
+    menu.addEventListener("submit", (e) => {
+      e.preventDefault();
+      document.activeElement?.blur();
+    });
     menu.querySelector(".reset").addEventListener("click", () => {
-      // Keep saved custom themes available in their tiles.
-      prefs = { customColors: prefs.customColors, customFonts: prefs.customFonts };
+      // Keep custom colors so choosing Custom again brings them back.
+      prefs = { custom: prefs.custom };
+      for (const face in status) status[face] = "";
       save();
       apply();
       refresh();
     });
-    menu.addEventListener("toggle", (e) => button.setAttribute("aria-expanded", String(e.newState === "open")));
-    dark.addEventListener("change", refresh);
+    menu.addEventListener("toggle", (e) => {
+      document.querySelectorAll(".settings-button").forEach((b) => b.setAttribute("aria-expanded", String(e.newState === "open")));
+      if (e.newState === "open") refresh();
+    });
+    darkQuery.addEventListener("change", refresh);
     refresh();
   }
 

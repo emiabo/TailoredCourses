@@ -39,10 +39,10 @@ Turn the tree into a linear sequence (every module after its prerequisites), gro
 
 - Use the intake to identify what readers should already know, including any reference language. Map each assumption to the modules that rely on it most for the linked Assumptions list on the course contents page.
 - Each module: title, one-line goal, 2–6 section titles, and whether it carries a widget or external exercise.
-- Mark optional **side modules** that branch off the main line (historical context, an alternative method, a deeper dive) and rejoin it. When the outcome genuinely splits into alternatives (two competing tools or schools), model them as parallel branches that rejoin, and say whether the learner needs one or both.
+- Mark optional **side modules** that branch off the main line (historical context, an alternative method, a deeper dive). A side module can end where it is, or lead into a particular main-line module. When the outcome genuinely splits into alternatives (two competing tools or schools), model them as parallel branches that rejoin, and say whether the learner needs one or both.
 - Propose a short course title derived from the outcome. Use a lowercase, hyphen-separated version for the course folder, such as `home-espresso/`. Keep the title readable in the page itself.
 - Before asking for the lock, ask every question that would otherwise block writing (for example, which language or software version exercises should target).
-- Present the outline, revise on request, and ask the learner to lock it. Once it's locked, create the course folder beside the repository’s root index and save its `course-map.js` (see `references/output.md`) before writing anything else.
+- Present the outline, revise on request, and ask the learner to lock it. Once it's locked, create the course folder beside the repository’s root index by copying `references/starter/`, and save its `course-map.js` (see `references/output.md`) before writing anything else.
 
 ## Phase 4: Write the whole course
 
@@ -64,7 +64,7 @@ Close each module (except very short bridging ones) with:
 2. **Exercises** where the topic allows hands-on practice: optional tasks to do in the learner's own environment or with real tools, in the spirit of *MIT's The Missing Semester of Your CS Education* (https://missing.csail.mit.edu/). Say what to do and what they should see, not every keystroke. If the topic doesn't lead itself to this format, skip it rather than creating simulations in an artificial environment.
 3. **Further reading**: 2–5 resources (books, courses, docs, papers, videos) with one line each on what it's good for, followed by a few search terms. Verify every link and title with web search when it's available. Never invent a resource; if you can't confirm one, give search terms instead.
 
-Build the files as described in `references/output.md`. Add the finished course to the repository’s root `index.html` and verify navigation in both directions. Then give the path to `index.html` and summarize the outline in a few lines.
+Build the files as described in `references/output.md` and give the course its own look with `references/design.md`. Add the finished course’s cover to the repository’s root `index.html` and verify navigation in both directions. Then give the path to `index.html` and summarize the outline in a few lines.
 
 ## Revising a course
 

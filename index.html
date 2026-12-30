@@ -4,49 +4,123 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tailored Courses</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="reader/reader.css">
+<link rel="stylesheet" href="inside-minecraft-java-edition/course.css">
+<link rel="stylesheet" href="where-quantum-speedups-come-from/course.css">
+<link rel="stylesheet" href="how-3d-scenes-become-images/course.css">
 <script src="reader/reader.js"></script>
 <style>
-  html { background: var(--bg); color: var(--text); }
   body {
-    max-width: 44rem;
-    margin: clamp(3rem, 10vh, 7rem) auto;
-    padding: 0 1.35rem 3rem;
-    font: 1.18rem/1.55 var(--body-font);
+    max-width: 70rem;
+    margin: 0 auto;
+    padding: clamp(1.75rem, 6vh, 4rem) clamp(1.25rem, 4vw, 3rem) 2.5rem;
   }
-  h1 { margin: 0 0 .75em; font-family: Charter, Georgia, serif; font-size: clamp(2.25rem, 7vw, 4rem); line-height: 1.15; }
-  h2 { margin: 0; font: 650 clamp(1.25rem, 4vw, 1.5rem)/1.35 var(--heading-font); }
-  a { color: var(--accent); text-underline-offset: .2em; }
-  article { border-top: 1px solid var(--rule); }
-  article a { display: block; padding: 1.6rem 0; text-decoration: none; }
-  article a:is(:hover, :focus-visible) h2 { text-decoration: underline; }
-  h2 span { float: right; margin-left: .7em; }
-  p { color: var(--text); max-width: 54ch; margin: .5em 0 0; }
-  footer { border-top: 1px solid var(--rule); padding-top: 1.2rem; font: .95rem/1.5 var(--sans); }
+  header { display: flex; align-items: start; justify-content: space-between; gap: 1rem; }
+  h1 { margin: 0; font-size: clamp(2.6rem, 1.5rem + 4vw, 4.5rem); line-height: 1.1; }
+  .intro { max-width: 32em; margin: 1rem 0 clamp(2.25rem, 7vh, 4rem); color: var(--muted); font-size: 1.1em; }
+
+  .shelf {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+    gap: clamp(1.5rem, 3vw, 2.5rem);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .book { display: flex; flex-direction: column; gap: .9rem; }
+  .book .cover {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: min(22rem, 64vh);
+    padding: 1.6rem 1.5rem 1.7rem 2.1rem;
+    box-shadow: inset .55rem 0 0 rgb(0 0 0 / .2), 0 1px 2px rgb(0 0 0 / .15), 0 .9rem 1.6rem -.9rem rgb(0 0 0 / .45);
+    text-decoration: none;
+  }
+  .book h2 {
+    margin: 0 0 .9rem;
+    font-size: 1.55rem;
+    line-height: 1.22;
+  }
+  .book p { margin: 0 0 2rem; color: color-mix(in oklab, var(--on-cover) 84%, var(--cover)); font-family: var(--body-font); font-size: .98rem; line-height: 1.5; }
+  .book .emblem { width: 3.5rem; margin-top: auto; }
+  .book .continue { align-self: start; color: var(--link); font: 600 var(--ui-size)/1.35 var(--sans); }
+  @media (prefers-reduced-motion: no-preference) {
+    .book .cover { transition: translate .18s ease-out, box-shadow .18s ease-out; }
+  }
+  .book .cover:hover {
+    translate: 0 -3px;
+    box-shadow: inset .55rem 0 0 rgb(0 0 0 / .2), 0 1px 2px rgb(0 0 0 / .15), 0 1.2rem 2rem -.9rem rgb(0 0 0 / .5);
+  }
+  .book .cover:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
+  @media (max-width: 40rem) {
+    .book .cover { min-height: 0; }
+    .book p { margin-bottom: 0; }
+    .book .emblem { order: -1; width: 2.5rem; margin: 0 0 1.25rem; }
+  }
+
+  footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem 1.75rem;
+    margin-top: clamp(3rem, 9vh, 5rem);
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--rule);
+    font: var(--ui-size)/1.4 var(--sans);
+  }
 </style>
 </head>
 <body>
+<header>
+  <h1 class="wordmark">Tailored Courses</h1>
+  <span data-settings></span>
+</header>
+<p class="intro">Each course starts from a practical problem and builds up the background you need to solve it.</p>
 <main>
-  <h1>Tailored Courses</h1>
-  <article>
-    <a href="inside-minecraft-java-edition/index.html">
-      <h2><span aria-hidden="true">→</span>Inside Minecraft Java Edition</h2>
-      <p>Trace a crash back to a mod, find out why a world lags, and follow the Java code behind both problems.</p>
-    </a>
-  </article>
-  <article>
-    <a href="where-quantum-speedups-come-from/index.html">
-      <h2><span aria-hidden="true">→</span>Where Quantum Speedups Come From</h2>
-      <p>Learn the math behind quantum circuits from high school algebra up, and find out which problems a quantum computer can actually solve faster.</p>
-    </a>
-  </article>
-  <article>
-    <a href="how-3d-scenes-become-images/index.html">
-      <h2><span aria-hidden="true">→</span>How 3D Scenes Become Images</h2>
-      <p>Follow a photographed desk through modeling, materials and light to a finished Blender render, then work out what each graphics setting in a modern game costs and changes.</p>
-    </a>
-  </article>
+  <ul class="shelf">
+    <li class="book" data-course="inside-minecraft-java-edition">
+      <a class="cover" href="inside-minecraft-java-edition/index.html">
+        <h2>Inside Minecraft Java Edition</h2>
+        <p>Trace a crash back to a mod, find out why a world lags, and follow the Java code behind both problems.</p>
+        <span class="emblem" aria-hidden="true"></span>
+      </a>
+    </li>
+    <li class="book" data-course="where-quantum-speedups-come-from">
+      <a class="cover" href="where-quantum-speedups-come-from/index.html">
+        <h2>Where Quantum Speedups Come From</h2>
+        <p>Learn the math behind quantum circuits from high school algebra up, and find out which problems a quantum computer can actually solve faster.</p>
+        <span class="emblem" aria-hidden="true"></span>
+      </a>
+    </li>
+    <li class="book" data-course="how-3d-scenes-become-images">
+      <a class="cover" href="how-3d-scenes-become-images/index.html">
+        <h2>How 3D Scenes Become Images</h2>
+        <p>Follow a photographed desk through modeling, materials and light to a finished Blender render, then work out what each graphics setting in a modern game costs and changes.</p>
+        <span class="emblem" aria-hidden="true"></span>
+      </a>
+    </li>
+  </ul>
 </main>
-<footer><a href="https://github.com/emiabo/TailoredCourses/archive/refs/heads/main.zip">Download all courses (ZIP)</a></footer>
+<footer>
+  <a href="https://github.com/emiabo/TailoredCourses/archive/refs/heads/main.zip">Download all courses (ZIP)</a>
+  <a href="https://github.com/emiabo/TailoredCourses#making-your-own-course">Make your own course</a>
+</footer>
+<script>
+  // Offer to pick up where the reader left off; course pages record the last module opened.
+  for (const book of document.querySelectorAll(".book")) {
+    let last = null;
+    try { last = JSON.parse(localStorage.getItem("tailored-courses:last:" + book.dataset.course)); } catch {}
+    if (!last?.file) continue;
+    const link = Object.assign(document.createElement("a"), {
+      className: "continue",
+      href: book.dataset.course + "/" + last.file,
+      textContent: "Continue with " + last.label,
+    });
+    book.append(link);
+  }
+</script>
 </body>
 </html>

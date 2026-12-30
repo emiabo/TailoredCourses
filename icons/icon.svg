@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+<style>.a{fill:#3f7f3b}.b{fill:#2f53a8}.c{fill:#a8385f}@media (prefers-color-scheme:dark){.a{fill:#79c06f}.b{fill:#86a3f2}.c{fill:#ee8fae}}</style>
+<rect class="a" x="3.5" y="7" width="7" height="22" rx="1"/>
+<rect class="b" x="12" y="3.5" width="7.5" height="25.5" rx="1"/>
+<rect class="c" x="20.5" y="8" width="6.5" height="21" rx="1" transform="rotate(14 27 29)"/>
+</svg>

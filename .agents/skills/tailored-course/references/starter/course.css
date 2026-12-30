@@ -1,0 +1,19 @@
+/* Home Espresso. Every rule sits under the course's data-course attribute, so the
+   landing page can load this file to draw the course's cover. */
+[data-course="home-espresso"] {
+  --bg: light-dark(#f7f3ee, #1d1917);
+  --surface: light-dark(#ebe4db, #2a2421);
+  --text: light-dark(#2a211c, #e9e1da);
+  --accent: light-dark(#8a4b1f, #e2a878);
+  --cover: #4a2f1f;
+  --on-cover: #f3e6d6;
+  --part-0: light-dark(#8a4b1f, #e2a878);
+  --part-1: light-dark(#5b6f3a, #a8c07c);
+
+  --heading-font: var(--sans);
+  --body-font: "Iowan Old Style", "Palatino Linotype", "URW Palladio L", P052, serif;
+
+  /* Map nodes default to a ring that fills in when completed. To draw something from
+     the subject instead, set --node-todo and --node-done to SVG masks and, for shading,
+     --done-fill on .node. inside-minecraft-java-edition/course.css draws a block. */
+}
