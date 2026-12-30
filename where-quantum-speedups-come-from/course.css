@@ -337,8 +337,14 @@ img, svg { max-width: 100%; }
 
 /* Math */
 
-/* Body fonts lack the OpenType MATH table that stretches brackets and places limits. */
-math { font-family: "STIX Two Math", "Cambria Math", "Noto Sans Math", "Latin Modern Math", math, serif; font-size: 1.08em; }
+/* Body fonts lack the OpenType MATH table that stretches brackets and places limits.
+   Systems with STIX Two Math installed use their copy; others load the bundled one. */
+@font-face {
+  font-family: "STIX Two Math";
+  src: local("STIX Two Math"), local("STIXTwoMath-Regular"), url("../reader/fonts/stix-two-math.woff2") format("woff2");
+  font-display: swap;
+}
+math { font-family: "STIX Two Math", math, serif; font-size: 1.08em; }
 math[display="block"] { margin: 1.1rem 0 1.4rem; overflow-x: auto; overflow-y: hidden; padding: .15rem 0; }
 mtd { padding: .1em .45em; }
 .ket { white-space: nowrap; }

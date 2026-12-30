@@ -35,6 +35,6 @@ HTML lets readers experiment with interactive examples right beside the explanat
 
 Each course has a lowercase, hyphenated folder at the repository root, such as `inside-minecraft-java-edition/`. Its contents page lists the assumed background and links each assumption to the modules that use it. Plain HTML, CSS and JavaScript keep the same files usable on GitHub Pages and from disk without a build step. Pages serves the root of `main`.
 
-The `reader/` folder holds the default theme and the ⚙ settings menu shared by the landing page and every course. Readers can switch between light and dark, choose colors and fonts, or define their own. Their choices are saved in the browser. The bundled fonts are Source Sans 3, Source Serif 4, Work Sans, Literata, Bitter and Figtree, each under the SIL Open Font License included beside it.
+The `reader/` folder holds the default theme and the ⚙ settings menu shared by the landing page and every course. Readers can switch between light and dark, choose colors and fonts, or define their own. Their choices are saved in the browser. The bundled fonts are Source Sans 3, Source Serif 4, Work Sans, Literata, Bitter and Figtree, plus STIX Two Math for courses that typeset equations, each under the SIL Open Font License included beside it.
 
 The [output guide](.agents/skills/tailored-course/references/output.md) describes the module list and progress data. When adding a course by hand, link it from the root index, link back from the course contents, and test both paths on a phone-sized screen.
