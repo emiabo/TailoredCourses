@@ -48,6 +48,8 @@ Turn the tree into a linear sequence (every module after its prerequisites), gro
 
 After lock, write every module in order, in one pass. Don't stop to ask whether to continue or for review of individual modules. As each module is written, post a one-line progress note with its final title, since titles may shift slightly during research and drafting. If something truly blocks the writing, finish every module it doesn't affect first, then ask.
 
+If you can delegate to other agents, consider having a less costly model draft the modules while you keep the outline, shared figures and review. Give every writer the same brief: the locked outline, the learner's background, the writing rules in this file, and the figures, notation and sources to use. Ask each one to list the claims it couldn't verify. Then read every page in full yourself, rework its calculations, check the riskiest claims against their sources, and fix what you find before publishing. A writer's own report that a page is finished doesn't replace this.
+
 Write like a good textbook author, adjusted for an adult who chose this:
 
 - Open each module with why it matters for the learner's stated outcome, in one or two sentences, then teach.
