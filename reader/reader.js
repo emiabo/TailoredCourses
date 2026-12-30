@@ -9,8 +9,8 @@
   const contrastQuery = matchMedia("(prefers-contrast: more)");
 
   const SLIDERS = {
-    scale: { label: "Text size", min: 0.8, max: 1.6, step: 0.05, value: 1, prop: "--text-scale", show: (v) => Math.round(v * 100) + "%" },
-    leading: { label: "Line spacing", min: 1.3, max: 2.2, step: 0.05, value: 1.6, prop: "--leading", show: (v) => v.toFixed(2) },
+    scale: { label: "Text size", min: 0.5, max: 1.6, step: 0.05, value: 1, prop: "--text-scale", show: (v) => Math.round(v * 100) + "%" },
+    leading: { label: "Line spacing", min: 1, max: 2.2, step: 0.05, value: 1.6, prop: "--leading", show: (v) => v.toFixed(2) },
     chars: { label: "Line length", min: 50, max: 90, step: 2, value: 68, prop: "--chars", show: (v) => v + " characters", course: true },
   };
   // What each end of a slider looks like.
