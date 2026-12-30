@@ -20,11 +20,35 @@
   --body-font: Charter, "Bitstream Charter", "Sitka Text", Cambria, serif;
   --radius: 4px;
 
-  /* A state vector on the unit circle: a ring until completed, then filled. */
-  --node-todo: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='6.3' fill='none' stroke='black' stroke-width='1.5'/><path d='M8 8 11.9 4.1' stroke='black' stroke-width='1.4'/><circle cx='12.45' cy='3.55' r='2.2'/></svg>");
-  --node-done: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><mask id='m'><rect width='16' height='16' fill='white'/><path d='M7.6 8.4 11.4 4.6' stroke='black' stroke-width='1.5'/></mask><circle cx='8' cy='8' r='7.1' mask='url(%23m)'/><circle cx='12.45' cy='3.55' r='2.2'/></svg>");
+  /* A state vector on the unit circle. */
+  & .node-icon { border: .1em solid var(--block); background: color-mix(in oklab, var(--block) 24%, var(--bg)); rotate: 45deg; }
+  & .node-icon i:first-child {
+    display: block;
+    position: absolute;
+    left: 50%;
+    bottom: 50%;
+    width: .13em;
+    height: calc(50% + .05em);
+    translate: -50%;
+    background: var(--block);
+  }
+  & .node-icon i:first-child::before {
+    content: "";
+    position: absolute;
+    top: -.17em;
+    left: 50%;
+    width: .36em;
+    height: .36em;
+    translate: -50%;
+    border-radius: 50%;
+    background: var(--block);
+  }
   /* The cover shows the whole Bloch sphere. */
   --emblem: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><g fill='none' stroke='black'><circle cx='16' cy='16' r='13.6' stroke-width='1.7'/><ellipse cx='16' cy='16' rx='13.6' ry='4.4' stroke-width='1.2' stroke-opacity='.6'/><path d='M16 2.4v27.2' stroke-width='1.2' stroke-opacity='.6' stroke-dasharray='1.6 1.8'/><path d='M16 16 22.6 5.6' stroke-width='2.2' stroke-linecap='round'/></g><circle cx='22.6' cy='5.6' r='2.3'/><circle cx='16' cy='16' r='1.5'/></svg>");
 
   & .ket { white-space: nowrap; }
 }
+@media (prefers-reduced-motion: no-preference) {
+  [data-course="where-quantum-speedups-come-from"] .map-node:is(:hover, :focus-visible) .node-icon { animation: turn-state 2.4s linear infinite; }
+}
+@keyframes turn-state { to { rotate: 405deg; } }

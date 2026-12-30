@@ -131,7 +131,9 @@ Each course fixes its look in `course.css`. Put every rule under the course’s 
 
 `reader/reader.css` derives muted text, rules, code backgrounds and the current-module highlight from these. Other tokens a course may set: `--mono`, `--heading-weight`, `--heading-tracking`, `--radius`, and any colors its figures use, such as the axis colors in `how-3d-scenes-become-images/course.css`.
 
-**Node icon.** Map nodes are CSS masks filled with the part color: `--node-todo` for an unfinished module and `--node-done` once it is marked complete, both SVG data URLs drawn in black. Set `--node-ratio` when the icon isn’t square. For shading, set `--done-fill` on `.node` to a gradient that uses `var(--block)`, the part color. The cover emblem uses `--node-done` unless `--emblem` names a larger drawing; color it with `--emblem-fill` on `.emblem`. Without any of these, nodes are rings that fill in.
+**Node icon.** Style `.node-icon` to draw the map icon in `var(--block)`, the part color. It is a ring by default, filled in once completed, and holds five empty `<i>` elements, hidden until a course shapes them; the Minecraft course uses them as the faces of a cube. Size everything from `--node-size`, since side modules are smaller. For movement on hover, animate `.node-icon` under `.map-node:is(:hover, :focus-visible)` inside a `prefers-reduced-motion: no-preference` query. `reader.css` places the checkmark over completed modules.
+
+**Emblem.** The cover shows `--emblem`, an SVG data URL drawn in black and used as a mask. Set `--emblem-ratio` when it isn’t square, and `--emblem-fill` on `.emblem` for shading. Without these it is a plain disc.
 
 ## Icons and installing
 
@@ -143,15 +145,15 @@ Add the course to the root `index.html`: link its `course.css` in the `<head>`, 
 
 ```html
 <li class="book" data-course="home-espresso">
-  <a class="cover" href="home-espresso/index.html">
-    <h2>Home Espresso</h2>
+  <div class="cover">
+    <h2><a href="home-espresso/index.html">Home Espresso</a></h2>
     <p>One sentence on the problem the course solves.</p>
-    <span class="emblem" aria-hidden="true"></span>
-  </a>
+    <div class="foot"><span class="emblem" aria-hidden="true"></span></div>
+  </div>
 </li>
 ```
 
-Check the cover in light and dark mode, then follow its link and the wordmark in the course sidebar back.
+Check the cover in light and dark mode, then follow its link, and “← More courses” back.
 
 ## Assumptions
 
@@ -161,7 +163,7 @@ Before the outline on each course index, show an “Assumptions” list drawn fr
 
 `reader/course.js` builds these from `course-map.js`. Don’t write them into pages.
 
-- The course map in a sidebar (a drawer on small screens): parts in order, one node per module, side modules and parallel branches in their own lanes.
+- The course map at the left edge of the window (a drawer on small screens): parts in order, one node per module, side modules and parallel branches in their own lanes.
 - “On this page” links from the page’s `h2` and `h3` headings, beside the text on wide screens and in a menu above it otherwise. Existing heading IDs are kept.
 - A “Mark complete” toggle and previous and next links at the end of each module. Completion is stored in `localStorage` under `tailored-course:<key>:<id>`.
 - A “Start” or “Continue” link on the contents page. The last module opened is stored under `tailored-courses:last:<course-slug>`, which the landing page also reads.

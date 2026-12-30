@@ -13,7 +13,7 @@
   --heading-font: var(--sans);
   --body-font: "Iowan Old Style", "Palatino Linotype", "URW Palladio L", P052, serif;
 
-  /* Map nodes default to a ring that fills in when completed. To draw something from
-     the subject instead, set --node-todo and --node-done to SVG masks and, for shading,
-     --done-fill on .node. inside-minecraft-java-edition/course.css draws a block. */
+  /* Map nodes default to a ring and the cover emblem to a disc. To draw something from
+     the subject instead, style .node-icon and set --emblem to an SVG mask, as
+     inside-minecraft-java-edition/course.css does with a block. */
 }

@@ -14,59 +14,102 @@
 <script src="reader/reader.js"></script>
 <style>
   body {
-    max-width: 70rem;
+    max-width: 58rem;
     margin: 0 auto;
     padding: clamp(1.75rem, 6vh, 4rem) clamp(1.25rem, 4vw, 3rem) 2.5rem;
   }
   header { display: flex; align-items: start; justify-content: space-between; gap: 1rem; }
-  h1 { margin: 0; font-size: clamp(2.6rem, 1.5rem + 4vw, 4.5rem); line-height: 1.1; }
-  .intro { max-width: 32em; margin: 1rem 0 clamp(2.25rem, 7vh, 4rem); color: var(--muted); font-size: 1.1em; }
+  h1 { margin: 0 0 clamp(2rem, 6vh, 3.5rem); font-size: clamp(2.6rem, 1.5rem + 4vw, 4.5rem); line-height: 1.1; }
 
   .shelf {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
-    gap: clamp(1.5rem, 3vw, 2.5rem);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    gap: clamp(2.25rem, 5vw, 3.75rem);
     margin: 0;
-    padding: 0;
+    padding: 0 12px 0 0;
     list-style: none;
   }
-  .book { display: flex; flex-direction: column; gap: .9rem; }
+  .book { margin: 0; }
+
+  /* A clothbound book seen from just above: a hinge beside the spine, then page
+     edges and the back board stacked up as offset shadows. */
   .book .cover {
+    --lx: 50%;
+    --ly: -100%;
+    position: relative;
     display: flex;
-    flex: 1;
     flex-direction: column;
-    min-height: min(22rem, 64vh);
-    padding: 1.6rem 1.5rem 1.7rem 2.1rem;
-    box-shadow: inset .55rem 0 0 rgb(0 0 0 / .2), 0 1px 2px rgb(0 0 0 / .15), 0 .9rem 1.6rem -.9rem rgb(0 0 0 / .45);
-    text-decoration: none;
+    height: 100%;
+    min-height: 31rem;
+    padding: 2.1rem 1.75rem 1.75rem 3rem;
+    border-radius: 3px 7px 7px 3px;
+    background:
+      linear-gradient(to right, rgb(0 0 0 / .3), rgb(255 255 255 / .09) .4rem, rgb(0 0 0 / .04) 1rem, rgb(0 0 0 / .32) 1.3rem, rgb(0 0 0 / .12) 1.45rem, rgb(255 255 255 / .12) 1.65rem, #0000 2rem),
+      repeating-linear-gradient(to bottom, rgb(255 255 255 / .035) 0 1px, #0000 1px 3px),
+      repeating-linear-gradient(to right, rgb(0 0 0 / .07) 0 1px, #0000 1px 3px),
+      var(--cover);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / .2), inset -1px -1px 0 rgb(0 0 0 / .3),
+      4px 4px 0 -3px var(--paper-edge), 5px 5px 0 -3px var(--paper), 6px 6px 0 -3px var(--paper),
+      7px 7px 0 -3px var(--paper-edge), 8px 8px 0 -3px var(--paper), 9px 9px 0 -3px var(--paper),
+      10px 10px 0 -3px var(--paper-edge), 11px 11px 0 -3px var(--paper), 12px 12px 0 -3px var(--paper),
+      11px 11px 0 0 color-mix(in oklab, var(--cover), black 32%),
+      14px 18px 14px rgb(0 0 0 / .22), 20px 30px 44px -6px rgb(0 0 0 / .35);
   }
-  .book h2 {
-    margin: 0 0 .9rem;
-    font-size: 1.55rem;
-    line-height: 1.22;
+  /* Titles and emblems are stamped in foil, dimmer than --on-cover until light falls on them. */
+  .book { --foil: color-mix(in oklab, var(--on-cover) 88%, var(--cover)); }
+  .book h2 { margin: 0 0 1rem; font-size: 1.75rem; line-height: 1.22; text-shadow: 0 -1px 0 rgb(0 0 0 / .35); }
+  .book h2 a { color: var(--foil); text-decoration: none; }
+  .book h2 a::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+  .book p { margin: 0 0 2rem; color: color-mix(in oklab, var(--on-cover) 82%, var(--cover)); font-family: var(--body-font); font-size: 1.02rem; line-height: 1.5; }
+  .book .foot { display: flex; align-items: end; justify-content: space-between; gap: 1.5rem; margin-top: auto; }
+  .book .emblem { flex: none; width: 4rem; }
+  .book .continue {
+    position: relative;
+    padding: .35rem 0;
+    color: var(--on-cover);
+    font: 600 var(--ui-size)/1.35 var(--sans);
+    text-align: right;
+    text-wrap: balance;
+    text-decoration-color: color-mix(in oklab, var(--on-cover) 45%, var(--cover));
   }
-  .book p { margin: 0 0 2rem; color: color-mix(in oklab, var(--on-cover) 84%, var(--cover)); font-family: var(--body-font); font-size: .98rem; line-height: 1.5; }
-  .book .emblem { width: 3.5rem; margin-top: auto; }
-  .book .continue { align-self: start; color: var(--link); font: 600 var(--ui-size)/1.35 var(--sans); }
-  @media (prefers-reduced-motion: no-preference) {
-    .book .cover { transition: translate .18s ease-out, box-shadow .18s ease-out; }
+  .book .continue:hover { text-decoration-color: currentColor; }
+  .book .cover:has(h2 a:focus-visible) { outline: 3px solid var(--text); outline-offset: 4px; }
+  .book h2 a:focus-visible { outline: 0; }
+  .book .continue:focus-visible { outline-color: var(--on-cover); }
+
+  /* Lamplight that trails the pointer: a broad pool that brings up the cloth and foil,
+     and a small reflection on the cover under the pointer. */
+  .book .cover::before, .book .cover::after {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    border-radius: inherit;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .45s ease;
   }
-  .book .cover:hover {
-    translate: 0 -3px;
-    box-shadow: inset .55rem 0 0 rgb(0 0 0 / .2), 0 1px 2px rgb(0 0 0 / .15), 0 1.2rem 2rem -.9rem rgb(0 0 0 / .5);
+  .book .cover::before {
+    background: radial-gradient(circle 24rem at var(--lx) var(--ly), rgb(255 246 224 / .8), rgb(255 246 224 / .28) 45%, #0000);
+    mix-blend-mode: overlay;
   }
-  .book .cover:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
+  .book .cover::after {
+    background: radial-gradient(circle 13rem at var(--lx) var(--ly), rgb(255 248 232 / .2), rgb(255 248 232 / .07) 40%, #0000);
+  }
+  .shelf.lit .cover::before, .shelf.lit .cover:hover::after { opacity: 1; }
+
   @media (max-width: 40rem) {
-    .book .cover { min-height: 0; }
-    .book p { margin-bottom: 0; }
-    .book .emblem { order: -1; width: 2.5rem; margin: 0 0 1.25rem; }
+    .book .cover { min-height: 24rem; padding: 1.75rem 1.4rem 1.4rem 2.6rem; }
+    .book .emblem { width: 3.25rem; }
   }
 
   footer {
     display: flex;
     flex-wrap: wrap;
+    justify-content: space-between;
     gap: .5rem 1.75rem;
-    margin-top: clamp(3rem, 9vh, 5rem);
+    margin-top: clamp(4rem, 10vh, 6rem);
     padding-top: 1.25rem;
     border-top: 1px solid var(--rule);
     font: var(--ui-size)/1.4 var(--sans);
@@ -78,35 +121,34 @@
   <h1 class="wordmark">Tailored Courses</h1>
   <span data-settings></span>
 </header>
-<p class="intro">Each course starts from a practical problem and builds up the background you need to solve it.</p>
 <main>
   <ul class="shelf">
     <li class="book" data-course="inside-minecraft-java-edition">
-      <a class="cover" href="inside-minecraft-java-edition/index.html">
-        <h2>Inside Minecraft Java Edition</h2>
+      <div class="cover">
+        <h2><a href="inside-minecraft-java-edition/index.html">Inside Minecraft Java Edition</a></h2>
         <p>Trace a crash back to a mod, find out why a world lags, and follow the Java code behind both problems.</p>
-        <span class="emblem" aria-hidden="true"></span>
-      </a>
+        <div class="foot"><span class="emblem" aria-hidden="true"></span></div>
+      </div>
     </li>
     <li class="book" data-course="where-quantum-speedups-come-from">
-      <a class="cover" href="where-quantum-speedups-come-from/index.html">
-        <h2>Where Quantum Speedups Come From</h2>
+      <div class="cover">
+        <h2><a href="where-quantum-speedups-come-from/index.html">Where Quantum Speedups Come From</a></h2>
         <p>Learn the math behind quantum circuits from high school algebra up, and find out which problems a quantum computer can actually solve faster.</p>
-        <span class="emblem" aria-hidden="true"></span>
-      </a>
+        <div class="foot"><span class="emblem" aria-hidden="true"></span></div>
+      </div>
     </li>
     <li class="book" data-course="how-3d-scenes-become-images">
-      <a class="cover" href="how-3d-scenes-become-images/index.html">
-        <h2>How 3D Scenes Become Images</h2>
+      <div class="cover">
+        <h2><a href="how-3d-scenes-become-images/index.html">How 3D Scenes Become Images</a></h2>
         <p>Follow a photographed desk through modeling, materials and light to a finished Blender render, then work out what each graphics setting in a modern game costs and changes.</p>
-        <span class="emblem" aria-hidden="true"></span>
-      </a>
+        <div class="foot"><span class="emblem" aria-hidden="true"></span></div>
+      </div>
     </li>
   </ul>
 </main>
 <footer>
   <a href="https://github.com/emiabo/TailoredCourses/archive/refs/heads/main.zip">Download all courses (ZIP)</a>
-  <a href="https://github.com/emiabo/TailoredCourses#making-your-own-course">Make your own course</a>
+  <a href="https://github.com/emiabo/TailoredCourses">Make or change course</a>
 </footer>
 <script>
   // Offer to pick up where the reader left off; course pages record the last module opened.
@@ -114,13 +156,41 @@
     let last = null;
     try { last = JSON.parse(localStorage.getItem("tailored-courses:last:" + book.dataset.course)); } catch {}
     if (!last?.file) continue;
-    const link = Object.assign(document.createElement("a"), {
+    book.querySelector(".foot").append(Object.assign(document.createElement("a"), {
       className: "continue",
       href: book.dataset.course + "/" + last.file,
-      textContent: "Continue with " + last.label,
-    });
-    book.append(link);
+      textContent: last.label.replace(/^\S+ · /, "") + " →",
+    }));
   }
+
+  // The light on the covers follows the pointer, a little behind it.
+  const shelf = document.querySelector(".shelf");
+  const covers = [...shelf.querySelectorAll(".cover")];
+  const ease = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 0.13;
+  const pointer = { x: 0, y: 0 };
+  let light = null;
+  let frame = null;
+  function follow() {
+    light.x += (pointer.x - light.x) * ease;
+    light.y += (pointer.y - light.y) * ease;
+    for (const cover of covers) {
+      const box = cover.getBoundingClientRect();
+      cover.style.setProperty("--lx", light.x - box.left + "px");
+      cover.style.setProperty("--ly", light.y - box.top + "px");
+    }
+    const settled = Math.hypot(pointer.x - light.x, pointer.y - light.y) < 0.5;
+    frame = settled ? null : requestAnimationFrame(follow);
+  }
+  addEventListener("pointermove", (e) => {
+    if (e.pointerType === "touch") return;
+    pointer.x = e.clientX;
+    pointer.y = e.clientY;
+    light ??= { ...pointer };
+    shelf.classList.add("lit");
+    frame ??= requestAnimationFrame(follow);
+  }, { passive: true });
+  addEventListener("scroll", () => { if (light) frame ??= requestAnimationFrame(follow); }, { passive: true });
+  document.documentElement.addEventListener("pointerleave", () => shelf.classList.remove("lit"));
 </script>
 </body>
 </html>

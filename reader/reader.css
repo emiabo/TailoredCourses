@@ -46,15 +46,15 @@
   --heading-tracking: .005em;
   --radius: .375rem;
 
-  /* Map nodes are masks: an open shape until completed, then a filled one. */
-  --node-todo: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='6.3' fill='none' stroke='black' stroke-width='1.9'/></svg>");
-  --node-done: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='7.25'/></svg>");
-  --node-ratio: 1;
-
   --reading-size: clamp(1.0625rem, .9rem + .3vw, 1.25rem);
   --ui-size: clamp(.9375rem, .85rem + .12vw, 1.0625rem);
+  --nav-size: calc(var(--ui-size) - .0625rem);
   --sidebar-width: 21rem;
   --toc-width: 14rem;
+
+  /* Page edges of the course covers */
+  --paper: light-dark(#f3ebda, #cfc5b1);
+  --paper-edge: light-dark(#bfb299, #8f8571);
 
   color-scheme: light dark;
   --warn: light-dark(#a84b18, #e08a52);
@@ -199,9 +199,9 @@ mtd { padding: .1em .45em; }
 }
 .emblem {
   display: block;
-  aspect-ratio: var(--node-ratio);
+  aspect-ratio: var(--emblem-ratio, 1);
   background: var(--emblem-fill, var(--on-cover));
-  mask: var(--emblem, var(--node-done)) center / contain no-repeat;
+  mask: var(--emblem, radial-gradient(circle closest-side, #000 98%, #0000)) center / contain no-repeat;
 }
 
 /* Buttons that hold only an icon or a short glyph */
@@ -264,7 +264,7 @@ mtd { padding: .1em .45em; }
 
 .course-map {
   font-family: var(--sans);
-  font-size: var(--ui-size);
+  font-size: var(--nav-size);
   line-height: 1.38;
 }
 /* Below the desktop layout the map is a drawer opened from the top bar. */
@@ -290,7 +290,8 @@ mtd { padding: .1em .45em; }
 }
 
 .nav-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: 0 .25rem .9rem .75rem; }
-.nav-head .wordmark { font-size: 1.12em; }
+.nav-head a { color: var(--muted); text-decoration: none; }
+.nav-head a:hover { color: var(--text); text-decoration: underline; }
 .nav-course {
   display: flex;
   align-items: center;
@@ -305,10 +306,11 @@ mtd { padding: .1em .45em; }
 }
 .nav-course:hover { background: var(--surface); }
 .nav-course[aria-current] { background: var(--accent-soft); }
-.nav-course .cover { flex: none; display: grid; place-items: center; width: 1.9rem; height: 2.5rem; padding: .4rem .3rem .4rem .5rem; }
+.nav-course .cover { flex: none; display: grid; place-items: center; width: 1.9rem; height: 2.5rem; padding: .4rem .3rem .4rem .5rem; box-shadow: inset .2rem 0 0 rgb(0 0 0 / .2), 1px 1px 0 var(--paper-edge), 2px 2px 0 var(--paper); }
 .nav-course .emblem { width: 100%; }
 
-.map { --lane: 1.05em; --node-size: 1em; --rail: calc(var(--lanes, 1) * var(--lane)); position: relative; }
+.course-map { --lane: 1.2em; --node-size: 1.25em; --rail: calc(var(--lanes, 1) * var(--lane)); }
+.map { position: relative; }
 .map h2 {
   margin: 1.1rem 0 .3rem;
   padding: 0 .6rem 0 calc(.6rem + var(--rail) + .45rem);
@@ -332,22 +334,30 @@ mtd { padding: .1em .45em; }
 .map-node .num { color: var(--muted); font-variant-numeric: tabular-nums; }
 .map-node[aria-current] .num { color: var(--text); }
 .map-node .rail { position: relative; height: 1.38em; }
-.map-edges { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+.map-edges { position: absolute; z-index: 1; inset: 0; overflow: visible; pointer-events: none; }
 .map-edges path { fill: none; stroke: color-mix(in oklab, var(--text) 32%, var(--bg)); stroke-width: 1.5; stroke-linecap: round; }
 .map-edges .side { stroke-dasharray: 1.5 3.5; }
 
+/* A node holds the course's icon with a checkmark over it once completed. The five
+   empty <i> elements are there for a course to shape, such as the faces of a cube. */
 .node {
   position: absolute;
   top: 50%;
   left: calc((var(--row) + .5) * var(--lane));
   width: var(--node-size);
-  aspect-ratio: var(--node-ratio);
+  height: var(--node-size);
   translate: -50% -50%;
-  background: var(--block);
-  mask: var(--node-todo) center / contain no-repeat;
 }
-.side .node { --node-size: .78em; }
-.done .node { background: var(--done-fill, var(--block)); mask-image: var(--node-done); }
+.side .node { --node-size: 1.05em; }
+.node-icon { position: absolute; inset: 0; border: .14em solid var(--block); border-radius: 50%; }
+.node-icon i { display: none; }
+.done .node-icon { background: var(--block); }
+.done .node::after {
+  content: "";
+  position: absolute;
+  inset: 13%;
+  background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke-linecap='round' stroke-linejoin='round'><path d='M3.6 8.6 6.7 11.7 12.6 4.9' stroke='black' stroke-opacity='.72' stroke-width='4.8'/><path d='M3.6 8.6 6.7 11.7 12.6 4.9' stroke='white' stroke-width='2.6'/></svg>") center / contain no-repeat;
+}
 
 .toc { display: none; }
 .toc-title { margin: 0 0 .6rem; color: var(--text); font-weight: 650; }
@@ -372,38 +382,36 @@ mtd { padding: .1em .45em; }
 
 @media (min-width: 64rem) {
   :root[data-course] { scroll-padding-top: 1.5rem; }
+  /* The map sits against the window's left edge and the text is centered in what is left. */
   :root[data-course] body {
     display: grid;
-    grid-template-columns: var(--sidebar-width) minmax(0, var(--measure));
-    justify-content: center;
+    grid-template-columns: minmax(var(--sidebar-width), 1fr) minmax(0, var(--measure)) minmax(0, 1fr);
     align-items: start;
-    column-gap: clamp(2rem, 3.5vw, 4.5rem);
-    padding: 0 1.5rem;
+    column-gap: clamp(1.75rem, 3vw, 4rem);
+    padding-right: 1.5rem;
   }
   .topbar { display: none; }
   .course-map[popover] {
     display: block;
-    position: sticky;
-    top: 0;
+    position: relative;
     inset: auto;
-    z-index: auto;
-    width: auto;
-    height: 100dvh;
-    padding: 1.4rem 0 3rem;
+    width: var(--sidebar-width);
+    height: auto;
+    padding: 1.4rem 0 3rem .5rem;
+    overflow: visible;
     border: 0;
     background: none;
-    scrollbar-width: thin;
-    scrollbar-color: var(--rule) transparent;
   }
   :root[data-course] main { grid-column: 2; max-width: none; margin: 0; padding: 3rem 0 6rem; }
 }
 @media (min-width: 86rem) {
-  :root[data-course] body { grid-template-columns: var(--sidebar-width) minmax(0, var(--measure)) var(--toc-width); }
+  :root[data-course] body { grid-template-columns: minmax(var(--sidebar-width), 1fr) minmax(0, var(--measure)) minmax(var(--toc-width), 1fr); }
   .toc {
     display: block;
     grid-column: 3;
     position: sticky;
     top: 0;
+    width: var(--toc-width);
     max-height: 100dvh;
     overflow-y: auto;
     padding: 3.4rem 0 2rem;
@@ -411,6 +419,22 @@ mtd { padding: .1em .45em; }
     scrollbar-width: thin;
   }
   .toc-inline { display: none; }
+}
+
+/* Scrolling down hides the map's text and leaves its icons. The hidden part is clipped,
+   so only the icons respond to the pointer and nothing moves when the text returns. */
+@media (min-width: 64rem) and (hover: hover) {
+  .course-map { clip-path: inset(-1rem); }
+  .nav-head, .nav-course > :last-child, .map h2, .map-node > :not(.rail) { opacity: 1; }
+  .reading .course-map:not(:hover, :has(:focus-visible)) {
+    clip-path: inset(-1rem calc(100% - max(3.9rem, 1.5rem + var(--rail))) -1rem -1rem);
+    & .map-node[aria-current] { clip-path: inset(0 calc(100% - var(--rail) - 1rem) 0 0 round .45rem); }
+    & .nav-head, & .nav-course > :last-child, & .map h2, & .map-node > :not(.rail) { opacity: 0; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .course-map { transition: clip-path .22s ease; }
+    .nav-head, .nav-course > :last-child, .map h2, .map-node > :not(.rail) { transition: opacity .22s ease; }
+  }
 }
 
 /* End of a module */
@@ -469,10 +493,10 @@ mtd { padding: .1em .45em; }
 #assumptions div { display: flex; flex-wrap: wrap; column-gap: 1rem; }
 #assumptions div a { font: 500 var(--ui-size)/2 var(--sans); }
 
-.outline { --lane: 1.4em; --node-size: .9em; --row: 0; margin: 0 0 1.5rem; padding: 0; list-style: none; }
-.outline li { position: relative; margin: 0 0 1rem; padding-left: 2.1em; }
+.outline { margin: 0 0 1.5rem; padding: 0; list-style: none; }
+.outline li { margin: 0 0 1rem; }
 .outline li.side { margin-left: 1.6em; }
-.outline .node { top: .78em; left: .6em; }
+.outline .done a::after { content: " ✓" / ""; }
 .outline a { font-family: var(--sans); font-weight: 600; text-decoration: none; }
 .outline a:hover { text-decoration: underline; }
 .outline .num { color: var(--muted); font-weight: 400; margin-right: .35em; }
@@ -506,20 +530,86 @@ mtd { padding: .1em .45em; }
     max-height: calc(100dvh - 5rem);
   }
 }
+/* On wide course pages the button scrolls away with the map; keep the open panel in view. */
+@media (min-width: 64rem) {
+  :root[data-course] .settings[popover] { position-area: none; inset: 4.25rem auto auto 1rem; margin: 0; max-height: calc(100dvh - 5.25rem); }
+}
 .settings fieldset { min-width: 0; margin: 0 0 1.1rem; padding: 0; border: 0; }
 .settings legend { margin-bottom: .45rem; padding: 0; font-weight: 650; }
-.segmented { display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; padding: .2rem; border-radius: .5rem; background: var(--surface); }
-.segmented label { position: relative; padding: .4rem .3rem; border-radius: .35rem; text-align: center; cursor: pointer; }
+.segmented { display: grid; grid-auto-columns: minmax(max-content, 1fr); grid-auto-flow: column; padding: .2rem; border-radius: .5rem; background: var(--surface); }
+.segmented label { position: relative; display: flex; align-items: center; justify-content: center; gap: .4rem; padding: .45rem .65rem; border-radius: .35rem; color: var(--muted); white-space: nowrap; cursor: pointer; }
+.segmented svg { width: 1.05rem; height: 1.05rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .segmented input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
-.segmented label:has(:checked) { background: var(--bg); box-shadow: 0 1px 2px rgb(0 0 0 / .18); font-weight: 600; }
+.segmented label:has(:checked) { background: light-dark(var(--bg), color-mix(in oklab, var(--text) 20%, var(--surface))); color: var(--text); box-shadow: 0 1px 2px rgb(0 0 0 / .25); }
 .segmented label:has(:focus-visible) { outline: 2px solid var(--link); outline-offset: 1px; }
 .settings .pickers { display: grid; gap: .45rem; margin-top: .6rem; }
 .settings .pickers[hidden] { display: none; }
 .settings .pickers label { display: flex; align-items: center; justify-content: space-between; }
 .settings input[type="color"] { width: 3.25rem; height: 1.9rem; padding: 2px; border: 1px solid var(--rule); border-radius: .3rem; background: none; }
-.settings .slider { display: grid; grid-template-columns: 1fr auto; margin: 0 0 .9rem; font-weight: 650; }
-.settings .slider output { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
-.settings .slider input { grid-column: 1 / -1; width: 100%; margin: .4rem 0 0; accent-color: var(--accent); }
+
+/* A ruler: one tick per step, a longer one at the default, and a marker that slides along it. */
+.settings .slider { display: grid; grid-template-columns: 1.5rem 1fr 1.5rem; align-items: center; column-gap: .4rem; margin: 0 0 .8rem; font-weight: 650; }
+.slider > :first-child { grid-column: 1 / -1; display: flex; justify-content: space-between; }
+.slider output { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+.slider svg { margin-bottom: .9rem; width: 1.5rem; height: 1.5rem; color: var(--muted); fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.ruler {
+  --thumb: .8rem;
+  --span: calc(100% - var(--thumb));
+  --tick: color-mix(in oklab, var(--text) 42%, var(--bg));
+  position: relative;
+  height: 2.25rem;
+}
+.ruler::before {
+  content: "";
+  position: absolute;
+  inset: auto calc(var(--thumb) / 2 - 1px) .2rem calc(var(--thumb) / 2);
+  height: .4rem;
+  background: repeating-linear-gradient(to right, var(--tick) 0 1px, #0000 1px calc((100% - 1px) / var(--steps)));
+}
+.ruler::after {
+  content: "";
+  position: absolute;
+  bottom: .2rem;
+  left: calc(var(--thumb) / 2 + var(--span) * var(--default));
+  width: 2px;
+  height: .7rem;
+  translate: -.5px;
+  background: var(--text);
+}
+.ruler input { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; margin: 0; appearance: none; background: none; cursor: grab; }
+.ruler input:active { cursor: grabbing; }
+.ruler input:focus-visible { outline-offset: 0; border-radius: .3rem; }
+.ruler input::-webkit-slider-runnable-track {
+  height: 1.35rem;
+  margin-bottom: .75rem;
+  background: linear-gradient(to right, var(--accent) calc(var(--thumb) / 2 + var(--span) * var(--at)), var(--rule) 0) center / 100% 3px no-repeat;
+}
+.ruler input::-moz-range-track {
+  height: 1.35rem;
+  margin-bottom: .75rem;
+  background: linear-gradient(to right, var(--accent) calc(var(--thumb) / 2 + var(--span) * var(--at)), var(--rule) 0) center / 100% 3px no-repeat;
+}
+.ruler input::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--thumb);
+  height: 1.35rem;
+  border: 0;
+  background: var(--accent);
+  clip-path: polygon(0 0, 100% 0, 100% 68%, 50% 100%, 0 68%);
+}
+.ruler input::-moz-range-thumb {
+  width: var(--thumb);
+  height: 1.35rem;
+  border: 0;
+  border-radius: 0;
+  background: var(--accent);
+  clip-path: polygon(0 0, 100% 0, 100% 68%, 50% 100%, 0 68%);
+}
+@media (forced-colors: active) {
+  .ruler::before, .ruler::after { display: none; }
+  .ruler input { appearance: auto; }
+}
+
 .settings .font { display: grid; grid-template-columns: 5.5rem 1fr; align-items: center; gap: .1rem .5rem; margin-bottom: .55rem; }
 .settings .font input {
   min-width: 0;
@@ -532,6 +622,7 @@ mtd { padding: .1em .45em; }
 }
 .settings .font output { grid-column: 2; color: var(--muted); font-size: .86em; }
 .settings .font output:empty { display: none; }
+.settings .font-note { margin: 0; color: var(--muted); font-size: .8em; }
 .settings .reset { padding: .3rem 0; border: 0; background: none; color: var(--link); font: inherit; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
 
 @media print {

@@ -13,6 +13,14 @@
     leading: { label: "Line spacing", min: 1.3, max: 2.2, step: 0.05, value: 1.6, prop: "--leading", show: (v) => v.toFixed(2) },
     chars: { label: "Line length", min: 50, max: 90, step: 2, value: 68, prop: "--chars", show: (v) => v + " characters", course: true },
   };
+  // What each end of a slider looks like.
+  const ENDS = {
+    scale: ["M9 16.5 12 9l3 7.5M10 14h4", "M5 19 12 3l7 16M7.6 13.5h8.8"],
+    leading: ["M5 9h14M5 12h14M5 15h14", "M5 5h14M5 12h14M5 19h14"],
+    chars: ["M8.5 6h7M8.5 10h7M8.5 14h7M8.5 18h4", "M3 6h18M3 10h18M3 14h18M3 18h11"],
+  };
+  const SUN = "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4";
+  const MOON = "M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z";
   const COLORS = { bg: "Background", text: "Text", accent: "Links and accents" };
   const FACES = {
     body: { label: "Body", prop: "--body-font" },
@@ -109,9 +117,15 @@
     return node;
   };
 
-  function segmented(legend, name, options) {
+  function icon(path) {
+    const holder = document.createElement("template");
+    holder.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
+    return holder.content;
+  }
+
+  function segmented(legend, name, options, icons = {}) {
     const labels = Object.entries(options).map(([value, text]) =>
-      el("label", {}, el("input", { type: "radio", name, value }), text));
+      el("label", {}, el("input", { type: "radio", name, value }), icons[value] ? icon(icons[value]) : "", text));
     return el("fieldset", {}, el("legend", { textContent: legend }), el("div", { className: "segmented" }, ...labels));
   }
 
@@ -120,7 +134,7 @@
     const menu = el("form", { id: "reader-settings", className: "settings", popover: "auto" });
     menu.setAttribute("aria-label", "Reading settings");
 
-    menu.append(segmented("Appearance", "mode", { system: "System", light: "Light", dark: "Dark" }));
+    menu.append(segmented("Appearance", "mode", { system: "System", light: "Light", dark: "Dark" }, { light: SUN, dark: MOON }));
 
     const pickers = el("div", { className: "pickers" });
     for (const [name, text] of Object.entries(COLORS)) {
@@ -133,7 +147,20 @@
     for (const [name, s] of Object.entries(SLIDERS)) {
       if (s.course && !inCourse) continue;
       const range = el("input", { type: "range", name, min: s.min, max: s.max, step: s.step });
-      menu.append(el("label", { className: "slider" }, s.label, el("output"), range));
+      range.setAttribute("aria-label", s.label);
+      const at = (v) => (v - s.min) / (s.max - s.min);
+      const ruler = el("span", { className: "ruler" }, range);
+      ruler.style.setProperty("--steps", Math.round((s.max - s.min) / s.step));
+      ruler.style.setProperty("--default", at(s.value));
+      s.render = (v) => {
+        range.value = v;
+        range.setAttribute("aria-valuetext", s.show(v));
+        ruler.style.setProperty("--at", at(v));
+        row.querySelector("output").value = s.show(v);
+      };
+      const row = el("div", { className: "slider" },
+        el("div", {}, s.label, el("output")), icon(ENDS[name][0]), ruler, icon(ENDS[name][1]));
+      menu.append(row);
     }
 
     const fonts = el("fieldset", {}, el("legend", { textContent: "Fonts" }));
@@ -146,6 +173,7 @@
     const suggestions = ["Literata", "Source Serif 4", "Lexend", "Inter", "IBM Plex Sans", "JetBrains Mono",
       "Georgia", "Verdana", "Iowan Old Style", "Palatino", "Avenir Next", "Segoe UI", "Cascadia Code", "Consolas", "Menlo"];
     fonts.append(el("datalist", { id: "reader-fonts" }, ...suggestions.map((value) => el("option", { value }))));
+    fonts.append(el("p", { className: "font-note", textContent: "Local fonts and Google Fonts are supported." }));
     menu.append(fonts);
 
     menu.append(el("button", { type: "button", className: "reset", textContent: "Restore defaults" }));
@@ -192,9 +220,7 @@
         for (const name in COLORS) field("color-" + name).value = c[name];
       }
       for (const [name, s] of Object.entries(SLIDERS)) {
-        if (!field(name)) continue;
-        field(name).value = prefs[name] ?? s.value;
-        field(name).previousElementSibling.value = s.show(Number(field(name).value));
+        s.render?.(prefs[name] ?? s.value);
       }
       for (const [face, { prop }] of Object.entries(FACES)) {
         const input = field("font-" + face);

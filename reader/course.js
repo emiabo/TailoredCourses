@@ -29,8 +29,8 @@
   };
   const MENU_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg>';
 
-  function moduleLink(m, className) {
-    const a = el("a", { href: m.file, className });
+  function mapLink(m) {
+    const a = el("a", { href: m.file, className: "map-node" });
     a.dataset.id = m.id;
     a.style.setProperty("--block", `var(--part-${m.part})`);
     a.style.setProperty("--row", m.row);
@@ -49,7 +49,7 @@
     nav.popover = "auto";
 
     const head = el("div", { className: "nav-head" },
-      el("a", { className: "wordmark", href: "../index.html", textContent: "Tailored Courses" }));
+      el("a", { href: "../index.html", textContent: "← More courses" }));
     head.append(el("span", { className: "settings-slot" }));
     head.lastChild.dataset.settings = "";
 
@@ -59,13 +59,14 @@
     if (isContents) title.setAttribute("aria-current", "page");
 
     const map = el("div", { className: "map" });
-    map.style.setProperty("--lanes", Math.max(...C.modules.map((m) => m.row)) + 1);
+    nav.style.setProperty("--lanes", Math.max(...C.modules.map((m) => m.row)) + 1);
     map.innerHTML = '<svg class="map-edges" aria-hidden="true"></svg>';
     C.parts.forEach((part, i) => {
       const list = el("ol");
       for (const m of C.modules.filter((x) => x.part === i)) {
-        const a = moduleLink(m, "map-node");
+        const a = mapLink(m);
         const node = el("span", { className: "node" });
+        node.innerHTML = '<span class="node-icon"><i></i><i></i><i></i><i></i><i></i></span>';
         node.dataset.id = m.id;
         a.append(
           el("span", { className: "rail" }, node),
@@ -93,17 +94,23 @@
     slot.dataset.settings = "";
     bar.append(menu, el("a", { className: "topbar-title", href: "index.html", textContent: C.title }), slot);
     nav.before(bar);
-    nav.addEventListener("toggle", (e) => menu.setAttribute("aria-expanded", String(e.newState === "open")));
+    nav.addEventListener("toggle", (e) => {
+      menu.setAttribute("aria-expanded", String(e.newState === "open"));
+      const here = nav.querySelector("[aria-current]");
+      if (e.newState === "open") nav.scrollTop = here.offsetTop + here.offsetHeight > nav.clientHeight ? here.offsetTop - nav.clientHeight / 3 : 0;
+    });
     matchMedia("(min-width: 64rem)").addEventListener("change", () => nav.hidePopover?.());
 
     const skip = el("a", { className: "skip-link", href: "#" + (main.id ||= "content"), textContent: "Skip to content" });
     document.body.prepend(skip);
 
-    const here = nav.querySelector("[aria-current]");
-    // Bring the current module into view only when the map is taller than the window.
-    requestAnimationFrame(() => {
-      if (here && here.offsetTop + here.offsetHeight > nav.clientHeight) nav.scrollTop = here.offsetTop - nav.clientHeight / 3;
-    });
+    // The map shows only its icons while the reader scrolls down.
+    let from = scrollY;
+    addEventListener("scroll", () => {
+      if (Math.abs(scrollY - from) < 6 && scrollY > 0) return;
+      document.documentElement.classList.toggle("reading", scrollY > from && scrollY > 24);
+      from = scrollY;
+    }, { passive: true });
   }
 
   // Lines between nodes, measured from the laid-out map so long titles can wrap.
@@ -204,9 +211,9 @@
       const list = el("ol", { className: "outline" });
       for (const m of C.modules.filter((x) => x.part === i)) {
         const a = el("a", { href: m.file }, el("span", { className: "num", textContent: m.num }), m.title);
-        const item = moduleLink(m, "");
-        const li = el("li", { className: item.className }, el("span", { className: "node", ariaHidden: "true" }), a);
-        li.style.cssText = item.style.cssText;
+        const li = el("li", {}, a);
+        li.classList.toggle("side", !!m.side);
+        li.classList.toggle("done", isDone(m.id));
         if (m.side) li.append(el("span", { className: "tag", textContent: "Optional" }));
         if (isDone(m.id)) a.append(el("span", { className: "visually-hidden", textContent: " (completed)" }));
         li.append(el("span", { className: "goal", textContent: m.goal }));
