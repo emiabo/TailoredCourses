@@ -11,7 +11,7 @@
   const SLIDERS = {
     scale: { label: "Text size", min: 0.5, max: 1.6, step: 0.05, value: 1, prop: "--text-scale", show: (v) => Math.round(v * 100) + "%" },
     leading: { label: "Line spacing", min: 1, max: 2.2, step: 0.05, value: 1.6, prop: "--leading", show: (v) => v.toFixed(2) },
-    chars: { label: "Line length", min: 50, max: 90, step: 2, value: 68, prop: "--chars", show: (v) => v + " characters", course: true },
+    chars: { label: "Line length", min: 50, max: 90, step: 2, value: 68, prop: "--chars", show: (v) => v + " characters" },
   };
   // What each end of a slider looks like.
   const ENDS = {
@@ -144,8 +144,8 @@
     colors.append(pickers);
     menu.append(colors);
 
-    for (const [name, s] of Object.entries(SLIDERS)) {
-      if (s.course && !inCourse) continue;
+    // The landing page has little text of its own, so it offers only appearance and colors.
+    for (const [name, s] of inCourse ? Object.entries(SLIDERS) : []) {
       const range = el("input", { type: "range", name, min: s.min, max: s.max, step: s.step });
       range.setAttribute("aria-label", s.label);
       const at = (v) => (v - s.min) / (s.max - s.min);
@@ -163,19 +163,22 @@
       menu.append(row);
     }
 
-    const fonts = el("fieldset", {}, el("legend", { textContent: "Fonts" }));
-    for (const [face, { label }] of Object.entries(FACES)) {
-      const input = el("input", { name: "font-" + face, autocomplete: "off", spellcheck: false, enterKeyHint: "done" });
-      input.setAttribute("list", "reader-fonts");
-      input.setAttribute("aria-describedby", "font-status-" + face);
-      fonts.append(el("label", { className: "font" }, label, input, el("output", { id: "font-status-" + face })));
+    if (inCourse) {
+      const fonts = el("fieldset", {}, el("legend", { textContent: "Fonts" }));
+      for (const [face, { label }] of Object.entries(FACES)) {
+        const input = el("input", { name: "font-" + face, autocomplete: "off", spellcheck: false, enterKeyHint: "done" });
+        input.setAttribute("list", "reader-fonts");
+        input.setAttribute("aria-describedby", "font-status-" + face);
+        fonts.append(el("label", { className: "font" }, label, input, el("output", { id: "font-status-" + face })));
+      }
+      const suggestions = ["Literata", "Source Serif 4", "Lexend", "Inter", "IBM Plex Sans", "JetBrains Mono",
+        "Georgia", "Verdana", "Iowan Old Style", "Palatino", "Avenir Next", "Segoe UI", "Cascadia Code", "Consolas", "Menlo"];
+      fonts.append(el("datalist", { id: "reader-fonts" }, ...suggestions.map((value) => el("option", { value }))));
+      fonts.append(el("p", { className: "note", textContent: "Local fonts and Google Fonts are supported." }));
+      menu.append(fonts);
     }
-    const suggestions = ["Literata", "Source Serif 4", "Lexend", "Inter", "IBM Plex Sans", "JetBrains Mono",
-      "Georgia", "Verdana", "Iowan Old Style", "Palatino", "Avenir Next", "Segoe UI", "Cascadia Code", "Consolas", "Menlo"];
-    fonts.append(el("datalist", { id: "reader-fonts" }, ...suggestions.map((value) => el("option", { value }))));
-    fonts.append(el("p", { className: "font-note", textContent: "Local fonts and Google Fonts are supported." }));
-    menu.append(fonts);
 
+    menu.append(el("p", { className: "note", textContent: "Settings apply to every course." }));
     menu.append(el("button", { type: "button", className: "reset", textContent: "Restore defaults" }));
 
     // One button per slot; on course pages the top bar and the sidebar each have one.
@@ -222,7 +225,7 @@
       for (const [name, s] of Object.entries(SLIDERS)) {
         s.render?.(prefs[name] ?? s.value);
       }
-      for (const [face, { prop }] of Object.entries(FACES)) {
+      for (const [face, { prop }] of inCourse ? Object.entries(FACES) : []) {
         const input = field("font-" + face);
         const own = prefs.fonts?.[face] ? null : getComputedStyle(root).getPropertyValue(prop);
         if (own) input.placeholder = fontName(own);
@@ -276,8 +279,9 @@
       document.activeElement?.blur();
     });
     menu.querySelector(".reset").addEventListener("click", () => {
-      // Keep custom colors so choosing Custom again brings them back.
-      prefs = { custom: prefs.custom };
+      // Keep custom colors so choosing Custom again brings them back, and on the
+      // landing page keep the settings its menu doesn't show.
+      prefs = inCourse ? { custom: prefs.custom } : { ...prefs, mode: undefined, colors: undefined };
       for (const face in status) status[face] = "";
       save();
       apply();

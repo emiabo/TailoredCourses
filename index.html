@@ -20,11 +20,14 @@
   }
   @media (min-width: 100rem) { body { max-width: 84rem; } }
   header { display: flex; align-items: start; justify-content: space-between; gap: 1rem; margin-bottom: clamp(2rem, 6vh, 3.5rem); }
-  header { --title-size: clamp(2.6rem, 1.5rem + 4vw, 4.5rem); }
-  h1 { margin: 0 0 .6rem; font-size: var(--title-size); line-height: 1.1; }
-  /* Lines up with the stem of the title's T; its crossbar overhangs to the left. */
-  .about { margin-left: calc(var(--title-size) * .3); font: 1.35rem/1.4 var(--body-font); text-decoration: none; }
-  .about:hover { text-decoration: underline; }
+  h1 { margin: 0 0 .6rem; font-size: clamp(2.6rem, 1.5rem + 4vw, 4.5rem); line-height: 1.1; }
+  /* Only the text moves, so the link stays under a pointer at its left edge. */
+  .about { font: 600 1.2rem/1.4 var(--sans); text-decoration: none; }
+  .about span { display: inline-block; }
+  .about:is(:hover, :focus-visible) span { translate: .6rem 0; }
+  @media (prefers-reduced-motion: no-preference) {
+    .about span { transition: translate .18s ease-out; }
+  }
 
   .shelf {
     display: grid;
@@ -105,7 +108,7 @@
 <header>
   <div>
     <h1 class="wordmark">Tailored Courses</h1>
-    <a class="about" href="https://github.com/emiabo/TailoredCourses/blob/main/README.md">What is this? →</a>
+    <a class="about" href="https://github.com/emiabo/TailoredCourses/blob/main/README.md"><span>What is this? →</span></a>
   </div>
   <span data-settings></span>
 </header>

@@ -622,7 +622,7 @@ mtd { padding: .1em .45em; }
 }
 .settings .font output { grid-column: 2; color: var(--muted); font-size: .86em; }
 .settings .font output:empty { display: none; }
-.settings .font-note { margin: 0; color: var(--muted); font-size: .8em; }
+.settings .note { margin: 0 0 .6rem; color: var(--muted); font-size: .8em; }
 .settings .reset { padding: .3rem 0; border: 0; background: none; color: var(--link); font: inherit; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
 
 @media print {

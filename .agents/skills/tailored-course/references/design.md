@@ -28,7 +28,7 @@ Review the design against the actual material. Can the reader distinguish links,
 
 ## Reading settings
 
-The **Aa** button opens settings shared by the landing page and every course: light or dark mode, high contrast or custom colors, text size, line spacing, line length, and fonts for body text, headings and code. They exist for readers who need larger text, more contrast or a font they read more easily, and apply across the whole site. A font the reader names is used if their browser has it, loaded from Google Fonts if not, and falls back to the page’s own fonts when offline. Don’t add opinionated theme choices to a course; its own look is the default every reader starts from.
+The **Aa** button opens settings shared by the landing page and every course: light or dark mode, high contrast or custom colors, text size, line spacing, line length, and fonts for body text, headings and code. They exist for readers who need larger text, more contrast or a font they read more easily, and apply across the whole site. The landing page’s menu shows only the appearance and color settings. A font the reader names is used if their browser has it, loaded from Google Fonts if not, and falls back to the page’s own fonts when offline. Don’t add opinionated theme choices to a course; its own look is the default every reader starts from.
 
 ## Landing page covers
 
