@@ -1,11 +1,9 @@
-/* Shared base for the landing page and every course. A course sets its own
-   colors, fonts and node icons in its course.css, scoped to its data-course. */
+/* Base styles for course pages, also usable by a home page. A course sets its own
+   colors, fonts and node icons in its course.css, scoped to its data-course.
 
-@font-face {
-  font-family: "Tailored Courses Wordmark";
-  src: url("fonts/wordmark.woff2") format("woff2");
-  font-display: block;
-}
+   Copied into each course by the tailored-course skill's scripts/course.py. Edit the
+   skill's copy; changes made here are overwritten. */
+
 /* Body fonts lack the OpenType MATH table that stretches brackets and places limits.
    Systems with STIX Two Math installed use their copy; others load the bundled one. */
 @font-face {
@@ -25,7 +23,7 @@
 @property --accent-soft { syntax: "<color>"; inherits: true; initial-value: #eef; }
 @property --warn { syntax: "<color>"; inherits: true; initial-value: #a40; }
 
-/* Defaults: the landing page's theme, and the starting point for a new course. */
+/* Defaults, for pages outside a course and for anything a course leaves unset. */
 :root {
   --bg: light-dark(#f6f4ef, #191816);
   --surface: light-dark(#ebe7df, #252320);
@@ -178,15 +176,7 @@ mtd { padding: .1em .45em; }
 
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-.wordmark {
-  font-family: "Tailored Courses Wordmark", var(--body-font);
-  font-weight: 400;
-  letter-spacing: .01em;
-  color: var(--text);
-  text-decoration: none;
-}
-
-/* A course's emblem printed on its cover: on the landing page and in the sidebar. */
+/* A course's emblem printed on its cover: in the sidebar, or on a home page. */
 .cover {
   background: var(--cover);
   color: var(--on-cover);
@@ -286,6 +276,8 @@ mtd { padding: .1em .45em; }
 }
 
 .nav-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: 0 .25rem .9rem .75rem; }
+/* The settings button stays on the right without a home link beside it. */
+.nav-head .settings-slot { margin-left: auto; }
 .nav-head a { color: var(--muted); text-decoration: none; }
 .nav-head a:hover { color: var(--text); text-decoration: underline; }
 .nav-course {
@@ -474,9 +466,8 @@ mtd { padding: .1em .45em; }
 /* Contents page */
 
 .outcome { font-size: 1.15em; line-height: 1.5; }
+.starts { display: flex; flex-wrap: wrap; gap: .75rem; margin: .5rem 0 1rem; }
 .start {
-  display: inline-block;
-  margin: .5rem 0 1rem;
   padding: .7rem 1.15rem;
   border-radius: .45rem;
   background: var(--accent);
@@ -484,6 +475,8 @@ mtd { padding: .1em .45em; }
   font: 600 var(--ui-size)/1.3 var(--sans);
   text-decoration: none;
 }
+.start:not(:only-child) { flex: 1 1 15rem; }
+.start small { display: block; margin-bottom: .15rem; font-weight: 400; font-size: .88em; }
 .start:hover { background: color-mix(in oklab, var(--accent) 85%, var(--text)); }
 
 #assumptions { padding-left: 1.25rem; }
@@ -527,7 +520,7 @@ mtd { padding: .1em .45em; }
     margin: .4rem 0;
     max-height: calc(100dvh - 5rem);
   }
-  /* The landing page's button sits at the right edge of the content. */
+  /* A home page's button sits at the right edge of the content. */
   :root:not([data-course]) .settings[popover] { position-area: bottom span-left; }
 }
 /* On wide course pages the button scrolls away with the map; keep the open panel in view. */

@@ -7,14 +7,14 @@
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="../../reader/reader.css">
+<link rel="stylesheet" href="reader/reader.css">
 <link rel="stylesheet" href="course.css">
-<script src="../../reader/reader.js"></script>
-<script src="course-map.js" defer></script>
-<script src="../../reader/course.js" defer></script>
+<script src="reader/reader.js"></script>
+<script src="toc.js" defer></script>
+<script src="reader/course.js" defer></script>
 </head>
 <body data-module="counting-steps">
-<nav class="course-map" aria-label="Course progress"></nav>
+<nav class="course-map" aria-label="Course"></nav>
 <main class="module">
 <h1><span class="num">1</span> Counting steps</h1>
 
@@ -96,7 +96,7 @@
 
 <p>The chart below plots the four growth rates against <var>n</var>. Drag the slider to widen the range, and switch to the logarithmic scale to see the slower curves at all.</p>
 
-<figure class="widget" id="widget-growth">
+<figure class="widget" id="widget-growth" data-alt="Four step counts plotted against an input of n bits. At n = 20, n takes 20 steps, n² takes 400, 2^(n/2) takes 1,024 and 2ⁿ takes 1,048,576. At n = 64 and 10⁹ steps per second, n and n² still finish within 5 microseconds, 2^(n/2) takes 4.3 seconds and 2ⁿ takes 584 years. On an ordinary scale, 2ⁿ makes the slower curves look flat.">
 <style>
 #widget-growth .wg-controls { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; align-items: center; margin-bottom: .75rem; }
 #widget-growth .wg-controls label { margin: 0; }

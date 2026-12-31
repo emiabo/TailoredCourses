@@ -7,14 +7,14 @@
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="../../reader/reader.css">
+<link rel="stylesheet" href="reader/reader.css">
 <link rel="stylesheet" href="course.css">
-<script src="../../reader/reader.js"></script>
-<script src="course-map.js" defer></script>
-<script src="../../reader/course.js" defer></script>
+<script src="reader/reader.js"></script>
+<script src="toc.js" defer></script>
+<script src="reader/course.js" defer></script>
 </head>
 <body data-module="aa-upscaling">
-<nav class="course-map" aria-label="Course progress"></nav>
+<nav class="course-map" aria-label="Course"></nav>
 <main class="module">
 <h1><span class="num">20</span> Anti-aliasing, upscaling and frame generation</h1>
 
@@ -30,7 +30,7 @@
 
 <p>The widget shows a thin slanted line sliding across a small patch of pixels, magnified. The colored outline is where the line really is.</p>
 
-<figure class="widget" id="widget-aa">
+<figure class="widget" id="widget-aa" data-alt="A slanted line 0.45 pixels wide sliding across a magnified pixel grid, drawn three ways. With 1 sample per pixel it breaks into separate dark squares with gaps between them. With 4 samples it becomes grays with fewer gaps. With 1 jittered sample per frame blended into earlier frames, it is continuous but soft. Without motion vectors, the blended version leaves a smear trailing behind the line.">
 <style>
 #widget-aa .aa-controls { display: flex; flex-wrap: wrap; align-items: center; margin-bottom: .5rem; }
 #widget-aa .aa-controls button { margin: 0 .6rem .5rem 0; padding: .25rem .8rem; border: 1px solid var(--rule); border-radius: 4px; background: var(--bg); color: var(--text); cursor: pointer; }

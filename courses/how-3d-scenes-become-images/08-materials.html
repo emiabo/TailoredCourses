@@ -7,14 +7,14 @@
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="../../reader/reader.css">
+<link rel="stylesheet" href="reader/reader.css">
 <link rel="stylesheet" href="course.css">
-<script src="../../reader/reader.js"></script>
-<script src="course-map.js" defer></script>
-<script src="../../reader/course.js" defer></script>
+<script src="reader/reader.js"></script>
+<script src="toc.js" defer></script>
+<script src="reader/course.js" defer></script>
 </head>
 <body data-module="materials">
-<nav class="course-map" aria-label="Course progress"></nav>
+<nav class="course-map" aria-label="Course"></nav>
 <main class="module">
 <h1><span class="num">8</span> Materials: physically based rendering</h1>
 
@@ -120,7 +120,7 @@
 
 <p>The widget computes these formulas. The top plot sweeps a small light across the surface while your eye stays at the chosen angle, and shows how bright the specular reflection is. Its vertical axis is logarithmic, each line ten times the one below.</p>
 
-<figure class="widget" id="widget-ggx">
+<figure class="widget" id="widget-ggx" data-alt="Two plots. The first shows specular brightness, the specular BRDF times n · l, against light angle, with a peak near the mirror direction. For paint seen at 30°, a roughness of 0.10 gives a peak of 36.8 that is 1.6° wide at half its height, 0.32 gives 0.35 at 15° wide, and 0.80 gives 0.0085 at 108° wide. The second shows Fresnel reflectance against view angle. For paint it stays near 4% until about 50° and climbs steeply toward 100% at 90°, passing 41% at 80°. Steel starts at about 60%.">
 <style>
 #widget-ggx .row { display: flex; align-items: center; gap: .5rem; margin-bottom: .4rem; flex-wrap: wrap; }
 #widget-ggx .row span:first-child { width: 5.5rem; }

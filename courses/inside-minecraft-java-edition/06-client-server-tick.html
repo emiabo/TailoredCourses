@@ -7,14 +7,14 @@
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="../../reader/reader.css">
+<link rel="stylesheet" href="reader/reader.css">
 <link rel="stylesheet" href="course.css">
-<script src="../../reader/reader.js"></script>
-<script src="course-map.js" defer></script>
-<script src="../../reader/course.js" defer></script>
+<script src="reader/reader.js"></script>
+<script src="toc.js" defer></script>
+<script src="reader/course.js" defer></script>
 </head>
 <body data-module="client-server-tick">
-<nav class="course-map" aria-label="Course progress"></nav>
+<nav class="course-map" aria-label="Course"></nav>
 <main class="module">
 <h1><span class="num">6</span> Client, server, and the tick</h1>
 
@@ -66,7 +66,7 @@ if (!level.isClientSide()) {
 
 <p>That reset is why a long stutter usually slows game time down instead of fast-forwarding the world afterward. Notice also that a single 200 ms garbage collection pause (from Module 3) or a burst of chunk generation spends four ticks' worth of budget at once, pushing MSPT spikes high even if the following ticks finish in 10 ms.</p>
 
-<figure class="widget" id="widget-tick-budget">
+<figure class="widget" id="widget-tick-budget" data-alt="A bar for each of the last 40 server ticks against the 50 ms budget, from a simplified model. With 180 entities, 80 ticking block entities and 225 active chunks, a tick averages about 23 ms and the server holds 20 TPS. With 600 entities it averages about 46 ms, close to the limit. A periodic spike on the lighter load pushes 3 of the 40 ticks over budget while the average rises only to about 26 ms.">
 <style>
 #widget-tick-budget {
   background: var(--surface);

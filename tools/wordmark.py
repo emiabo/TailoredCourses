@@ -2,7 +2,7 @@
 # requires-python = ">=3.10"
 # dependencies = ["fonttools[woff]"]
 # ///
-"""Subset a font to the letters of the wordmark and save it as reader/fonts/wordmark.woff2.
+"""Subset a font to the letters of the wordmark and save it as fonts/wordmark.woff2.
 
     uv run tools/wordmark.py path/to/Font.ttf [--weight 600] [--license path/to/OFL.txt]
 
@@ -18,7 +18,7 @@ from fontTools.ttLib import TTFont
 from fontTools.varLib import instancer
 
 TEXT = "Tailored Courses"
-FONTS = Path(__file__).resolve().parent.parent / "reader" / "fonts"
+FONTS = Path(__file__).resolve().parent.parent / "fonts"
 
 parser = argparse.ArgumentParser()
 parser.add_argument("font", type=Path)

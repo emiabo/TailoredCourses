@@ -7,14 +7,14 @@
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="../../reader/reader.css">
+<link rel="stylesheet" href="reader/reader.css">
 <link rel="stylesheet" href="course.css">
-<script src="../../reader/reader.js"></script>
-<script src="course-map.js" defer></script>
-<script src="../../reader/course.js" defer></script>
+<script src="reader/reader.js"></script>
+<script src="toc.js" defer></script>
+<script src="reader/course.js" defer></script>
 </head>
 <body data-module="one-qubit-qiskit">
-<nav class="course-map" aria-label="Course progress"></nav>
+<nav class="course-map" aria-label="Course"></nav>
 <main class="module">
 <h1><span class="num">6</span> One qubit in Qiskit</h1>
 
@@ -147,7 +147,7 @@ print(sv.probabilities_dict(decimals=3))</code></pre>
 
 <p>Probabilities can’t do this. Flip a fair coin, then flip it again: the result is still random, because probabilities are never negative and so can never cancel. A Z gate between the two H gates flips the sign of one route, and then |0⟩ cancels instead of |1⟩. H, Z, H acts exactly like X. The figure below lets you step through both versions, and a third with X in the middle.</p>
 
-<figure class="widget" id="widget-hzh">
+<figure class="widget" id="widget-hzh" data-alt="Amplitude bars for |0⟩ and |1⟩ after each gate in the circuit H, middle gate, H, starting from |0⟩. The first H gives +0.71 and +0.71. A Z in the middle makes them +0.71 and −0.71, and the second H then gives 0 and 1, so the outcome is always 1. With no middle gate, or with X, the second H gives 1 and 0, so the outcome is always 0.">
 <style>
 #widget-hzh .hz-top { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.25rem; margin-bottom: 1rem; }
 #widget-hzh .hz-top label { margin: 0; }

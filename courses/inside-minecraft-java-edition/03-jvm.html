@@ -7,14 +7,14 @@
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="../../reader/reader.css">
+<link rel="stylesheet" href="reader/reader.css">
 <link rel="stylesheet" href="course.css">
-<script src="../../reader/reader.js"></script>
-<script src="course-map.js" defer></script>
-<script src="../../reader/course.js" defer></script>
+<script src="reader/reader.js"></script>
+<script src="toc.js" defer></script>
+<script src="reader/course.js" defer></script>
 </head>
 <body data-module="jvm">
-<nav class="course-map" aria-label="Course progress"></nav>
+<nav class="course-map" aria-label="Course"></nav>
 <main class="module">
 <h1><span class="num">3</span> The JVM</h1>
 
@@ -151,7 +151,7 @@ int addOne(int);
 
 <p>For a modded client, 4–6 GB is typically plenty for lightweight packs like Fabulously Optimized, and 6–8 GB is a reasonable starting range for heavier packs like Create—verified against what you actually see in a heap monitor rather than blindly setting 16 GB.</p>
 
-<figure class="widget" id="widget-gc">
+<figure class="widget" id="widget-gc" data-alt="A simplified model of heap use over 10 seconds, a sawtooth that drops at each collection, above a strip of 200 server ticks. Allocating 800 MB/s with a 512 MB young generation puts a pause in 16 of the ticks. At 2,400 MB/s it is 45. Raising the young generation to 2,048 MB then cuts that to 11, but the longest pause grows from 12 to 30 ms. With the maximum heap also cut to 1,024 MB, the old generation keeps filling: 19 major collections appear and pauses total about 1.2 seconds.">
 <style>
 #widget-gc {
   border: 1px solid var(--rule);

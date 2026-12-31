@@ -7,14 +7,14 @@
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="../../reader/reader.css">
+<link rel="stylesheet" href="reader/reader.css">
 <link rel="stylesheet" href="course.css">
-<script src="../../reader/reader.js"></script>
-<script src="course-map.js" defer></script>
-<script src="../../reader/course.js" defer></script>
+<script src="reader/reader.js"></script>
+<script src="toc.js" defer></script>
+<script src="reader/course.js" defer></script>
 </head>
 <body data-module="animation">
-<nav class="course-map" aria-label="Course progress"></nav>
+<nav class="course-map" aria-label="Course"></nav>
 <main class="module">
 <h1><span class="num">12</span> Animation: changing a scene over time</h1>
 
@@ -38,7 +38,7 @@
 
 <p>At <var>t</var> = 0.25, <var>s</var> = 3 × 0.0625 − 2 × 0.015625 = 0.15625, so frame 7 gives 0.156 × 90° = 14.1°, behind the linear 22.5°. At the halfway frame, 13, both give 45°. At frame 19 the eased value is 75.9°, ahead of the linear 67.5°. The motion starts slowly, is fastest in the middle and settles gently. With more than two keys, Blender chooses the handles from the neighboring keys, and you can drag them in the <strong>Graph Editor</strong> to change the timing without moving any keyframe.</p>
 
-<figure class="widget" id="widget-ease">
+<figure class="widget" id="widget-ease" data-alt="Rotation plotted against frame for two keyframes that turn a tumbler 90° between frames 1 and 25. The linear curve is a straight line. Blender’s default eased curve is S-shaped: 14.1° at frame 7 where the linear one has 22.5°, both at 45° at frame 13, and 75.9° against 67.5° at frame 19. A tumbler seen from above turns along with each curve.">
 <style>
 #widget-ease .we-layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1rem; align-items: center; }
 @media (max-width: 34rem) { #widget-ease .we-layout { grid-template-columns: 1fr; } }

@@ -1,6 +1,6 @@
 ---
 name: tailored-course
-description: "Build a personal course for self-directed learning: settle on a concrete learning outcome, walk prerequisites backward to the edge of what the learner already knows, lock a linear module outline, then write the full course as a portable HTML site with progress tracking, inline widgets, exercises, and further reading. Use when the user names this skill or asks for a tailored course."
+description: "Build a personal course for self-directed learning: settle on a concrete learning outcome, walk prerequisites backward to the edge of what the learner already knows, agree on a module outline, then write the full course as a portable HTML site with progress tracking, inline widgets, exercises, and further reading. Use when the user names this skill or asks for a tailored course."
 ---
 
 # Tailored course
@@ -33,22 +33,22 @@ Starting from the outcome, list what someone needs to understand to reach it, th
 - Use their existing experience. If they already know an adjacent field well, note it; modules will draw analogies from it.
 - Show the tree in compact form when done and let the learner correct it. If they turn out to be further along than assumed, raise the depth or trim the bottom; if further behind, say so plainly and offer to extend the course or narrow the outcome.
 
-## Phase 3: Lock the outline
+## Phase 3: Agree on the outline
 
 Turn the tree into a linear sequence (every module after its prerequisites), grouped into parts if the course is long.
 
 - Use the intake to identify what readers should already know, including any reference language. Map each assumption to the modules that rely on it most for the linked Assumptions list on the course contents page.
 - Each module: title, one-line goal, 2–6 section titles, and whether it carries a widget or external exercise.
-- Mark optional **side modules** that branch off the main line (historical context, an alternative method, a deeper dive). A side module can end where it is, or lead into a particular main-line module. When the outcome genuinely splits into alternatives (two competing tools or schools), model them as parallel branches that rejoin, and say whether the learner needs one or both.
-- Propose a short course title derived from the outcome. Use a lowercase, hyphen-separated version for the course folder, such as `home-espresso/`. Keep the title readable in the page itself.
-- Before asking for the lock, ask every question that would otherwise block writing (for example, which language or software version exercises should target).
-- Present the outline, revise on request, and ask the learner to lock it. Once it's locked, create the course folder in the repository’s `courses/` folder by copying `references/starter/`, and save its `course-map.js` (see `references/output.md`) before writing anything else.
+- Mark optional **side modules** that branch off the main line (historical context, an alternative method, a deeper dive). A side module can end where it is, or lead into a particular main-line module. When the outcome genuinely splits into alternatives (two competing tools or schools), model them as parallel branches that rejoin, and say whether the learner needs one or both. When two subjects don't depend on each other but a later module needs both, make each its own series that can be read first.
+- Propose a short course title derived from the outcome. Use a lowercase, hyphen-separated version for the course folder, such as `home-espresso`. Keep the title readable in the page itself.
+- Before asking for approval, ask every question that would otherwise block writing (for example, which language or software version exercises should target).
+- Present the outline, revise on request, and ask the learner to approve it. Approval starts the writing; the outline can still change later. Once it's approved, make the course folder in the current workspace, beside any existing courses, save the outline there as `toc.js` and run `scripts/course.py sync` to create the pages (see `references/output.md`).
 
 ## Phase 4: Write the whole course
 
-After lock, write every module in order, in one pass. Don't stop to ask whether to continue or for review of individual modules. As each module is written, post a one-line progress note with its final title, since titles may shift slightly during research and drafting. If something truly blocks the writing, finish every module it doesn't affect first, then ask.
+Once the outline is approved, write every module in order, in one pass. Don't stop to ask whether to continue or for review of individual modules. As each module is written, post a one-line progress note with its final title, since titles may shift slightly during research and drafting. If something truly blocks the writing, finish every module it doesn't affect first, then ask.
 
-If you can delegate to other agents, consider having a less costly model draft the modules while you keep the outline, shared figures and review. Give every writer the same brief: the locked outline, the learner's background, the writing rules in this file, and the figures, notation and sources to use. Ask each one to list the claims it couldn't verify. Then read every page in full yourself, rework its calculations, check the riskiest claims against their sources, and fix what you find before publishing. A writer's own report that a page is finished doesn't replace this.
+If you can delegate to other agents, consider having a less costly model draft the modules while you keep the outline, shared figures and review. Give every writer the same brief: the approved outline, the learner's background, the writing rules in this file, and the figures, notation and sources to use. Ask each one to list the claims it couldn't verify. Then read every page in full yourself, rework its calculations, check the riskiest claims against their sources, and fix what you find before publishing. A writer's own report that a page is finished doesn't replace this.
 
 Write like a good textbook author, adjusted for an adult who chose this:
 
@@ -64,12 +64,14 @@ Close each module (except very short bridging ones) with:
 2. **Exercises** where the topic allows hands-on practice: optional tasks to do in the learner's own environment or with real tools, in the spirit of *MIT's The Missing Semester of Your CS Education* (https://missing.csail.mit.edu/). Say what to do and what they should see, not every keystroke. If the topic doesn't lead itself to this format, skip it rather than creating simulations in an artificial environment.
 3. **Further reading**: 2–5 resources (books, courses, docs, papers, videos) with one line each on what it's good for, followed by a few search terms. Verify every link and title with web search when it's available. Never invent a resource; if you can't confirm one, give search terms instead.
 
-Build the files as described in `references/output.md` and give the course its own look with `references/design.md`. Add the finished course’s cover to the repository’s root `index.html` and verify navigation in both directions. Then give the path to `index.html` and summarize the outline in a few lines.
+Build the files as described in `references/output.md` and give the course its own look with `references/design.md`. Run `scripts/course.py check` and fix what it reports. Then give the path to the course's `index.html` and summarize the outline in a few lines.
+
+Each course stands alone. A home page listing several courses, or links between them, are the learner's to ask for and design; if the workspace already has them, follow what is there.
 
 ## Revising a course
 
-The learner will come back citing a page and what needs changing. Read `course-map.js` and the cited page, re-enter whichever phase the change touches, and rewrite only the affected modules. Keep module IDs stable so saved progress survives.
+The learner will come back citing a page and what needs changing. Read `toc.js` and the cited page, re-enter whichever phase the change touches, and rewrite only the affected modules. Update `toc.js` when the outline changes, then run `sync` and `check`. Keep module IDs stable so saved progress survives.
 
 ## Other formats
 
-Produce PDF, EPUB, or other reading formats optionally on request. Replace each widget with a static figure or a short description of what it would show, and keep everything else.
+On request, `scripts/export.py` turns a course into an EPUB, a printable page for saving as a PDF, or Markdown, with each widget replaced by its written description. See `references/output.md`.

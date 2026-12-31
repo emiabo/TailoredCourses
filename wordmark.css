@@ -1,0 +1,12 @@
+@font-face {
+  font-family: "Tailored Courses Wordmark";
+  src: url("fonts/wordmark.woff2") format("woff2");
+  font-display: block;
+}
+.wordmark {
+  font-family: "Tailored Courses Wordmark", var(--body-font);
+  font-weight: 400;
+  letter-spacing: .01em;
+  color: var(--text);
+  text-decoration: none;
+}

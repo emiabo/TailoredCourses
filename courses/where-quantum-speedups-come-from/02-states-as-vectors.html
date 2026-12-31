@@ -7,14 +7,14 @@
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="../../reader/reader.css">
+<link rel="stylesheet" href="reader/reader.css">
 <link rel="stylesheet" href="course.css">
-<script src="../../reader/reader.js"></script>
-<script src="course-map.js" defer></script>
-<script src="../../reader/course.js" defer></script>
+<script src="reader/reader.js"></script>
+<script src="toc.js" defer></script>
+<script src="reader/course.js" defer></script>
 </head>
 <body data-module="states-as-vectors">
-<nav class="course-map" aria-label="Course progress"></nav>
+<nav class="course-map" aria-label="Course"></nav>
 <main class="module">
 <h1><span class="num">2</span> States as vectors</h1>
 
@@ -121,7 +121,7 @@
 
 <p>Use the diagram below to move a state around the unit circle. The amplitudes are the arrow’s coordinates, colored by sign. The probabilities are their squares, and they always add up to 1.</p>
 
-<figure class="widget" id="widget-unit">
+<figure class="widget" id="widget-unit" data-alt="An arrow of length 1 on a circle, whose horizontal and vertical coordinates are the amplitudes α and β. At 45° both are 0.71 and each outcome has probability 0.50. At 315° β becomes −0.71, but the probabilities stay at 0.50 because squaring removes the sign. The two probabilities add up to 1 at every angle.">
 <style>
 #widget-unit .wu-layout { display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); gap: 1rem 1.5rem; align-items: center; }
 @media (max-width: 34rem) { #widget-unit .wu-layout { grid-template-columns: 1fr; } }

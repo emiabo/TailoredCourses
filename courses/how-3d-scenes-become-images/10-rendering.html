@@ -7,14 +7,14 @@
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="../../reader/reader.css">
+<link rel="stylesheet" href="reader/reader.css">
 <link rel="stylesheet" href="course.css">
-<script src="../../reader/reader.js"></script>
-<script src="course-map.js" defer></script>
-<script src="../../reader/course.js" defer></script>
+<script src="reader/reader.js"></script>
+<script src="toc.js" defer></script>
+<script src="reader/course.js" defer></script>
 </head>
 <body data-module="rendering">
-<nav class="course-map" aria-label="Course progress"></nav>
+<nav class="course-map" aria-label="Course"></nav>
 <main class="module">
 <h1><span class="num">10</span> Rendering: rasterization and path tracing</h1>
 
@@ -198,7 +198,7 @@ for n in (1, 4, 16, 64, 256, 1024):
 
 <p>Below, the same process runs on a small strip of pixels crossing the soft edge of a shadow. Each sample either sees the lamp or doesn’t.</p>
 
-<figure class="widget" id="widget-noise">
+<figure class="widget" id="widget-noise" data-alt="An estimate of a soft shadow edge beside the exact answer. With 1 sample per pixel the edge is heavy grain, with a typical error of about 0.36. The error halves each time the samples quadruple: about 0.09 at 16 samples and 0.011 at 1,024. A graph below follows one half-lit pixel’s running average as it settles toward its true value of 0.5.">
 <style>
 #widget-noise canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; border-radius: 3px; }
 #widget-noise .wn-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); gap: .75rem; margin-bottom: .75rem; }

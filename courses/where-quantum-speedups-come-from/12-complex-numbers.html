@@ -7,14 +7,14 @@
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="../../reader/reader.css">
+<link rel="stylesheet" href="reader/reader.css">
 <link rel="stylesheet" href="course.css">
-<script src="../../reader/reader.js"></script>
-<script src="course-map.js" defer></script>
-<script src="../../reader/course.js" defer></script>
+<script src="reader/reader.js"></script>
+<script src="toc.js" defer></script>
+<script src="reader/course.js" defer></script>
 </head>
 <body data-module="complex-phase">
-<nav class="course-map" aria-label="Course progress"></nav>
+<nav class="course-map" aria-label="Course"></nav>
 <main class="module">
 <h1><span class="num">12</span> Complex numbers and phase</h1>
 
@@ -191,7 +191,7 @@ True False</code></pre>
 
 <p>This is interference with more than two directions. With only + and −, amplitudes cancel in pairs. With roots of unity, a whole family of amplitudes cancels at once unless a precise condition makes them all line up. Module 13 builds a circuit in which that condition is “<em>k</em> fits the hidden period,” so every wrong answer cancels and the right ones reinforce.</p>
 
-<figure class="widget" id="widget-phase">
+<figure class="widget" id="widget-phase" data-alt="A point z on the unit circle and its powers z⁰ = 1, z, z² and so on, each one angle θ further round, with a line showing their sum. At θ = 45°, eight powers are evenly spaced around the whole circle and the sum is 0. Only four of them cover half the circle and add up to a line of length 2.61. At θ = 0 every power is 1 and four of them add up to 4.">
 <style>
 #widget-phase .wp-layout {
   display: grid;
