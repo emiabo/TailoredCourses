@@ -19,8 +19,9 @@
     padding: clamp(1.75rem, 6vh, 4rem) clamp(1.25rem, 4vw, 3rem) 2.5rem;
   }
   @media (min-width: 100rem) { body { max-width: 84rem; } }
-  header { display: flex; align-items: start; justify-content: space-between; gap: 1rem; }
-  h1 { margin: 0 0 clamp(2rem, 6vh, 3.5rem); font-size: clamp(2.6rem, 1.5rem + 4vw, 4.5rem); line-height: 1.1; }
+  header { display: flex; align-items: start; justify-content: space-between; gap: 1rem; margin-bottom: clamp(2rem, 6vh, 3.5rem); }
+  h1 { margin: 0 0 .75rem; font-size: clamp(2.6rem, 1.5rem + 4vw, 4.5rem); line-height: 1.1; }
+  .about { font: 1.05rem/1.4 var(--sans); }
 
   .shelf {
     display: grid;
@@ -108,7 +109,10 @@
 </head>
 <body>
 <header>
-  <h1 class="wordmark">Tailored Courses</h1>
+  <div>
+    <h1 class="wordmark">Tailored Courses</h1>
+    <a class="about" href="https://github.com/emiabo/TailoredCourses/blob/main/README.md">What is this? →</a>
+  </div>
   <span data-settings></span>
 </header>
 <main>
@@ -138,7 +142,6 @@
 </main>
 <footer>
   <a href="https://github.com/emiabo/TailoredCourses/archive/refs/heads/main.zip">Download all courses (ZIP)</a>
-  <a href="https://github.com/emiabo/TailoredCourses">GitHub</a>
 </footer>
 <script>
   const stored = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
