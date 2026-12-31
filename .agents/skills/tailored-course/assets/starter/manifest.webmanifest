@@ -1,6 +1,6 @@
 {
-  "name": "Home Espresso",
-  "short_name": "Espresso",
+  "name": "COURSE-TITLE",
+  "short_name": "COURSE-TITLE",
   "start_url": "index.html",
   "scope": "./",
   "display": "standalone",

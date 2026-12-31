@@ -2,116 +2,166 @@
 
 ## Layout
 
-Create `courses/<course-slug>/` in the TailoredCourses checkout containing this skill. Use lowercase letters and digits with single hyphens between words, never spaces. Keep published paths stable. Use relative links throughout so both GitHub Pages and local copies work.
-
-Treat every file as public. Describe the intended reader’s starting knowledge, goals and tools in general terms. Omit private details and conversation history.
+Each course is one folder that works on its own: it can be opened from disk, zipped, sent or hosted without anything around it. Name it with lowercase letters and digits and single hyphens between words, never spaces. Keep page filenames stable once someone has read or linked to them.
 
 ```
-index.html          landing page: one cover per course
-icons/, manifest.webmanifest
-reader/             shared by the landing page and every course
-  reader.css        base styles, course layout, settings panel
-  reader.js         reading settings, applied before the page draws
-  course.js         course map, section links, contents page, end of module
-  fonts/            the wordmark and STIX Two Math, with licenses
-tools/              asset scripts, run with uv
-courses/<course-slug>/
-  index.html        title, outcome, assumptions, outline
-  01-<slug>.html    one page per module, numbered in main-line order
-  s1-<slug>.html    side modules
-  course.css        the course’s colors, fonts, node icon and any rules of its own
-  course-map.js     source of truth: outcome, knowledge edges, and the module graph
-  icons/            icon.svg (tab), app.svg and the PNGs made from it
+home-espresso/
+  toc.js              the approved outline, and the data behind the navigation
+  index.html          title, outcome, assumptions, outline
+  01-<name>.html      one page per module, numbered in main-line order
+  s1-<name>.html      side modules
+  course.css          the course's colors, fonts, node icon and any rules of its own
+  icons/              icon.svg (tab), app.svg and the PNGs made from it
   manifest.webmanifest
+  reader/             copied from this skill: base styles, reading settings, navigation
 ```
 
-Plain HTML, CSS, and JavaScript with no build step. It must work when opened straight from disk (`file://`) with no network: no CDN imports and no web fonts fetched at runtime. If a widget truly needs a library, vendor a minified copy into the folder.
+Pages are plain HTML, CSS and JavaScript. They must work when opened straight from disk (`file://`) with no network: no CDN imports and no web fonts fetched at runtime. If a widget truly needs a library, put a minified copy in the course folder.
 
-## Starting a course
+Courses often get shared or published. Describe the intended reader's starting knowledge, goals and tools in general terms, and omit private details and conversation history.
 
-Copy `references/starter/` to `courses/<course-slug>/`. Replace `home-espresso` with the slug in every page’s `<html data-course>`, in the selector at the top of `course.css`, and the course name in `manifest.webmanifest`. Replace the example modules with the locked outline, then give the course its own look (see [the design guide](design.md)).
+## Scripts
 
-Every page loads these files in this order. `reader.js` runs without `defer` and after the stylesheets so saved settings apply before the page is drawn.
+Run these from this skill's folder. They need Python 3.9 or later and no packages. Where `python3` is missing, use `python`, `py` or `uv run`.
 
-```html
-<html lang="en" data-course="<course-slug>">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Module title · Course title</title>
-<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="../../reader/reader.css">
-<link rel="stylesheet" href="course.css">
-<script src="../../reader/reader.js"></script>
-<script src="course-map.js" defer></script>
-<script src="../../reader/course.js" defer></script>
-</head>
-<body data-module="<module-id>">
-<nav class="course-map" aria-label="Course"></nav>
-<main class="module">
-<h1><span class="num">1</span> Module title</h1>
-```
+| Command | What it does |
+|---|---|
+| `python3 scripts/course.py sync <course>` | Creates whatever `toc.js` calls for and the folder lacks, then refreshes every page's header and `reader/`. |
+| `python3 scripts/course.py check <course>` | Reports broken links, unfinished or unlisted pages, unclosed tags, remote assets, and pages that disagree with `toc.js`. |
+| `python3 scripts/export.py <course> epub` | Writes one file for another reader: `epub`, `print` or `md`. |
 
-The contents page has no `data-module` and uses a plain `<main>` holding `<ul id="assumptions">` and `<div id="outline">`, as in the starter. Keep each lesson’s text in this HTML, in reading order, so the page still reads correctly when a previewer loads it without styles or scripts.
+To start a course, save `toc.js` in an empty folder and run `sync`. Each new page arrives with its header, title, planned section headings and closing sections, so write the lesson between them. Run `sync` again after any change to `toc.js`. It leaves existing lessons, `course.css`, icons and the manifest alone, and it never deletes or renames a page.
 
-## course-map.js
+Don't write or edit what `sync` maintains: everything above `<main>`, and the files in `reader/`. Changes to those files are overwritten; put a course's own styles in `course.css`. Lines a page adds to its `<head>` are kept.
 
-The agreed outline doubles as the data behind the course navigation. Keep one copy in `course-map.js` so writers and readers use the same module list.
+Delete a closing section that a module doesn't need. `check` reports headings and lists left empty.
 
-**Writing and revising.** Save the file when the learner approves the outline. Record the outcome, assumed knowledge, topics that need a refresher, and what each module should teach. Include agreed section headings and plans for widgets or exercises in the relevant module entries so another writer can pick up where the conversation ended. Write the lessons themselves in HTML. When revising a lesson, read its entry alongside the page and update the outline if the scope or structure changes.
+## toc.js
 
-**Reading.** `course-map.js` assigns a single object to `window.COURSE`. `reader/course.js` uses it to build the assumptions list, contents, course map and navigation links. Match each module page’s `<body data-module="…">` to its module ID. Keep IDs and the course key stable when renaming or reordering lessons so the browser can still find saved progress.
+The approved outline doubles as the data behind the navigation, so there is one module list for writers and readers. The file is a single assignment of strict JSON to `window.COURSE`: double-quoted keys, no comments, no trailing commas. It isn't a `.json` file because browsers won't let a page opened from disk read one, while a script beside the page loads normally.
 
-Part titles appear as written when they carry their own label, such as `"Interlude: Inside the GPU"`. Otherwise they are numbered: `"Fundamentals"` becomes “Part 1: Fundamentals”.
-
-A side module branches from the module in its `after` list. Set `rejoins` only when it leads into a particular main-line module; its last page then links there. Without it, the page links to the next main-line module after the one it branched from. Older course maps may also carry a `theme` entry, which nothing reads.
-
-### Why JavaScript?
-
-A writer can read a local TOML or JSON file directly. The constraint comes from opening the finished HTML in a browser. Under `file://`, browsers can block `fetch()` for a neighboring file even when a classic script beside the page loads successfully. TOML would also need a parser. A plain object in a script works from disk and on GitHub Pages without a server, conversion step or second copy of the outline.
-
-The tradeoff is that JavaScript can run code and generic data tools cannot parse it as JSON. Keep the file to one assignment with literal values and put behavior in `reader/course.js`. If a future publishing pipeline needs a standalone data format, it can generate this script from one canonical input. Maintaining both files by hand would let them drift apart.
-
-### Example
+Record the outcome, assumed knowledge, topics that need a refresher, and what each module should teach. Add plans for widgets or exercises to the module entries, and conventions such as notation or software versions at the top level, so another writer can pick up where the conversation ended. Extra fields are ignored. When revising a lesson, read its entry alongside the page and update the entry if the scope or structure changes.
 
 ```js
 window.COURSE = {
-  key: "Home Espresso",            // localStorage prefix; keep stable
-  title: "Home Espresso",
-  outcome: "After this course I can dial in a new bag of beans in under five shots.",
-  motivation: "Diagnose inconsistent shots on a manual machine.",
-  depth: "working",                // survey | working | deep
-  created: "2026-12-28",
-  edges: {                         // phase 2 findings
-    known: [
-      { text: "You can adjust the grind on a burr grinder.", modules: ["extraction"] }
+  "key": "Home Espresso",
+  "title": "Home Espresso",
+  "outcome": "After this course I can dial in a new bag of beans in under five shots.",
+  "motivation": "Diagnose inconsistent shots on a manual machine.",
+  "depth": "working",
+  "created": "2026-12-28",
+  "edges": {
+    "known": [
+      {"text": "You can adjust the grind on a burr grinder.", "modules": ["extraction"]}
     ],
-    shaky: [],
-    new: ["Pressure profiling"]
+    "shaky": [],
+    "new": ["Pressure profiling"]
   },
-  parts: ["Fundamentals", "Dialing in"],
-  order: ["extraction", "pressure"], // main-line reading order
-  modules: [
-    // id is stable: progress is keyed on it. Modules are drawn in this order; row is the branch lane.
-    { id: "extraction", num: "1", part: 0, row: 0, file: "01-extraction.html",
-      title: "What extraction means", goal: "Predict how grind, dose, and time change a shot's taste.", after: [],
-      sections: ["Flow through the coffee bed", "Reading the shot time"],
-      exercise: "Time two shots at different grind settings while holding dose and yield steady." },
-    { id: "lever-history", num: "S1", part: 0, row: 1, side: true,
-      file: "s1-lever-history.html", title: "Where the lever machine came from", goal: "Explain how a lever creates pressure.", after: ["extraction"] },
-    { id: "pressure", num: "2", part: 1, row: 0, file: "02-pressure.html",
-      title: "Pressure during a shot", goal: "Relate a pressure change to the flow of espresso.", after: ["extraction"] }
+  "parts": ["Fundamentals", "Dialing in"],
+  "order": ["extraction", "pressure"],
+  "modules": [
+    {
+      "id": "extraction", "num": "1", "part": 0, "row": 0, "file": "01-extraction.html",
+      "title": "What extraction means",
+      "goal": "Predict how grind, dose and time change a shot's taste.",
+      "after": [],
+      "sections": ["Flow through the coffee bed", "Reading the shot time"],
+      "exercise": "Time two shots at different grind settings while holding dose and yield steady."
+    },
+    {
+      "id": "lever-history", "num": "S1", "part": 0, "row": 1, "side": true, "file": "s1-lever-history.html",
+      "title": "Where the lever machine came from",
+      "goal": "Explain how a lever creates pressure.",
+      "after": ["extraction"]
+    },
+    {
+      "id": "pressure", "num": "2", "part": 1, "row": 0, "file": "02-pressure.html",
+      "title": "Pressure during a shot",
+      "goal": "Relate a pressure change to the flow of espresso.",
+      "after": ["extraction"]
+    }
   ]
 };
 ```
 
-Give each branch its own `row` (lane), counting up from 0 for the main line. Two side modules that leave from the same module need different rows, or their lines overlap.
+| Field | Meaning |
+|---|---|
+| `key` | Prefix for saved progress. Keep it stable, even if the title changes. |
+| `depth` | `survey`, `working` or `deep`. |
+| `lang` | Language code for the pages. Defaults to `en`. |
+| `home` | Optional path from the course to a page listing other courses. Adds a "← More courses" link. |
+| `edges.known` | The Assumptions list: each entry links to the modules that rely on it most. |
+| `parts` | Titles are numbered ("Part 1: Fundamentals") unless they carry their own label, such as "Interlude: Inside the GPU". |
+| `order` | Main-line reading order, by module ID. Leave out side modules. |
+| `modules[].id` | Progress is saved under this. Keep it stable when renaming or reordering. |
+| `modules[].part` | Position in `parts`, counting from 0. |
+| `modules[].row` | Lane on the course map, counting from 0 for the main line. |
+| `modules[].after` | The modules this one builds on. The map draws a line from each. |
+| `modules[].side` | Marks an optional module. It branches from the module in `after`. |
+| `modules[].rejoins` | For a side module that leads into a particular main-line module; its last page links there. Without it, the page links to the main-line module after the one it branched from. |
+| `modules[].sections` | Section headings for the page. `check` expects each to appear. |
+
+Modules appear on the map in the order they are listed. Give branches that overlap different rows, or their lines will too.
+
+**Parallel series.** When two series can be read in either order and a later module needs both, give each series its own part, labeled so the reader can tell ("Part 1a: Video", "Part 1b: Networks"), and its own row. List one whole series and then the other. The first module of each has an empty `after`, and the module where they meet names the last module of both. Say on the contents page that either can come first.
+
+## Writing a page
+
+Keep the lesson's text in the HTML, in reading order, so it still reads correctly when a previewer loads it without styles or scripts. Close every tag, including `<p>` and `<li>`; exports need it. Use real `h2` and `h3` headings, since "On this page" is built from them.
+
+```html
+<aside class="note"><p>A caution or tip set apart from the text.</p></aside>
+
+<figure>
+<img src="figures/puck.webp" alt="What the image shows" width="420" height="300" loading="lazy">
+<figcaption>What to notice in it.</figcaption>
+</figure>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>You grind finer and keep the dose the same. What happens to the shot time, and why?</li>
+</ol>
+
+<h2>Exercises</h2>
+<ol class="exercises">
+<li><p>Pull two shots one grind step apart. Note both times and how each tastes.</p></li>
+</ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://example.com">Title</a> (Author, year). What it is good for.</li>
+</ul>
+<p class="search-terms">Search terms: <span>espresso brew ratio</span>, <span>extraction yield</span></p>
+```
+
+**Equations.** Use MathML, which browsers draw without a library: `<math display="block">` for an equation on its own line. Short inline expressions are easier to read and write as plain text with `<var>`, `<sub>` and `<sup>`. `sync` adds a math font of about 540 KB to courses that contain MathML, so run it after adding the first equation.
+
+**Diagrams.** Draw them as inline SVG with the course's CSS variables for color, so they follow light and dark mode, and describe them in `aria-label`.
+
+**Widgets.** Keep a widget's markup, styles and script together in its module:
+
+```html
+<figure class="widget" id="widget-ratio">
+<style>#widget-ratio output { font-variant-numeric: tabular-nums; }</style>
+<label>Yield <input type="range" min="20" max="60" value="36"> <output></output></label>
+<figcaption>With an 18 g dose, a higher yield gives a weaker drink that extracts more.</figcaption>
+<script>
+(() => {
+  const root = document.getElementById("widget-ratio");
+  const input = root.querySelector("input"), output = root.querySelector("output");
+  const draw = () => { output.value = `${input.value} g, 1:${(input.value / 18).toFixed(1)}`; };
+  input.addEventListener("input", draw);
+  draw();
+})();
+</script>
+</figure>
+```
+
+Scope its styles and lookups to its `id`. Use the course's CSS variables for color. A widget that draws to a canvas should redraw on the window's `readerchange` event, which fires when the reader changes colors or mode. Every widget needs a `<figcaption>`: it is all that remains in an EPUB or PDF, so say what the widget shows as well as how to use it. Captions are numbered automatically, such as "Widget 8.2" for the second in module 8.
 
 ## Course theme
 
-Each course fixes its look in `course.css`. Put every rule under the course’s selector so the landing page can load the file to draw the cover without the course’s styles leaking into it:
+Each course fixes its look in `course.css`. Put every rule under the course’s selector so a home page can load the file to draw the cover without the course’s styles leaking into it:
 
 ```css
 [data-course="home-espresso"] {
@@ -119,7 +169,7 @@ Each course fixes its look in `course.css`. Put every rule under the course’s 
   --surface: light-dark(#ebe4db, #2a2421);  /* code, widgets, hover */
   --text: light-dark(#2a211c, #e9e1da);
   --accent: light-dark(#8a4b1f, #e2a878);   /* links and controls */
-  --cover: #4a2f1f;                         /* cover on the landing page */
+  --cover: #4a2f1f;                         /* cover, shown in the sidebar */
   --on-cover: #f3e6d6;
   --part-0: light-dark(#8a4b1f, #e2a878);   /* one per part, for map nodes */
   --heading-font: var(--sans);
@@ -129,47 +179,41 @@ Each course fixes its look in `course.css`. Put every rule under the course’s 
 }
 ```
 
-`reader/reader.css` derives muted text, rules, code backgrounds and the current-module highlight from these. Other tokens a course may set: `--mono`, `--heading-weight`, `--heading-tracking`, `--radius`, and any colors its figures use, such as the axis colors in `courses/how-3d-scenes-become-images/course.css`.
+`reader/reader.css` derives muted text, rules, code backgrounds and the current-module highlight from these. Other tokens a course may set: `--mono`, `--heading-weight`, `--heading-tracking`, `--radius`, and any colors its figures use, such as one color per axis in diagrams.
 
-**Node icon.** Style `.node-icon` to draw the map icon in `var(--block)`, the part color. It is a ring by default, filled in once completed, and holds five empty `<i>` elements, hidden until a course shapes them; the Minecraft course uses them as the faces of a cube. Size everything from `--node-size`, since side modules are smaller. For movement on hover, animate `.node-icon` under `.map-node:is(:hover, :focus-visible)` inside a `prefers-reduced-motion: no-preference` query. `reader.css` places the checkmark over completed modules.
+**Node icon.** Style `.node-icon` to draw the map icon in `var(--block)`, the part color. It is a ring by default, filled in once completed, and holds five empty `<i>` elements, hidden until a course shapes them, for icons with several parts such as the faces of a cube. Size everything from `--node-size`, since side modules are smaller. For movement on hover, animate `.node-icon` under `.map-node:is(:hover, :focus-visible)` inside a `prefers-reduced-motion: no-preference` query. `reader.css` places the checkmark over completed modules.
 
 **Emblem.** The cover shows `--emblem`, an SVG data URL drawn in black and used as a mask. Set `--emblem-ratio` when it isn’t square, and `--emblem-fill` on `.emblem` for shading. Without these it is a plain disc.
 
 ## Icons and installing
 
-Draw `icons/icon.svg` for the browser tab, legible at 16 pixels. Draw `icons/app.svg` as a full square in the cover color with the emblem inside the middle 80%. Then run `uv run tools/icons.py <course-slug>` to make `icon-192.png`, `icon-512.png` and `apple-touch-icon.png`, which `manifest.webmanifest` and iOS use when a reader installs the course.
-
-## Landing page
-
-Add the course to the root `index.html`: link its `course.css` in the `<head>`, then add a cover to the shelf.
-
-```html
-<li class="book" data-course="home-espresso">
-  <div class="cover">
-    <h2><a href="courses/home-espresso/index.html">Home Espresso</a></h2>
-    <p>One sentence on the problem the course solves.</p>
-    <div class="foot"><span class="emblem" aria-hidden="true"></span></div>
-  </div>
-</li>
-```
-
-The page reads the course’s `course-map.js` to add its miniature map, progress count and continue link. Check the cover in light and dark mode, then follow its link, and “← More courses” back.
+Draw `icons/icon.svg` for the browser tab, legible at 16 pixels. The manifest and the PNG icons matter only when a hosted course is installed as an app. For that, set the manifest's colors to the course's light `--bg`, draw `icons/app.svg` as a full square in the cover color with the emblem inside the middle 80%, and run `uv run scripts/icons.py <course>` to make the PNGs. This one needs [uv](https://docs.astral.sh/uv/).
 
 ## Assumptions
 
-Before the outline on each course index, show an “Assumptions” list drawn from `edges.known`. State each skill or familiarity in reader-facing language and link to the modules that rely on it most. `reader/course.js` resolves the IDs to module numbers and files. Distinguish optional exercise setup from background needed to read. Check the links when revising the outline.
+The contents page shows an "Assumptions" list drawn from `edges.known`. State each skill or familiarity in reader-facing language and link it to the modules that rely on it most. Distinguish optional exercise setup from background needed to read.
 
 ## Progress and navigation
 
-`reader/course.js` builds these from `course-map.js`. Don’t write them into pages.
+`reader/course.js` builds these from `toc.js`. Don't write them into pages.
 
 - The course map at the left edge of the window (a drawer on small screens): parts in order, one node per module, side modules and parallel branches in their own lanes.
-- “On this page” links from the page’s `h2` and `h3` headings, beside the text on wide screens and in a menu above it otherwise. Existing heading IDs are kept.
-- A “Mark complete” toggle and previous and next links at the end of each module. Completion is stored in `localStorage` under `tailored-course:<key>:<id>`.
-- A “Start” or “Continue” link on the contents page. The last module opened is stored under `tailored-courses:last:<course-slug>`, which the landing page also reads.
+- "On this page" links from the page's `h2` and `h3` headings, beside the text on wide screens and in a menu above it otherwise. Existing heading IDs are kept.
+- A "Mark complete" toggle and previous and next links at the end of each module. Completion is stored in `localStorage` under `tailored-course:<key>:<id>`.
+- A "Start" or "Continue" link on the contents page. The last module opened is stored under `tailored-courses:last:<folder>`.
 
 Every module must be accessible directly from the contents regardless of progress.
 
-## Page design
+Firefox keeps separate storage for every file opened from disk, so progress and reading settings don't carry from page to page there. Hosted courses aren't affected. A reader who wants progress offline can run `python3 -m http.server` in the course folder and open the address it prints.
 
-Use [the design guide](design.md) for theme, reading width, section navigation and mobile layout.
+## Home pages
+
+A page listing several courses is optional and has no template. Point each course's `home` at it. If it should share the reading settings, run `python3 scripts/course.py reader <folder>` to give its folder a copy of `reader/`, then load `reader.css` and `reader.js`; an element with `data-settings` receives the settings button. A course's `course.css` and `toc.js` can be loaded there too, to show its cover colors, modules and saved progress.
+
+## Exports
+
+`export.py` writes to the current folder, or to the one given with `--out`. Links that leave the course keep only their text, and it lists them.
+
+- **EPUB** goes straight to most e-readers and apps. For older Kindle formats, convert it with calibre's `ebook-convert book.epub book.azw3` if calibre is installed. On macOS the command is inside the app, at `/Applications/calibre.app/Contents/MacOS/ebook-convert`.
+- **PDF**: export `print`, open the page in a browser and print to PDF.
+- **Markdown** links to images in the course folder, so keep the two together. Equations and diagrams stay as MathML and SVG.

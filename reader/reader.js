@@ -1,7 +1,10 @@
-// Reading settings shared by the landing page and every course. Load it in <head>
+// Reading settings for course pages and an optional home page. Load it in <head>
 // without defer, after the stylesheets, so saved settings apply before the first paint.
 // Each page keeps its own theme; these settings exist for readers who need larger text,
 // more contrast, other colors or a font they can read more easily.
+//
+// Copied into each course by the tailored-course skill's scripts/course.py. Edit the
+// skill's copy; changes made here are overwritten.
 (() => {
   const KEY = "tailored-courses:settings";
   const root = document.documentElement;
@@ -144,7 +147,7 @@
     colors.append(pickers);
     menu.append(colors);
 
-    // The landing page has little text of its own, so it offers only appearance and colors.
+    // A home page has little text of its own, so it offers only appearance and colors.
     for (const [name, s] of inCourse ? Object.entries(SLIDERS) : []) {
       const range = el("input", { type: "range", name, min: s.min, max: s.max, step: s.step });
       range.setAttribute("aria-label", s.label);
@@ -178,7 +181,9 @@
       menu.append(fonts);
     }
 
-    menu.append(el("p", { className: "note", textContent: "Settings apply to every course." }));
+    if (!inCourse || window.COURSE?.home) {
+      menu.append(el("p", { className: "note", textContent: "Settings apply to every course." }));
+    }
     menu.append(el("button", { type: "button", className: "reset", textContent: "Restore defaults" }));
 
     // One button per slot; on course pages the top bar and the sidebar each have one.
@@ -280,7 +285,7 @@
     });
     menu.querySelector(".reset").addEventListener("click", () => {
       // Keep custom colors so choosing Custom again brings them back, and on the
-      // landing page keep the settings its menu doesn't show.
+      // home page keep the settings its menu doesn't show.
       prefs = inCourse ? { custom: prefs.custom } : { ...prefs, mode: undefined, colors: undefined };
       for (const face in status) status[face] = "";
       save();

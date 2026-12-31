@@ -8,6 +8,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="reader/reader.css">
+<link rel="stylesheet" href="wordmark.css">
 <link rel="stylesheet" href="courses/inside-minecraft-java-edition/course.css">
 <link rel="stylesheet" href="courses/where-quantum-speedups-come-from/course.css">
 <link rel="stylesheet" href="courses/how-3d-scenes-become-images/course.css">
@@ -176,9 +177,9 @@
       }));
     }
 
-    // Each course-map.js sets window.COURSE. In-order loading runs one at a time, and
+    // Each toc.js sets window.COURSE. In-order loading runs one at a time, and
     // its load event fires before the next script replaces the value.
-    const script = Object.assign(document.createElement("script"), { src: "courses/" + slug + "/course-map.js", async: false });
+    const script = Object.assign(document.createElement("script"), { src: "courses/" + slug + "/toc.js", async: false });
     script.onload = () => {
       const course = window.COURSE;
       const isDone = (m) => stored(`tailored-course:${course.key}:${m.id}`) === "1";

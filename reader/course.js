@@ -1,5 +1,8 @@
-// Course navigation shared by every course: the module map, section links, the
-// contents page and the end of each module. Reads window.COURSE from course-map.js.
+// Course navigation: the module map, section links, the contents page and the end of
+// each module. Reads window.COURSE from toc.js.
+//
+// Copied into each course by the tailored-course skill's scripts/course.py. Edit the
+// skill's copy; changes made here are overwritten.
 (() => {
   const C = window.COURSE;
   if (!C) return;
@@ -48,8 +51,8 @@
     nav.setAttribute("aria-label", "Course");
     nav.popover = "auto";
 
-    const head = el("div", { className: "nav-head" },
-      el("a", { href: "../../index.html", textContent: "← More courses" }));
+    const head = el("div", { className: "nav-head" });
+    if (C.home) head.append(el("a", { href: C.home, textContent: "← More courses" }));
     head.append(el("span", { className: "settings-slot" }));
     head.lastChild.dataset.settings = "";
 
@@ -223,6 +226,13 @@
     });
   }
 
+  // Captions carry the module number and the widget's place in it, as exports do.
+  function widgetNumbers() {
+    if (!current) return;
+    document.querySelectorAll("figure.widget figcaption").forEach((caption, i) =>
+      caption.prepend(el("b", { textContent: `Widget ${current.num}.${i + 1}` }), " "));
+  }
+
   // End of a module: completion toggle and where to go next
 
   function moduleFooter() {
@@ -266,5 +276,6 @@
   contents();
   sidebar();
   sections();
+  widgetNumbers();
   moduleFooter();
 })();
