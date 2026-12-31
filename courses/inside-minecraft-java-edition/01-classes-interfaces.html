@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en" data-course="inside-minecraft-java-edition">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Classes, interfaces, and dynamic dispatch · Inside Minecraft Java Edition</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../../reader/reader.css">
+<link rel="stylesheet" href="course.css">
+<script src="../../reader/reader.js"></script>
+<script src="course-map.js" defer></script>
+<script src="../../reader/course.js" defer></script>
+</head>
+<body data-module="classes-interfaces">
+<nav class="course-map" aria-label="Course progress"></nav>
+<main class="module">
+<h1><span class="num">1</span> Classes, interfaces, and dynamic dispatch</h1>
+
+<p>Every block, entity, menu, and mod hook in Minecraft sits inside a Java type hierarchy. To follow a crash or read a mod's code without guessing, you need to know which class defines a method, which class overrides it, and which implementation actually runs when the game calls it.</p>
+
+<h2>Classes and objects</h2>
+
+<p>A <strong>class</strong> is a blueprint defining data (<strong>fields</strong>) and behavior (<strong>methods</strong>). An <strong>object</strong> (or instance) is a concrete value built from that blueprint in memory, holding its own copy of the instance fields.</p>
+
+<pre><code>// Simplified illustration of a class with fields, a constructor, and a method
+public class Counter {
+    private int count;
+
+    public Counter(int start) {
+        this.count = start;
+    }
+
+    public int increment() {
+        this.count = this.count + 1;
+        return this.count;
+    }
+}
+
+Counter a = new Counter(0);
+Counter b = new Counter(10);
+a.increment(); // returns 1; b.count is still 10</code></pre>
+
+<p>Minecraft's <code>net.minecraft.world.level.block.Block</code> is a class. When the game starts, it creates one <code>Block</code> object for stone, one for oak stairs, one for a chest, and so on. (Module 7 covers why there is one object per block type rather than one per position in the world.) Each of those objects shares the methods declared on <code>Block</code>, unless a subclass replaces one.</p>
+
+<h2>Inheritance and overriding</h2>
+
+<p>When a class declares <code>extends Parent</code>, it inherits the parent's non-private fields and methods and can replace an inherited method by declaring one with the same name and parameter types. That replacement is an <strong>override</strong>. You already know the classic Minecraft example: <code>StairBlock</code> extends <code>Block</code>, which extends <code>BlockBehaviour</code>. <code>BlockBehaviour</code> defines a <code>getShape</code> method that returns a full 16&times;16&times;16 cube, and <code>StairBlock</code> overrides it to return an L-shaped collision and selection outline based on facing, half, and corner shape.</p>
+
+<pre><code>// Real Mojang-mapped signature in net.minecraft.world.level.block.StairBlock (body simplified)
+@Override
+public VoxelShape getShape(
+        BlockState state,
+        BlockGetter level,
+        BlockPos pos,
+        CollisionContext context) {
+    // picks a precomputed stair VoxelShape based on FACING, HALF, and SHAPE
+    return shapeFor(state);
+}</code></pre>
+
+<p>The <code>@Override</code> marker is an annotation (covered in module 2) that tells the compiler to reject the code if the method signature doesn't actually match a method in a superclass or interface. It catches typos at compile time instead of letting a mismatched method silently sit unused.</p>
+
+<p>In Java, a class can <code>extend</code> at most one direct superclass. Every class without an explicit <code>extends</code> clause implicitly extends <code>java.lang.Object</code>, which gives every object basic methods such as <code>toString()</code>, <code>equals(Object)</code>, and <code>hashCode()</code>.</p>
+
+<h2>Dynamic dispatch</h2>
+
+<p>When you read code like the snippet below, a variable has two types at once:</p>
+
+<pre><code>// Variable's declared (static) type is Block.
+// The object stored in it has runtime type StairBlock.
+Block block = oakStairs;
+VoxelShape shape = block.getShape(state, level, pos, context);</code></pre>
+
+<p>The <strong>declared type</strong> (also called the <strong>static type</strong>) is <code>Block</code>: it is what you wrote on the left side of the declaration, and the compiler uses it to check that <code>getShape(...)</code> exists and matches the argument types. The <strong>runtime type</strong> is <code>StairBlock</code>: it is the actual class of the object sitting in memory when the line executes.</p>
+
+<p>Choosing which method body to run based on the object's runtime type—not the variable's declared type—is called <strong>dynamic dispatch</strong> (or virtual dispatch). Because the object is a <code>StairBlock</code>, the Java Virtual Machine (JVM) calls <code>StairBlock#getShape</code> even though the variable is typed as <code>Block</code>. You can think of it as looking up the method on the object itself instead of trusting the label on the variable. (In JavaScript, method lookup on an object's prototype chain behaves the same way at runtime; Java just adds a static type check before the program runs.)</p>
+
+<p>When you read a crash stack trace or a mod's code, remember this rule: if a method call accepts a broad type like <code>Block</code>, <code>Entity</code>, or <code>Level</code>, the line that actually executes may live in any subclass—including one defined by a mod like Create.</p>
+
+<h3>Calling the parent with <code>super</code></h3>
+
+<p>Inside an overridden method, a subclass can still invoke the parent's version using <code>super.methodName(...)</code>. Unlike a normal call on <code>this</code>, a <code>super</code> call bypasses dynamic dispatch and targets the immediate superclass's implementation directly. You also see <code>super(...)</code> as the first line of a constructor, which passes required setup arguments up to the superclass constructor. In <code>StairBlock</code>, the constructor calls <code>super(properties)</code> to hand block properties (hardness, sound, light emission) to <code>Block</code> and <code>BlockBehaviour</code>.</p>
+
+<h3>Locking down inheritance with <code>final</code></h3>
+
+<p>The <code>final</code> keyword stops overriding and subclassing at three levels:</p>
+
+<ul>
+<li>A <code>final</code> <strong>method</strong> cannot be overridden by a subclass.</li>
+<li>A <code>final</code> <strong>class</strong> cannot be extended at all (for example, <code>java.lang.String</code> is <code>final</code>).</li>
+<li>A <code>final</code> <strong>field</strong> or variable can be assigned only once (similar to JavaScript's <code>const</code>, though if the value is an object reference, the object's internal fields can still change).</li>
+</ul>
+
+<p>In Java itself, <code>final</code> enforces a contract: you know no subclass will alter that method or swap in a subtype. In modded Minecraft, you will still encounter mods modifying <code>final</code> classes and methods—because Mixin (module 13) rewrites the bytecode as classes load instead of subclassing them.</p>
+
+<h2>Abstract classes</h2>
+
+<p>Sometimes a parent class represents a shared category that should never be constructed on its own. Marking it <code>abstract</code> prevents calling <code>new</code> on it directly, and lets it declare <strong>abstract methods</strong>—method signatures with no body that every concrete subclass must implement.</p>
+
+<pre><code>// Simplified illustration of an abstract base class
+public abstract class BaseEntityBlock extends Block implements EntityBlock {
+    protected BaseEntityBlock(BlockBehaviour.Properties properties) {
+        super(properties);
+    }
+
+    // Subclasses supply their own BlockEntity via EntityBlock#newBlockEntity
+}</code></pre>
+
+<p>An abstract class can hold fields, constructors, concrete methods, and abstract methods all in one place. For example, Minecraft's <code>net.minecraft.world.level.block.BaseEntityBlock</code> is an abstract subclass of <code>Block</code> used by chests, furnaces, and other blocks that carry per-position data. You cannot instantiate a bare <code>BaseEntityBlock</code>; you instantiate a concrete subclass like a chest block.</p>
+
+<h2>Interfaces</h2>
+
+<p>Single inheritance hits a wall fast. Suppose you want a capability—like "can be converted to an inventory item" or "has an attached block entity"—that applies to unrelated classes, or applies in combinations. If a class can only <code>extend</code> one parent, you cannot put every combination in a single family tree without duplicating code or cramming irrelevant methods onto a giant base class.</p>
+
+<p>Java's answer is an <strong>interface</strong>: a named contract listing methods that any implementing class promises to provide, with no instance fields (no per-object state). A class declares conformance with <code>implements</code>, and unlike <code>extends</code>, a single class can implement as many interfaces as it needs.</p>
+
+<pre><code>// Simplified from net.minecraft.world.level.ItemLike and EntityBlock
+public interface ItemLike {
+    Item asItem();
+}
+
+public interface EntityBlock {
+    BlockEntity newBlockEntity(BlockPos pos, BlockState state);
+    // plus optional default methods such as getTicker(...)
+}</code></pre>
+
+<p>Those two interfaces are real Minecraft types (verified in Mojang mappings across 1.21.1 and 26.x):</p>
+
+<ul>
+<li><code>net.minecraft.world.level.ItemLike</code> declares <code>asItem()</code>. Both <code>Block</code> (so <code>StairBlock</code> inherits it too) and <code>Item</code> implement <code>ItemLike</code>. Because of that, recipe builders, data generators, and helper methods can accept an <code>ItemLike</code> whenever they don't care whether the caller passed a block or an item.</li>
+<li><code>net.minecraft.world.level.block.EntityBlock</code> declares <code>newBlockEntity(BlockPos pos, BlockState state)</code>. Plain blocks like stone and <code>StairBlock</code> do <em>not</em> implement it because they store no extra per-position data. A custom block that needs an inventory, progress bar, or machine ticker implements <code>EntityBlock</code>—or extends <code>BaseEntityBlock</code>, which implements <code>EntityBlock</code> for you.</li>
+</ul>
+
+<p>Notice how both examples work when you use an interface as a variable or parameter type:</p>
+
+<pre><code>// Works for an Item, a Block, or a custom mod item implementing ItemLike
+public void printItem(ItemLike thing) {
+    Item item = thing.asItem(); // dynamic dispatch picks Item#asItem or Block#asItem
+    System.out.println(item);
+}</code></pre>
+
+<p>The caller only knows that <code>thing</code> satisfies the <code>ItemLike</code> contract. At runtime, dynamic dispatch invokes the implementing class's <code>asItem()</code> method.</p>
+
+<h3>Default methods</h3>
+
+<p>Since Java 8, an interface can also include <strong>default methods</strong>—methods prefixed with <code>default</code> that provide a body. Implementing classes inherit that behavior automatically and only override it if they need something different.</p>
+
+<pre><code>public interface Tickable {
+    void tick();
+
+    default boolean isEnabled() {
+        return true;
+    }
+}</code></pre>
+
+<p>Default methods exist mainly so libraries and game APIs can add new optional methods to an existing interface without breaking every class that already implements it. In <code>EntityBlock</code>, <code>getTicker(...)</code> is a default method returning <code>null</code>: a block entity that just stores data (like a sign) only implements <code>newBlockEntity</code>, while a ticking machine overrides <code>getTicker</code> to supply per-tick logic.</p>
+
+<p>Interfaces can also declare <code>static</code> methods (called on the interface name itself, not an instance) and <code>public static final</code> constants. They still cannot declare instance fields or constructors.</p>
+
+<h3>Abstract class vs. interface</h3>
+
+<table>
+<thead><tr><th>Feature</th><th>Abstract class</th><th>Interface</th></tr></thead>
+<tbody>
+<tr><td>Instance fields (per-object state)</td><td>Yes</td><td>No</td></tr>
+<tr><td>Constructors</td><td>Yes</td><td>No</td></tr>
+<tr><td>How many a class can use</td><td>At most one (<code>extends</code>)</td><td>Any number (<code>implements</code>)</td></tr>
+<tr><td>Method bodies</td><td>Concrete and abstract methods</td><td>Abstract, <code>default</code>, and <code>static</code> methods (plus private helpers)</td></tr>
+<tr><td>Typical role</td><td>Shared base implementation for an "is-a" family (<code>BaseEntityBlock</code>)</td><td>Capability or contract shared across unrelated types (<code>ItemLike</code>, <code>EntityBlock</code>)</td></tr>
+</tbody>
+</table>
+
+<h3>Why libraries and mod APIs prefer interfaces</h3>
+
+<p>If a mod loader or library API hands you a base class and asks you to extend it, it eats your class's one <code>extends</code> slot and ties your code to that library's internal state and constructor rules. Exposing an interface instead decouples the contract from the implementation:</p>
+
+<ul>
+<li><strong>Multiple roles:</strong> a single block class can be a <code>Block</code>, an <code>EntityBlock</code>, and a <code>SimpleWaterloggedBlock</code> (vanilla's waterloggable contract) at the same time.</li>
+<li><strong>Swappable implementations:</strong> a rendering API or inventory API can pass objects around by interface type, allowing Fabric, NeoForge, vanilla, and third-party mods to plug in completely different backing classes without sharing a parent class.</li>
+<li><strong>Smaller surface area:</strong> code accepting <code>ItemLike</code> cannot accidentally depend on block-only internals.</li>
+</ul>
+
+<h2>Preview: where inheritance ends and Mixin begins</h2>
+
+<p>Minecraft mixes deep inheritance (<code>BlockBehaviour</code> &rarr; <code>Block</code> &rarr; <code>StairBlock</code>, and an even deeper chain for entities covered in module 8) with composition and interfaces (<code>ItemLike</code>, <code>EntityBlock</code>, block states, data components). That works cleanly for code you own—if you add a new block in a mod, you can subclass <code>Block</code> or implement <code>EntityBlock</code>.</p>
+
+<p>It breaks down when a mod needs to change how an <em>existing</em> vanilla class behaves, such as <code>StairBlock</code> or Minecraft's renderer. A mod cannot rewrite Mojang's source or force the game to instantiate a custom subclass everywhere vanilla constructs <code>new StairBlock(...)</code>. Module 13 introduces <strong>Mixin</strong>, the bytecode-transformation library that lets mods inject behavior directly into classes they do not own.</p>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>A method has signature <code>void inspect(Block b)</code> and calls <code>b.getShape(state, level, pos, context)</code>. A mod passes in an instance of <code>StairBlock</code>, and another mod passes in a custom <code>RampBlock extends StairBlock</code> that overrides <code>getShape</code>. Which method bodies run in each call, and why?</li>
+<li>Why can a Java class implement both <code>ItemLike</code> and <code>EntityBlock</code>, while it cannot extend both <code>Block</code> and a hypothetical <code>MachineBase</code> class?</li>
+<li>Suppose a mod library defines an interface <code>EnergyStorage</code> implemented by 40 mods. The library author wants to add a new helper method <code>isEmpty()</code> that checks <code>getEnergy() == 0</code> without forcing all 40 mods to update and recompile immediately. How should they declare it?</li>
+<li>In a stack trace you see a crash inside <code>net.minecraft.world.level.block.BlockBehaviour.getShape</code> even though the block involved is a custom block from a mod. What does that tell you about whether the custom block overrode <code>getShape</code> or called <code>super.getShape(...)</code>?</li>
+<li>If <code>StairBlock#getShape</code> were marked <code>final</code>, what would still work for a mod subclassing <code>StairBlock</code>, and what would fail to compile?</li>
+</ol>
+
+<h2>Exercises</h2>
+<ol class="exercises">
+<li><p>Install a Java 25 JDK so you have <code>jshell</code> (an interactive Java REPL) and the JVM tools needed for modules 2–5. On Windows 11, run <code>winget install EclipseAdoptium.Temurin.25.JDK</code> in PowerShell and open a new terminal window so the updated <code>PATH</code> takes effect. On macOS with Homebrew, run <code>brew install --cask temurin@25</code>. Then confirm with <code>java -version</code> and <code>jshell --version</code> that both report version 25. (If another Java version still wins, Temurin 25 lives under <code>C:\Program Files\Eclipse Adoptium\</code> on Windows; on macOS, run <code>/usr/libexec/java_home -v 25</code> to see its path. Prism Launcher can download Java for each instance by itself, but that runtime has no <code>jshell</code> or diagnostic tools, so you still want a full JDK on your <code>PATH</code>.)</p></li>
+<li><p>Start <code>jshell</code> in your terminal. Define an interface <code>ShapeSource</code> with one method <code>String describe()</code>, and a <code>default String category()</code> method returning <code>"block"</code>. Define two classes implementing it: <code>CubeSource</code> (using the default <code>category()</code>) and <code>StairSource</code> (overriding both methods). Store one of each inside a <code>ShapeSource[]</code> array, loop over the array with a variable typed as <code>ShapeSource</code>, and print both <code>describe()</code> and <code>category()</code>. You should see each object's own implementation run despite the array and loop variable having the interface type. Type <code>/exit</code> when done.</p></li>
+<li><p>Back in <code>jshell</code>, add a class <code>TallCubeSource extends CubeSource</code> whose <code>describe()</code> calls <code>super.describe()</code> and appends <code>" (tall)"</code>. Call it through a <code>ShapeSource</code> variable and confirm the parent's string is included. Try marking <code>CubeSource#describe()</code> as <code>final</code> and observe the compiler error <code>jshell</code> prints.</p></li>
+</ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://docs.oracle.com/javase/tutorial/java/IandI/">Interfaces and Inheritance</a> (Oracle, The Java Tutorials). Concise reference for overriding, <code>super</code>, abstract classes, interfaces, and default methods.</li>
+<li><a href="https://dev.java/learn/language/oop/classes/">Creating Classes</a> (Oracle, dev.java). Modern overview of class declarations, fields, constructors, and methods.</li>
+<li><a href="https://dev.java/learn/language/oop/inheritance/">Inheritance</a> (Oracle, dev.java). Walks through subclassing, polymorphism, and overriding with short examples.</li>
+<li><a href="https://dev.java/learn/language/oop/interfaces/">Interfaces</a> (Oracle, dev.java). Covers defining contracts, implementing multiple interfaces, and default/static interface methods.</li>
+</ul>
+<p class="search-terms">Search terms: <span>java dynamic dispatch static type runtime type</span>, <span>java abstract class vs interface</span>, <span>java final method cannot override</span>, <span>minecraft StairBlock BlockBehaviour getShape</span></p>
+
+</main>
+</body>
+</html>

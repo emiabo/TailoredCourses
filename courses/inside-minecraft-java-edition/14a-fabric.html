@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en" data-course="inside-minecraft-java-edition">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fabric on 26.3 · Inside Minecraft Java Edition</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../../reader/reader.css">
+<link rel="stylesheet" href="course.css">
+<script src="../../reader/reader.js"></script>
+<script src="course-map.js" defer></script>
+<script src="../../reader/course.js" defer></script>
+</head>
+<body data-module="fabric">
+<nav class="course-map" aria-label="Course progress"></nav>
+<main class="module">
+<h1><span class="num">14a</span> Fabric on 26.3</h1>
+
+<p>Your Fabulously Optimized instance runs on Fabric for Minecraft 26.3, which sits on the new unobfuscated side of Java Edition modding. Understanding how Fabric separates its loader from its API, how a Fabric mod declares its structure in <code>fabric.mod.json</code>, and how Fabric Loom builds projects on 26.x makes it straightforward to read any Fabric mod's source code and diagnose Fabric-specific launch errors.</p>
+
+<h2>Fabric Loader vs. Fabric API</h2>
+
+<p>People frequently say "install Fabric" as if it were one package, but it is two separate projects with different jobs:</p>
+
+<ul>
+<li><strong>Fabric Loader</strong> is the minimal mod loader installed by your launcher. It discovers mod jars, checks dependencies, applies Mixin and access-widening rules, and calls mod entrypoints. It intentionally ships almost no gameplay hooks of its own, which is why it updates quickly for snapshots and releases.</li>
+<li><strong>Fabric API</strong> is a modular library mod that you drop into your <code>mods/</code> folder just like any other mod. It provides standard hooks and abstractions that almost every mod needs—lifecycle events, networking helpers, custom registries, rendering callbacks, command registration, and resource-pack loading—so mods do not each write duplicate mixins into the same vanilla methods.</li>
+</ul>
+
+<p>This split explains one of the most common Fabric launch errors: a player installs Fabric Loader through their launcher, drops a mod into <code>mods/</code>, and gets an <code>Incompatible mods found!</code> screen saying that the mod requires <code>fabric-api</code>. Updating the loader does not install Fabric API; it has to be downloaded as a jar into <code>mods/</code> (and matched to the Minecraft version).</p>
+
+<p>Inside Fabric API's jar, features are split into small sub-modules (such as <code>fabric-lifecycle-events-v1</code> or <code>fabric-networking-api-v1</code>) nested via jar-in-jar. Mods can depend on the full <code>fabric-api</code> bundle or declare a narrower dependency on a single module.</p>
+
+<h2>Inside <code>fabric.mod.json</code></h2>
+
+<p>Every Fabric mod jar contains a <code>fabric.mod.json</code> file at its root. Fabric Loader parses this JSON before loading any of the mod's Java code. Here is a trimmed example matching a Minecraft 26.3 mod:</p>
+
+<pre><code>{
+  "schemaVersion": 1,
+  "id": "examplemod",
+  "version": "1.0.0",
+  "name": "Example Mod",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.example.examplemod.ExampleMod"
+    ],
+    "client": [
+      "com.example.examplemod.client.ExampleModClient"
+    ]
+  },
+  "mixins": [
+    "examplemod.mixins.json",
+    {
+      "config": "examplemod.client.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "accessWidener": "examplemod.classtweaker",
+  "depends": {
+    "fabricloader": "&gt;=0.18.0",
+    "minecraft": "~26.3",
+    "java": "&gt;=25",
+    "fabric-api": "*"
+  },
+  "breaks": {
+    "some-incompatible-mod": "&lt;2.0.0"
+  }
+}</code></pre>
+
+<p>When you are auditing a mod jar or tracing a conflict, these are the keys worth checking first:</p>
+
+<ul>
+<li><strong><code>id</code> and <code>version</code>.</strong> The unique lowercase mod identifier that appears in crash reports, dependency errors, and namespaced IDs (<code>examplemod:my_item</code>).</li>
+<li><strong><code>environment</code>.</strong> Declares where the mod runs: <code>"*"</code> (both client and dedicated server), <code>"client"</code>, or <code>"server"</code>.</li>
+<li><strong><code>entrypoints</code>.</strong> Maps lifecycle slots to fully qualified Java class names. This tells you where to start reading a mod's source code.</li>
+<li><strong><code>mixins</code>.</strong> Lists one or more mixin configuration JSON files (either as plain strings or objects restricted by <code>environment</code>).</li>
+<li><strong><code>accessWidener</code>.</strong> Optional path to the mod's access widener / class tweaker file relative to the jar root.</li>
+<li><strong><code>depends</code>, <code>recommends</code>, <code>suggests</code>, <code>conflicts</code>, and <code>breaks</code>.</strong> Dependency constraints using SemVer-style ranges (for example, <code>"~26.3"</code> allows <code>26.3.x</code> patch releases while blocking <code>26.4</code>). <code>breaks</code> causes Fabric Loader to halt at startup with a readable error if an incompatible mod version is present; <code>conflicts</code> only warns.</li>
+</ul>
+
+<h2>Entrypoints</h2>
+
+<p>Unlike annotations scanned dynamically across every class in a jar, Fabric requires mods to declare their entrypoints explicitly in <code>fabric.mod.json</code>. Each entrypoint class implements a tiny interface from <code>net.fabricmc.api</code>:</p>
+
+<ul>
+<li><strong><code>main</code> → <code>ModInitializer</code>.</strong> Runs on both physical client and dedicated server during startup. Its single method is <code>void onInitialize()</code>. Mods use it to register items, blocks, networking payloads, and common event listeners.</li>
+<li><strong><code>client</code> → <code>ClientModInitializer</code>.</strong> Runs only on the physical client (never loaded on a dedicated server). Its method is <code>void onInitializeClient()</code>. Mods put rendering setup, keybindings, screens, and client-only event listeners here so server jars never trigger client class loading.</li>
+<li><strong><code>server</code> → <code>DedicatedServerModInitializer</code>.</strong> Runs only on dedicated servers (rare, mainly for server-admin tools).</li>
+</ul>
+
+<p>Fabric also supports custom entrypoint names defined by other mods or tools (for example <code>fabric-datagen</code> for data generation). When you open an unfamiliar Fabric mod on GitHub to see how it works, checking <code>src/main/resources/fabric.mod.json</code> and jumping straight to its <code>entrypoints</code> classes saves minutes of searching.</p>
+
+<h2>Events and callbacks</h2>
+
+<p>Fabric API replaces direct subclassing or scattered annotation scanning with explicit typed event objects. Each event is a public static final field of type <code>net.fabricmc.fabric.api.event.Event&lt;T&gt;</code>, where <code>T</code> is a functional callback interface.</p>
+
+<p>When a mod wants to run code on every server tick, it calls <code>.register(...)</code> on the event and passes a lambda or method reference matching the callback signature:</p>
+
+<pre><code>package com.example.examplemod;
+
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+public class ExampleMod implements ModInitializer {
+    public static final String MOD_ID = "examplemod";
+    public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+    private int ticks = 0;
+
+    @Override
+    public void onInitialize() {
+        ServerTickEvents.END_SERVER_TICK.register(server -&gt; {
+            ticks++;
+            if (ticks % 100 == 0) {
+                LOGGER.info("Server reached tick {}", ticks);
+            }
+        });
+    }
+}</code></pre>
+
+<p>Under the hood, each <code>Event&lt;T&gt;</code> maintains an array of registered listeners and builds a single <em>invoker</em> object of type <code>T</code> that loops over them in order when Fabric API's internal mixin fires the event. That design has two practical consequences when you read a stack trace or a spark profile:</p>
+
+<ul>
+<li>Listeners registered with lambdas appear in stack traces as synthetic frames like <code>com.example.examplemod.ExampleMod.lambda$onInitialize$0</code>.</li>
+<li>Because the event calls listeners directly through its invoker, profiling a slow tick shows the exact mod listener sitting underneath the Fabric API event dispatch frame.</li>
+</ul>
+
+<aside class="note">
+<p>Watch for a naming difference if you read pre-26.1 Fabric tutorials or mods. With the move to Mojang's official names in 26.1+, Fabric API updated terminology that previously used Yarn names—for example, <code>ServerTickEvents.END_WORLD_TICK</code> and <code>START_WORLD_TICK</code> became <code>ServerTickEvents.END_LEVEL_TICK</code> and <code>START_LEVEL_TICK</code> to match Mojang's <code>ServerLevel</code> class. Always check the version of a guide before copying event names.</p>
+</aside>
+
+<h2>Fabric Loom on 26.x</h2>
+
+<p><strong>Fabric Loom</strong> is the Gradle plugin that wires Minecraft, Fabric Loader, and Fabric API into a mod's build. Because Minecraft 26.1 removed code obfuscation and stopped requiring Yarn or Intermediary mappings, Fabric split Loom into two plugin IDs:</p>
+
+<table>
+<thead><tr><th>Minecraft version</th><th>Loom plugin ID</th><th>Mappings &amp; build behavior</th></tr></thead>
+<tbody>
+<tr><td>26.1 and later (including 26.3)</td><td><code>net.fabricmc.fabric-loom</code></td><td>No <code>mappings</code> dependency, no remapping step. Standard Gradle <code>implementation</code> / <code>compileOnly</code> configurations and the regular <code>jar</code> task produce the distributable mod jar. Requires Java 25.</td></tr>
+<tr><td>1.21.11 and earlier</td><td><code>net.fabricmc.fabric-loom-remap</code> (legacy alias: <code>fabric-loom</code>)</td><td>Uses Yarn or Mojang mappings plus Intermediary, <code>modImplementation</code> / <code>modCompileOnly</code>, and <code>remapJar</code> to convert dev names to Intermediary at build time.</td></tr>
+</tbody>
+</table>
+
+<p>On a 26.3 project using <code>net.fabricmc.fabric-loom</code>, the build script looks noticeably closer to a normal Java project than older Fabric templates did. There is no <code>mappings</code> line to maintain, no <code>remapJar</code> task to wait on, and <code>build/libs/</code> receives the jar straight from the standard <code>jar</code> task. The key Loom tasks you will actually run are:</p>
+
+<ul>
+<li><strong><code>./gradlew genSources</code></strong> — decompiles the Minecraft jar (using Vineflower by default in modern Loom; explicit tasks <code>genSourcesWithVineflower</code> and <code>genSourcesWithCfr</code> are also available) and attaches the readable Java source to your IDE so you can inspect real vanilla classes directly.</li>
+<li><strong><code>./gradlew runClient</code></strong> — downloads assets if needed and launches Minecraft 26.3 with Fabric Loader and your mod loaded directly from your workspace.</li>
+<li><strong><code>./gradlew runServer</code></strong> — launches a dedicated server with your mod loaded, useful for checking that client-only code does not leak into common paths.</li>
+<li><strong><code>./gradlew build</code></strong> — compiles your mod, runs processing on <code>fabric.mod.json</code>, and outputs the jar via the standard <code>jar</code> task.</li>
+</ul>
+
+<p>On Windows, run these as <code>.\gradlew genSources</code> and so on from PowerShell. On any system, make sure <code>java -version</code> points at a JDK 25 installation (for instance Eclipse Temurin 25) before running the wrapper, or Gradle's Java toolchain configuration will either download one automatically or complain about the wrong JDK version.</p>
+
+<h2>Fabric-specific crash patterns</h2>
+
+<p>Compared to raw JVM stack traces, Fabric Loader catches several failure modes before the game finishes booting and prints structured diagnostics:</p>
+
+<ul>
+<li><strong>Dependency resolution errors.</strong> When a required mod, loader version, or Java version is missing or wrong, Fabric displays a graphical error window (and logs the same text to <code>logs/latest.log</code>) starting with <code>Incompatible mods found!</code> followed by plain-English bullets such as:
+<pre><code>Mod 'Example Mod' (examplemod) 1.0.0 requires version 0.18.0 or later of
+mod 'Fabric Loader' (fabricloader), but only the wrong version is present: 0.17.2!</code></pre>
+When this happens, you rarely need to read a stack trace—just check the mod IDs and version ranges named in the message.</li>
+<li><strong><code>breaks</code> declarations.</strong> If two mods declare explicit incompatibility via <code>breaks</code> in <code>fabric.mod.json</code>, Loader refuses to launch and cites the blocking mod and version constraint. If you ever override a dependency check in a launcher, expect real crashes later.</li>
+<li><strong>Mixin application failures.</strong> As covered in module 13, these appear as <code>MixinApplyError</code> / <code>InvalidInjectionException</code> naming the mod's <code>.mixins.json</code> file. On 26.3, this usually means a mod was built for a different 26.x drop (for example 26.1 or 26.2) whose vanilla methods moved, or two performance/rendering mods conflict on the same method.</li>
+<li><strong>Client-only classes on a dedicated server.</strong> If a mod forgets to put a rendering class behind the <code>client</code> entrypoint or marks a client-only mixin under <code>"mixins"</code> instead of <code>"client"</code>, a dedicated server throws <code>NoClassDefFoundError</code> or <code>ClassNotFoundException</code> mentioning a class under <code>net.minecraft.client.*</code>.</li>
+</ul>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>You duplicate your Fabulously Optimized 26.3 instance, remove one mod jar named <code>fabric-api-*.jar</code>, and launch the game. What kind of error screen appears, and why didn't Fabric Loader prevent the problem on its own?</li>
+<li>You open a Fabric 26.3 mod's <code>build.gradle</code> and do not see <code>modImplementation</code>, a <code>mappings</code> line, or a <code>remapJar</code> task. Does that mean the build file is broken? Explain what changed in 26.1+.</li>
+<li>A Fabric mod's <code>fabric.mod.json</code> lists a class under <code>"entrypoints": { "client": [...] }</code>, and its mixin config puts a <code>LevelRenderer</code> mixin under <code>"mixins"</code> instead of <code>"client"</code>. What happens when someone installs this jar on a dedicated server?</li>
+<li>In a stack trace from a 26.3 server tick crash, you see a frame named <code>com.example.foo.FooMod.lambda$onInitialize$0</code> called from <code>ServerTickEvents</code>. What part of the mod's source file should you open first?</li>
+</ol>
+
+<h2>Exercises</h2>
+<ol class="exercises">
+<li><p>Open the official Fabric Template Mod Generator at <code>https://fabricmc.net/develop/template/</code>, configure a minimal mod for Minecraft <strong>26.3</strong> with Java 25, download the zip, and open the folder in your IDE (or a terminal). Run <code>./gradlew genSources</code> (<code>.\gradlew genSources</code> on Windows; check first that <code>java -version</code> reports 25), then browse the generated sources to open <code>net.minecraft.world.entity.LivingEntity</code> and find <code>jumpFromGround</code>.</p></li>
+<li><p>In that generated project, locate the class implementing <code>ModInitializer</code> (declared under <code>"main"</code> in <code>fabric.mod.json</code>). Register a <code>ServerTickEvents.END_SERVER_TICK</code> callback that counts ticks and logs a message every 100 ticks via SLF4J. Run <code>./gradlew runClient</code>, create a throwaway superflat world, and verify your message appears roughly every five seconds in the Gradle console and <code>run/logs/latest.log</code> under the project directory.</p></li>
+</ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://fabricmc.net/develop/template/">Fabric Template Mod Generator</a> (Fabric). Generates a ready-to-build Gradle project for a chosen Minecraft version with the right Loom plugin and metadata.</li>
+<li><a href="https://docs.fabricmc.net/develop/loom/">Fabric Loom documentation</a> (Fabric). Covers Loom Gradle tasks, configurations, and IDE setup for running clients and decompiling vanilla sources.</li>
+<li><a href="https://docs.fabricmc.net/develop/porting/">Porting guide</a> (Fabric Documentation). What changed in each recent version, including the Fabric API renames that followed the move to Mojang's names.</li>
+<li><a href="https://docs.fabricmc.net/develop/class-tweakers/">Class Tweakers</a> (Fabric Documentation). The 26.x successor to access wideners and how mods declare one.</li>
+<li><a href="https://docs.fabricmc.net/develop/events/">Events documentation</a> (Fabric). Explains how <code>Event&lt;T&gt;</code>, invokers, and Fabric API lifecycle callbacks work.</li>
+</ul>
+<p class="search-terms">Search terms: <span>net.fabricmc.fabric-loom 26.3</span>, <span>fabric.mod.json specification</span>, <span>ServerTickEvents END_LEVEL_TICK</span>, <span>Fabric Incompatible mods found</span>, <span>genSourcesWithVineflower</span></p>
+
+</main>
+</body>
+</html>

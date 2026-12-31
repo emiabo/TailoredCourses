@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en" data-course="inside-minecraft-java-edition">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeoForge on 1.21.1 · Inside Minecraft Java Edition</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../../reader/reader.css">
+<link rel="stylesheet" href="course.css">
+<script src="../../reader/reader.js"></script>
+<script src="course-map.js" defer></script>
+<script src="../../reader/course.js" defer></script>
+</head>
+<body data-module="neoforge">
+<nav class="course-map" aria-label="Course progress"></nav>
+<main class="module">
+<h1><span class="num">14b</span> NeoForge on 1.21.1</h1>
+
+<p>Your Create instance runs on NeoForge for Minecraft 1.21.1, which uses Java 21 and a different architecture from Fabric. Knowing how NeoForge wires event buses, how it declares dependencies in <code>META-INF/neoforge.mods.toml</code>, and where 1.21.1 names differ from Part 2's 26.3 names lets you read Create's logs and code without getting tripped up by loader differences or outdated Forge advice.</p>
+
+<h2>Patches, hooks, and the two event buses</h2>
+
+<p>Unlike Fabric—which ships a minimal loader plus a separate Fabric API—NeoForge bundles its loader and its modding API together. Rather than requiring every mod to write Mixins for common gameplay triggers, NeoForge maintains patches against vanilla Minecraft that fire typed <strong>events</strong> onto one of two event buses:</p>
+
+<ul>
+<li><strong>The mod event bus (<code>IEventBus</code>).</strong> Each mod gets its own bus during startup, passed directly into the constructor of the class annotated with <code>@Mod("modid")</code>. It handles lifecycle and setup work: registry population, common/client setup, capability registration, and networking payload registration. Many mod-bus events run in parallel across mods to speed up launch.</li>
+<li><strong>The game event bus (<code>NeoForge.EVENT_BUS</code>).</strong> One shared bus active while the game runs. It handles gameplay events such as server ticks, entity spawning, jumping, block breaks, and player interactions.</li>
+</ul>
+
+<p>One of the most frequent bugs in NeoForge mods is subscribing a listener to the wrong bus—for example, listening for a registration event on the game bus (so it never fires) or listening for a tick event on the mod bus (so NeoForge throws an exception complaining that the event class does not belong on that bus). NeoForge lets you register listeners either programmatically with <code>addListener(...)</code> or with annotations via <code>@EventBusSubscriber</code> (in package <code>net.neoforged.fml.common.EventBusSubscriber</code>):</p>
+
+<pre><code>package com.example.examplemod;
+
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+@Mod(ExampleMod.MOD_ID)
+public class ExampleMod {
+    public static final String MOD_ID = "examplemod";
+    public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+    private int ticks = 0;
+
+    public ExampleMod(IEventBus modEventBus) {
+        // Programmatic registration onto the shared game bus:
+        NeoForge.EVENT_BUS.addListener(this::onServerPostTick);
+    }
+
+    private void onServerPostTick(ServerTickEvent.Post event) {
+        ticks++;
+        if (ticks % 100 == 0) {
+            LOGGER.info("Server reached tick {}", ticks);
+        }
+    }
+}</code></pre>
+
+<p>If you prefer annotations (which you will see often in mods like Create), you place <code>@EventBusSubscriber(modid = "examplemod")</code> on a class with <code>static</code> methods annotated with <code>@SubscribeEvent</code>. By default, <code>@EventBusSubscriber</code> targets <code>EventBusSubscriber.Bus.GAME</code>; for lifecycle events you pass <code>bus = EventBusSubscriber.Bus.MOD</code>, and for client-only handlers you add <code>value = Dist.CLIENT</code> so dedicated servers skip loading the class. Events that implement <code>ICancellableEvent</code> let a handler abort default behavior by calling <code>event.setCanceled(true)</code>.</p>
+
+<aside class="note">
+<p>In older Forge guides (1.20.1 and earlier), you will see <code>@Mod.EventBusSubscriber</code> and <code>TickEvent.ServerTickEvent</code>. In NeoForge 1.21.1, <code>@EventBusSubscriber</code> is a top-level annotation in <code>net.neoforged.fml.common</code>, and tick events live in <code>net.neoforged.neoforge.event.tick</code> split into <code>.Pre</code> and <code>.Post</code> subclasses (such as <code>ServerTickEvent.Post</code>).</p>
+</aside>
+
+<h2>Inside <code>META-INF/neoforge.mods.toml</code></h2>
+
+<p>NeoForge renamed its metadata file from <code>mods.toml</code> to <code>META-INF/neoforge.mods.toml</code> starting in Minecraft 1.20.5/1.20.6. It uses TOML instead of JSON, divided into loader settings, a <code>[[mods]]</code> table for each mod in the jar, optional mixin/access-transformer entries, and <code>[[dependencies.&lt;modid&gt;]]</code> blocks:</p>
+
+<pre><code>modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "MIT"
+
+[[mods]]
+modId = "examplemod"
+version = "${file.jarVersion}"
+displayName = "Example Mod"
+description = "A small test mod."
+
+[[mixins]]
+config = "examplemod.mixins.json"
+
+[[accessTransformers]]
+file = "META-INF/accesstransformer.cfg"
+
+[[dependencies.examplemod]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21.1.0,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.examplemod]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.1,1.22)"
+ordering = "NONE"
+side = "BOTH"</code></pre>
+
+<p>Version ranges follow Maven syntax: square brackets (<code>[</code>, <code>]</code>) are inclusive and parentheses (<code>(</code>, <code>)</code>) are exclusive, so <code>[1.21.1,1.22)</code> matches <code>1.21.1</code> up to—but not including—<code>1.22</code>. The <code>type</code> field accepts <code>required</code>, <code>optional</code>, <code>incompatible</code>, or <code>discouraged</code>, while <code>ordering</code> (<code>BEFORE</code>, <code>AFTER</code>, <code>NONE</code>) and <code>side</code> (<code>BOTH</code>, <code>CLIENT</code>, <code>SERVER</code>) control load order and which physical environment enforces the check. In a Create addon, you will typically see a <code>[[dependencies.&lt;addon&gt;]]</code> entry requiring <code>modId = "create"</code> with a range such as <code>[6.0.10,6.1.0)</code>—which is why updating Create by itself can trigger a dependency mismatch on addons.</p>
+
+<h2>Core NeoForge 1.21.1 systems</h2>
+
+<p>When you open a NeoForge content mod like Create, four systems appear repeatedly across registration, storage, and networking.</p>
+
+<h3>DeferredRegister and typed holders</h3>
+
+<p>Because Minecraft registers blocks and items at a specific point during startup (not during arbitrary class static initialization), NeoForge mods queue entries with <code>DeferredRegister</code>. Specialized helpers return typed holders implementing vanilla's <code>Holder&lt;T&gt;</code> interface (replacing Forge's old <code>RegistryObject</code>):</p>
+
+<pre><code>public static final DeferredRegister.Blocks BLOCKS =
+    DeferredRegister.createBlocks(ExampleMod.MOD_ID);
+public static final DeferredRegister.Items ITEMS =
+    DeferredRegister.createItems(ExampleMod.MOD_ID);
+
+public static final DeferredBlock&lt;Block&gt; EXAMPLE_BLOCK =
+    BLOCKS.register("example_block", () -&gt; new Block(BlockBehaviour.Properties.of()));
+public static final DeferredItem&lt;BlockItem&gt; EXAMPLE_BLOCK_ITEM =
+    ITEMS.registerSimpleBlockItem("example_block", EXAMPLE_BLOCK);</code></pre>
+
+<p>In the mod constructor, calling <code>BLOCKS.register(modEventBus)</code> and <code>ITEMS.register(modEventBus)</code> wires those queues onto the mod event bus so NeoForge inserts them at the right lifecycle phase. Note that Create itself layers a higher-level helper library called <strong>Registrate</strong> on top of this (covered in module 17b).</p>
+
+<h3>Data attachments</h3>
+
+<p>To store custom per-instance data on existing game objects—<strong>block entities, chunks, entities, and levels</strong>—without editing their classes via Mixin, NeoForge provides <strong>data attachments</strong>. A mod registers an <code>AttachmentType</code> under <code>NeoForgeRegistries.ATTACHMENT_TYPES</code> with a default value supplier and optional serializer (such as a Codec) so the data saves and loads with the world. For <code>ItemStack</code>s, mods use vanilla's data components (introduced in 1.20.5) instead of attachments.</p>
+
+<h3>Capabilities</h3>
+
+<p>Reworked in Minecraft 1.20.3, NeoForge's <strong>capabilities</strong> system decouples <em>what</em> a block, entity, or item can expose from its class hierarchy. Built-in capabilities include <code>IFluidHandler</code> (fluids) and <code>IEnergyStorage</code> (Forge Energy / FE), plus item handlers for inventories. Instead of checking <code>if (blockEntity instanceof MyTank)</code>, a pipe or pump queries the level for the fluid capability at that position and direction—allowing machines from unrelated mods to exchange items, fluids, and power seamlessly.</p>
+
+<h3>Networking payloads</h3>
+
+<p>Building on the custom payload model from module 10, NeoForge 1.21.1 registers packets by listening for <code>RegisterPayloadHandlersEvent</code> on the mod event bus. Each packet implements vanilla's <code>CustomPacketPayload</code> with a <code>CustomPacketPayload.Type</code> and a <code>StreamCodec</code>, and the listener calls methods like <code>playToServer</code>, <code>playToClient</code>, or <code>playBidirectional</code> on a <code>PayloadRegistrar</code>. Incoming handlers receive an <code>IPayloadContext</code> and schedule world mutations onto the main thread with <code>context.enqueueWork(...)</code> so Netty's I/O threads never touch game state directly.</p>
+
+<h2>ModDevGradle and NeoGradle</h2>
+
+<p>NeoForged maintains two Gradle plugins for building mods on 1.21.1:</p>
+
+<ul>
+<li><strong>ModDevGradle</strong> (<code>net.neoforged.moddev</code>) — the newer, faster plugin recommended for most NeoForge projects. It runs decompilation and recompilation through the standalone <code>NeoFormRuntime</code> tool and supports Gradle's configuration cache.</li>
+<li><strong>NeoGradle</strong> (<code>net.neoforged.gradle.userdev</code>) — an alternative plugin used by some existing repositories and multi-version setups.</li>
+</ul>
+
+<p>Both plugins provide standard tasks to launch the game (<code>runClient</code> and <code>runServer</code>) and build the jar (<code>build</code>). On Minecraft 1.21.1, both require <strong>Java 21</strong> (not Java 25, which is for 26.1+). If you switch between working on a Fabric 26.3 project and a NeoForge 1.21.1 project, check which JDK your terminal and IDE Gradle settings point to—or let Gradle's Foojay toolchain plugin manage JDK versions per project.</p>
+
+<h2>Name differences between 1.21.1 and 26.3</h2>
+
+<p>Part 2 of this course used Minecraft 26.3 Mojang names, while NeoForge 1.21.1 uses 1.21.1 Mojang names. The overall architecture is very similar, and NeoForge 1.21.1 runtime crash reports already show Mojang names (not SRG), so most classes will look familiar. Watch for a few differences that commonly trip people up:</p>
+
+<table>
+<thead><tr><th>Area</th><th>NeoForge 1.21.1</th><th>Fabric / Vanilla 26.3</th></tr></thead>
+<tbody>
+<tr><td>Namespaced ID class</td><td><code>net.minecraft.resources.ResourceLocation</code> (e.g. <code>ResourceLocation.fromNamespaceAndPath(...)</code>)</td><td><code>net.minecraft.resources.Identifier</code> (renamed by Mojang in 1.21.11)</td></tr>
+<tr><td>Java runtime</td><td>Java 21 (class file version 65)</td><td>Java 25 (class file version 69)</td></tr>
+<tr><td>Underlying vanilla jar</td><td>Obfuscated in shipped jar; NeoForge maps to Mojang names at runtime</td><td>Unobfuscated in shipped jar</td></tr>
+<tr><td>Mod metadata file</td><td><code>META-INF/neoforge.mods.toml</code></td><td><code>fabric.mod.json</code></td></tr>
+</tbody>
+</table>
+
+<h2>NeoForge-specific crash patterns</h2>
+
+<p>When a NeoForge 1.21.1 instance refuses to boot or crashes early, these patterns come up repeatedly:</p>
+
+<ul>
+<li><strong>Missing or mismatched dependency screen.</strong> NeoForge shows an in-game red error screen (and writes the same summary to <code>logs/latest.log</code>) naming the mod ID, the required dependency ID, the Maven version range it asked for, and the version actually found. With Create modpacks, this often happens after updating Create without updating its addons (or vice versa).</li>
+<li><strong>Invalid dist crash.</strong> When a client-only mod (rendering, minimap HUD, shaders) is dropped into a dedicated server's <code>mods/</code> folder—or a mod accidentally loads a <code>net.minecraft.client.*</code> class on the server—NeoForge's <code>RuntimeDistCleaner</code> halts loading with:
+<pre><code>Attempted to load class net/minecraft/client/gui/screens/Screen for invalid dist DEDICATED_SERVER</code></pre>
+The fix on a server is removing the client-only mod (or using the pack's official server pack). On a mod you are reading, look for a missing <code>value = Dist.CLIENT</code> on <code>@EventBusSubscriber</code> or an unguarded client import.</li>
+<li><strong>Event subscriber errors.</strong> Passing a listener for a mod-bus event to <code>NeoForge.EVENT_BUS</code> (or omitting <code>static</code> on a method inside an <code>@EventBusSubscriber</code> class) throws an exception during mod construction, usually citing the exact subscriber class and method.</li>
+<li><strong><code>TRANSFORMER/minecraft@1.21.1/</code> frames.</strong> Stack traces in NeoForge 1.21.1 prefix Minecraft frames with <code>TRANSFORMER/minecraft@1.21.1/net.minecraft...</code>. That prefix just means the class passed through ModLauncher's transformation pipeline (which applies NeoForge's own patches, ATs, and any Mixins). Look for the actual root <code>Caused by:</code> exception and any <code>{re:mixin, pl:mixin:APP:modname.mixins.json:...}</code> metadata printed on those lines to identify the mod involved.</li>
+</ul>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>A NeoForge 1.21.1 mod declares a dependency with <code>versionRange = "[6.0.10,6.1.0)"</code> on <code>create</code>. Will Create <code>6.0.10</code> satisfy it? Will Create <code>6.1.0</code>?</li>
+<li>You write a class with <code>@EventBusSubscriber(modid = "mymod")</code> and put a <code>@SubscribeEvent</code> handler for <code>RegisterPayloadHandlersEvent</code> inside it, but your packets never get registered. What parameter is missing?</li>
+<li>A friend copies their entire client <code>mods/</code> folder onto a dedicated server running NeoForge 1.21.1, and the server stops with <code>Attempted to load class ... for invalid dist DEDICATED_SERVER</code>. Why didn't that error happen in single-player?</li>
+<li>You read a crash report showing <code>at TRANSFORMER/minecraft@1.21.1/net.minecraft.world.entity.Entity.tick(...)</code>. Does that mean vanilla <code>Entity</code> is broken? What should you look for next in the log?</li>
+<li>You port a snippet from Part 2 that imports <code>net.minecraft.resources.Identifier</code> into a NeoForge 1.21.1 workspace and it fails to compile. What class name should you use instead?</li>
+</ol>
+
+<h2>Exercises</h2>
+<ol class="exercises">
+<li><p>Open the official NeoForge Mod Generator at <code>https://neoforged.net/mod-generator/</code> (or clone <code>MDK-1.21.1-ModDevGradle</code> from the <code>NeoForgeMDKs</code> GitHub organization), pick Minecraft <strong>1.21.1</strong> and <strong>ModDevGradle</strong>, and open the generated project. Verify your terminal uses JDK 21 (on Windows: <code>winget install EclipseAdoptium.Temurin.21.JDK</code> if you don't have one), then run <code>./gradlew runClient</code> (<code>.\gradlew runClient</code> on Windows) and confirm Minecraft 1.21.1 boots with your template mod listed in the Mods menu.</p></li>
+<li><p>Subscribe to <code>ServerTickEvent.Post</code> on <code>NeoForge.EVENT_BUS</code> in your template mod and log a message every 100 ticks. Run <code>./gradlew runClient</code>, open a throwaway test world, and confirm the log line appears roughly every five seconds.</p></li>
+<li><p>Locate the Create jar in your NeoForge 1.21.1 instance's <code>mods/</code> folder and inspect its metadata with <code>unzip -p path/to/create.jar META-INF/neoforge.mods.toml</code> (Windows: <code>tar -xOf path\to\create.jar META-INF/neoforge.mods.toml</code>). Note the version ranges it declares for <code>minecraft</code>, <code>neoforge</code>, and any bundled or required dependencies (such as Flywheel or Ponder if listed).</p></li>
+</ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://neoforged.net/mod-generator/">NeoForge Mod Generator</a> (NeoForged). Generates a configured NeoForge MDK project for 1.21.1 with your choice of ModDevGradle or NeoGradle.</li>
+<li><a href="https://docs.neoforged.net/docs/1.21.1/gettingstarted/modfiles">Mod Files and <code>neoforge.mods.toml</code></a> (NeoForged). Reference for metadata keys, dependency types, ordering, and Maven version ranges in 1.21.1.</li>
+<li><a href="https://docs.neoforged.net/docs/1.21.1/concepts/events">Events</a> (NeoForged). Explains the mod bus vs. game bus, <code>addListener</code>, <code>@EventBusSubscriber</code>, and cancellable events.</li>
+<li><a href="https://docs.neoforged.net/toolchain/docs/plugins/mdg">ModDevGradle documentation</a> (NeoForged). Setup, tasks, and configuration-cache details for the modern NeoForge Gradle plugin.</li>
+</ul>
+<p class="search-terms">Search terms: <span>NeoForge 1.21.1 DeferredRegister</span>, <span>NeoForge data attachments capabilities</span>, <span>RegisterPayloadHandlersEvent StreamCodec</span>, <span>RuntimeDistCleaner invalid dist</span>, <span>ResourceLocation Identifier 1.21.11</span></p>
+
+</main>
+</body>
+</html>

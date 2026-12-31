@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en" data-course="how-3d-scenes-become-images">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Layout: placing objects in space · How 3D Scenes Become Images</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../../reader/reader.css">
+<link rel="stylesheet" href="course.css">
+<script src="../../reader/reader.js"></script>
+<script src="course-map.js" defer></script>
+<script src="../../reader/course.js" defer></script>
+</head>
+<body data-module="transforms">
+<nav class="course-map" aria-label="Course progress"></nav>
+<main class="module">
+<h1><span class="num">2</span> Layout: placing objects in space</h1>
+
+<p>Every object in a scene is modeled once, around its own center, and then placed by a short list of numbers. The same arithmetic later moves the camera, projects the picture and animates characters. This module shows how a move, a rotation and a scale work, why their order changes the result, and how matrices package them.</p>
+
+<h2>Points and vectors</h2>
+
+<p>Start flat, with two axes. A <strong>point</strong> is a location, written (<var>x</var>, <var>y</var>): (2, 0) is two units to the right of the origin. A <strong>vector</strong> is written the same way but means a displacement, a step with a direction and a size. The vector (1, 0) says “one unit to the right”, wherever you start from. Adding a vector to a point gives a new point: (2, 0) + (1, 0) = (3, 0).</p>
+
+<p>A vector’s <strong>length</strong> follows from the Pythagorean theorem. The vector (3, 4) has length √(9 + 16) = 5. A vector of length 1 is a <strong>unit vector</strong>. Dividing a vector by its length gives the unit vector pointing the same way, here (0.6, 0.8). Unit vectors are how programs store a pure direction.</p>
+
+<p>In 3D there is a third number. Blender’s axes are X to the right, Y away from the viewer in the front view, and Z up, with 1 unit as 1 meter by default. Its viewport colors X red, Y green and Z blue. Other programs differ (many game engines and graphics APIs point Y up), so check which convention a number came from before reusing it.</p>
+
+<p>A mesh is a long list of points, one per corner. To place an object, the computer applies the same operation to every one of them.</p>
+
+<h2>Move, rotate and scale</h2>
+
+<p>Three operations cover almost all object placement. Each is called a <strong>transform</strong>.</p>
+
+<ul>
+<li><strong>Translate</strong> (move) adds a vector to every point. Moving (2, 0) by (1, 0) gives (3, 0).</li>
+<li><strong>Scale</strong> multiplies each coordinate by a factor. Scaling (2, 1) by 3 in x and 1 in y gives (6, 1). Equal factors keep the shape’s proportions, and unequal ones stretch it.</li>
+<li><strong>Rotate</strong> turns every point around the origin by an angle. A positive angle turns counterclockwise. Rotating (2, 0) by 90° gives (0, 2).</li>
+</ul>
+
+<p>Note what rotation and scaling hold still: the origin. A shape that sits away from the origin swings around it when rotated and drifts away from it when scaled. This is why each object has its own reference point (Blender calls it the object’s <strong>origin</strong>), and why a tumbler modeled around it turns in place.</p>
+
+<p>Rotation by 90° is easy to do in your head. For other angles, watch where two particular points land. Take the unit vectors along the axes, (1, 0) and (0, 1), and rotate both by θ. The first ends on the unit circle at (cos θ, sin θ). The second starts a quarter turn ahead, so it ends at (−sin θ, cos θ).</p>
+
+<p>Any point (<var>x</var>, <var>y</var>) means “<var>x</var> steps along the first axis plus <var>y</var> steps along the second”. After rotating, it means the same number of steps along the rotated axes:</p>
+
+<math display="block"><mtable columnalign="right left"><mtr><mtd><msup><mi>x</mi><mo>′</mo></msup></mtd><mtd><mo>=</mo><mi>x</mi><mi>cos</mi><mi>θ</mi><mo>−</mo><mi>y</mi><mi>sin</mi><mi>θ</mi></mtd></mtr><mtr><mtd><msup><mi>y</mi><mo>′</mo></msup></mtd><mtd><mo>=</mo><mi>x</mi><mi>sin</mi><mi>θ</mi><mo>+</mo><mi>y</mi><mi>cos</mi><mi>θ</mi></mtd></mtr></mtable></math>
+
+<p>Try 30°, where cos θ ≈ 0.866 and sin θ = 0.5. The point (2, 0) goes to (2 × 0.866, 2 × 0.5) = (1.73, 1). Its distance from the origin is still 2, as it should be.</p>
+
+<h2>Why order matters</h2>
+
+<p>Take the point (2, 0), and two instructions: move 1 to the right, and rotate 90° counterclockwise.</p>
+
+<figure>
+<svg viewBox="0 0 340 170" role="img" aria-label="Left: move then rotate takes (2,0) to (3,0) and then to (0,3). Right: rotate then move takes (2,0) to (0,2) and then to (1,2)." style="display:block;width:100%;max-width:34rem;height:auto;margin:0 auto;font:11px var(--sans,sans-serif)">
+<g stroke="var(--rule)" stroke-width="1" fill="none"><path d="M10 145H155M30 160V20M190 145H335M210 160V20"/></g>
+<g fill="none" stroke="var(--accent)" stroke-width="2">
+<path d="M94 145H126"/><path d="M126 145A96 96 0 0 0 30 49" stroke-dasharray="4 3"/>
+<path d="M274 145A64 64 0 0 0 210 81" stroke-dasharray="4 3"/><path d="M210 81H242"/>
+</g>
+<g fill="var(--muted)"><circle cx="94" cy="145" r="4"/><circle cx="126" cy="145" r="3"/><circle cx="274" cy="145" r="4"/><circle cx="210" cy="81" r="3"/></g>
+<g fill="var(--text)"><circle cx="30" cy="49" r="5"/><circle cx="242" cy="81" r="5"/>
+<text x="94" y="160" text-anchor="middle">(2, 0)</text><text x="132" y="160" text-anchor="middle">(3, 0)</text><text x="39" y="47">(0, 3)</text>
+<text x="274" y="160" text-anchor="middle">(2, 0)</text><text x="207" y="75" text-anchor="end">(0, 2)</text><text x="242" y="72" text-anchor="middle">(1, 2)</text>
+<text x="92" y="14" text-anchor="middle" font-weight="600">Move, then rotate</text><text x="272" y="14" text-anchor="middle" font-weight="600">Rotate, then move</text>
+</g>
+</svg>
+<figcaption>Solid lines are the move and dashed arcs the rotation. The large dot is where the point ends up.</figcaption>
+</figure>
+
+<p>Moving first gives (3, 0), and rotating that gives (0, 3). Rotating first gives (0, 2), and moving that gives (1, 2). When the move comes first, the rotation turns the move along with the point. When the move comes last, it goes exactly where you asked, to the right.</p>
+
+<p>For placing objects, the useful order is therefore <strong>scale, then rotate, then translate</strong>. Scaling while the object is still centered and unrotated stretches it along its own axes. Rotating while it is still at the origin turns it in place. Moving last puts it exactly at the coordinates you typed. Blender always applies an object’s Scale, Rotation and Location in that order, however you edited them. Changing the order in which you type the values does nothing.</p>
+
+<p>Try the orders yourself. The shape is deliberately lopsided, so you can tell which way it has turned.</p>
+
+<figure class="widget" id="widget-order">
+<style>
+#widget-order .wo-layout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 1rem 1.5rem; align-items: start; }
+@media (max-width: 36rem) { #widget-order .wo-layout { grid-template-columns: minmax(0, 1fr); } }
+#widget-order svg { width: 100%; height: auto; display: block; }
+#widget-order .wo-grid { stroke: var(--rule); stroke-width: 1; vector-effect: non-scaling-stroke; }
+#widget-order .wo-axis { stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+#widget-order polygon { vector-effect: non-scaling-stroke; }
+#widget-order .wo-start { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 2 3; }
+#widget-order .wo-mid { fill: none; stroke: var(--muted); stroke-width: 1; }
+#widget-order .wo-end { fill: color-mix(in srgb, var(--accent) 28%, transparent); stroke: var(--accent); stroke-width: 2; }
+#widget-order ol { list-style: none; padding: 0; margin: 0 0 .75rem; }
+#widget-order li { display: flex; align-items: center; gap: .4rem; padding: .25rem 0; margin: 0; border-bottom: 1px solid var(--rule); }
+#widget-order li span { flex: 1; min-width: 0; font-variant-numeric: tabular-nums; }
+#widget-order button { padding: .15rem .55rem; border: 1px solid var(--rule); border-radius: 4px; background: var(--bg); color: var(--text); cursor: pointer; }
+#widget-order button:disabled { opacity: .35; cursor: default; }
+#widget-order .wo-sliders { display: grid; grid-template-columns: auto minmax(0, 1fr) 3.2rem; gap: .2rem .6rem; align-items: center; font-size: .92rem; }
+#widget-order .wo-sliders label { margin: 0; }
+#widget-order .wo-sliders input { width: 100%; min-width: 0; }
+#widget-order output { font-variant-numeric: tabular-nums; text-align: right; }
+#widget-order .wo-matrix { display: inline-grid; grid-template-columns: repeat(3, 3.6rem); gap: .15rem; padding: .3rem .5rem; border-left: 2px solid var(--text); border-right: 2px solid var(--text); border-radius: 6px; text-align: right; font-variant-numeric: tabular-nums; }
+#widget-order .wo-read { margin-top: .75rem; }
+#widget-order .wo-read p { margin: 0 0 .4rem; }
+</style>
+<div class="wo-layout">
+<div>
+<svg role="img" aria-label="The shape before, during and after the three transforms">
+<g class="wo-lines"></g>
+<polygon class="wo-start"/>
+<polygon class="wo-mid"/><polygon class="wo-mid"/>
+<polygon class="wo-end"/>
+<circle class="wo-dot0" fill="var(--muted)"/><circle class="wo-dot" fill="var(--text)"/>
+</svg>
+<div class="wo-read" aria-live="polite">
+<p>Marked corner: (2, 0) → <b class="wo-point"></b></p>
+<p>Combined matrix <span class="wo-product"></span></p>
+<div class="wo-matrix"></div>
+</div>
+</div>
+<div>
+<p>Applied from top to bottom:</p>
+<ol></ol>
+<div class="wo-sliders">
+<label for="wo-tx">Move x</label><input type="range" id="wo-tx" min="-3" max="3" step="0.5" value="1"><output></output>
+<label for="wo-ty">Move y</label><input type="range" id="wo-ty" min="-3" max="3" step="0.5" value="0"><output></output>
+<label for="wo-a">Rotate</label><input type="range" id="wo-a" min="-180" max="180" step="15" value="90"><output></output>
+<label for="wo-sx">Scale x</label><input type="range" id="wo-sx" min="0.5" max="2" step="0.25" value="1"><output></output>
+<label for="wo-sy">Scale y</label><input type="range" id="wo-sy" min="0.5" max="2" step="0.25" value="1"><output></output>
+</div>
+<p style="margin:.75rem 0 0"><button type="button" class="wo-reset">Reset</button></p>
+</div>
+</div>
+<figcaption>The dotted outline is the starting shape, thin outlines are the intermediate steps and the filled one is the result. With the starting values, the marked corner goes to (1, 2). Use the arrows to move first and it goes to (0, 3). Then set Scale x to 2 and compare scaling before and after rotating.</figcaption>
+</figure>
+
+<h2>Matrices</h2>
+
+<p>A mesh may have hundreds of thousands of points, each needing several transforms. A <strong>matrix</strong> is a grid of numbers that stores a transform, so that a whole chain can be worked out once and then applied to every point in one step.</p>
+
+<p>The rotation formulas above are already in the right shape: each output is a fixed mix of the inputs. Write the four multipliers in a grid and you have the rotation matrix. To apply it, pair each row with the point, multiply matching entries and add:</p>
+
+<math display="block"><mrow><mo>[</mo><mtable><mtr><mtd><mi>cos</mi><mi>θ</mi></mtd><mtd><mo>−</mo><mi>sin</mi><mi>θ</mi></mtd></mtr><mtr><mtd><mi>sin</mi><mi>θ</mi></mtd><mtd><mi>cos</mi><mi>θ</mi></mtd></mtr></mtable><mo>]</mo></mrow><mrow><mo>[</mo><mtable><mtr><mtd><mi>x</mi></mtd></mtr><mtr><mtd><mi>y</mi></mtd></mtr></mtable><mo>]</mo></mrow><mo>=</mo><mrow><mo>[</mo><mtable><mtr><mtd><mi>x</mi><mi>cos</mi><mi>θ</mi><mo>−</mo><mi>y</mi><mi>sin</mi><mi>θ</mi></mtd></mtr><mtr><mtd><mi>x</mi><mi>sin</mi><mi>θ</mi><mo>+</mo><mi>y</mi><mi>cos</mi><mi>θ</mi></mtd></mtr></mtable><mo>]</mo></mrow></math>
+
+<p>For 90° the matrix is</p>
+
+<math display="block"><mi>R</mi><mo>=</mo><mrow><mo>[</mo><mtable><mtr><mtd><mn>0</mn></mtd><mtd><mo>−</mo><mn>1</mn></mtd></mtr><mtr><mtd><mn>1</mn></mtd><mtd><mn>0</mn></mtd></mtr></mtable><mo>]</mo></mrow></math>
+
+<p>Look at its columns. The first, (0, 1), is where (1, 0) lands, and the second, (−1, 0), is where (0, 1) lands. That is true of every matrix of this kind: <strong>the columns are where the axes end up</strong>. A scale by 2 in x and 1 in y has columns (2, 0) and (0, 1).</p>
+
+<h3>Translation needs one more number</h3>
+
+<p>A 2 × 2 matrix only produces mixes of <var>x</var> and <var>y</var>. Feed it the origin and every mix is 0, so the origin can never move. To express a move, give each point an extra coordinate that is always 1, writing (2, 0) as (2, 0, 1), and use a 3 × 3 matrix. The extra column is then multiplied by 1 and simply added on:</p>
+
+<math display="block"><mrow><mo>[</mo><mtable><mtr><mtd><mn>1</mn></mtd><mtd><mn>0</mn></mtd><mtd><mn>1</mn></mtd></mtr><mtr><mtd><mn>0</mn></mtd><mtd><mn>1</mn></mtd><mtd><mn>0</mn></mtd></mtr><mtr><mtd><mn>0</mn></mtd><mtd><mn>0</mn></mtd><mtd><mn>1</mn></mtd></mtr></mtable><mo>]</mo></mrow><mrow><mo>[</mo><mtable><mtr><mtd><mn>2</mn></mtd></mtr><mtr><mtd><mn>0</mn></mtd></mtr><mtr><mtd><mn>1</mn></mtd></mtr></mtable><mo>]</mo></mrow><mo>=</mo><mrow><mo>[</mo><mtable><mtr><mtd><mn>3</mn></mtd></mtr><mtr><mtd><mn>0</mn></mtd></mtr><mtr><mtd><mn>1</mn></mtd></mtr></mtable><mo>]</mo></mrow></math>
+
+<p>These are called <strong>homogeneous coordinates</strong>. The extra number stays 1 through any move, rotation or scale. It does more interesting work in Module 3.</p>
+
+<h3>Combining matrices</h3>
+
+<p>Two matrices can be multiplied into one. Each column of the product is what you get by applying the second transform to the corresponding column of the first. With points written as columns on the right, as here and in Blender, a product reads <strong>from right to left</strong>: <var>M</var> = <var>R</var> <var>T</var> means “translate, then rotate”.</p>
+
+<math display="block"><mi>R</mi><mi>T</mi><mo>=</mo><mrow><mo>[</mo><mtable><mtr><mtd><mn>0</mn></mtd><mtd><mo>−</mo><mn>1</mn></mtd><mtd><mn>0</mn></mtd></mtr><mtr><mtd><mn>1</mn></mtd><mtd><mn>0</mn></mtd><mtd><mn>1</mn></mtd></mtr><mtr><mtd><mn>0</mn></mtd><mtd><mn>0</mn></mtd><mtd><mn>1</mn></mtd></mtr></mtable><mo>]</mo></mrow><mspace width="2em"/><mi>T</mi><mi>R</mi><mo>=</mo><mrow><mo>[</mo><mtable><mtr><mtd><mn>0</mn></mtd><mtd><mo>−</mo><mn>1</mn></mtd><mtd><mn>1</mn></mtd></mtr><mtr><mtd><mn>1</mn></mtd><mtd><mn>0</mn></mtd><mtd><mn>0</mn></mtd></mtr><mtr><mtd><mn>0</mn></mtd><mtd><mn>0</mn></mtd><mtd><mn>1</mn></mtd></mtr></mtable><mo>]</mo></mrow></math>
+
+<p>The two products differ only in the last column, which is where the origin goes: (0, 1) when the move gets rotated, (1, 0) when it doesn’t. Applied to (2, 0, 1) they give (0, 3, 1) and (1, 2, 1), matching the picture above.</p>
+
+<h3>The same thing in 3D</h3>
+
+<p>Add one row and one column: 3D transforms are <strong>4 × 4 matrices</strong>, and a point is (<var>x</var>, <var>y</var>, <var>z</var>, 1). Rotation now needs an axis. Turning about Z is the 2D rotation applied to x and y, leaving z alone. Rotations about X and Y work the same way on the other two pairs.</p>
+
+<p>Blender builds each object’s matrix as <var>M</var> = <var>T</var> <var>R</var> <var>S</var>. With the default “XYZ Euler” rotation mode, <var>R</var> is itself three turns, about X, then Y, then Z. A GPU is built to multiply 4 × 4 matrices and four-number points quickly, and every vertex of every object in a game goes through at least one such multiplication in each frame (Module 14).</p>
+
+<h2>Parents and local space</h2>
+
+<p>The straw, handle and lid belong to the tumbler. Nobody wants to move four things every time the tumbler moves. Instead each part is made a <strong>child</strong> of the body, its <strong>parent</strong>, and stores its position relative to the parent.</p>
+
+<p>That gives two kinds of coordinates. <strong>Local space</strong> (or object space) is measured from an object’s own origin and axes. <strong>World space</strong> is the one shared coordinate system of the scene. To get a child’s points into world space, apply the child’s own matrix first and then the parent’s:</p>
+
+<math display="block"><msub><mi>p</mi><mtext>world</mtext></msub><mo>=</mo><msub><mi>M</mi><mtext>parent</mtext></msub><mspace width="0.2em"/><msub><mi>M</mi><mtext>child</mtext></msub><mspace width="0.2em"/><msub><mi>p</mi><mtext>local</mtext></msub></math>
+
+<p>In the course’s scene the handle is turned −12° about its parent’s vertical axis, and the tumbler stands at (0.052, 0.801, 0). A point on the outer side of the handle is (−0.081, 0, 0.150) locally: 81 mm left of the tumbler’s center line and 150 mm up. The handle’s turn takes it to (−0.079, 0.017, 0.150), and the tumbler’s move then takes it to (−0.027, 0.818, 0.150) in the world.</p>
+
+<p>Move or rotate the tumbler and the handle follows, with no change to the handle’s own numbers. Chains can be longer: a lid on a cup on a coaster on a desk, or a finger on a hand on an arm, which is how character skeletons work (Module 12).</p>
+
+<p>In Blender, select the child, then Shift-select the parent and press Ctrl+P. By default Blender also stores a hidden correction matrix, the parent inverse, so that the child stays where it was at the moment of parenting. If a child’s Location looks unrelated to its distance from the parent, that is why.</p>
+
+<p>One trap deserves a mention. If a parent has unequal scale, such as 2 in x and 1 in y, a rotated child gets sheared: its right angles stop being right angles. Applying the parent’s scale (Module 1) avoids this.</p>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>A point is at (3, 1). Rotate it 90° counterclockwise about the origin. Then find where it goes if you instead rotate it 90° about the point (2, 1). (Move that point to the origin, rotate, move back.)</li>
+<li>A matrix has columns (0, 1) and (1, 0). What does it do to a shape? Is it a rotation?</li>
+<li>You want to apply <var>S</var>, then <var>R</var>, then <var>T</var> to a point. Write the product in the right order.</li>
+<li>An object scaled (2, 1, 1) is rotated 90° about Z in Blender. Along which world axis is it now stretched?</li>
+<li>Why can you compute one combined matrix per object, and not one per vertex?</li>
+<li>You move a tumbler 0.1 m along X. What happens to its straw’s local coordinates, and to its world coordinates?</li>
+</ol>
+
+<h2>Exercises</h2>
+<ol class="exercises">
+<li><p>Write the transforms yourself. NumPy’s <code>@</code> is matrix multiplication. Run this with <code>uv run --with numpy transforms.py</code>.</p>
+<pre><code>import numpy as np
+
+def move(x, y):
+    return np.array([[1, 0, x], [0, 1, y], [0, 0, 1]])
+
+def rotate(degrees):
+    a = np.radians(degrees)
+    return np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
+
+p = np.array([2, 0, 1])
+print("move, then rotate:", (rotate(90) @ move(1, 0) @ p).round(3))
+print("rotate, then move:", (move(1, 0) @ rotate(90) @ p).round(3))
+
+def move3(x, y, z):
+    m = np.eye(4)
+    m[:3, 3] = x, y, z
+    return m
+
+def rotate_z(degrees):
+    m = np.eye(4)
+    m[:2, :2] = rotate(degrees)[:2, :2]
+    return m
+
+def scale3(x, y, z):
+    return np.diag([x, y, z, 1.0])
+
+tumbler = move3(0.052, 0.801, 0)
+handle = rotate_z(-12)
+tip = np.array([-0.081, 0, 0.150, 1])   # outer side of the handle, in the handle's own space
+print("handle in world space:", (tumbler @ handle @ tip).round(4))
+
+m = move3(5, 0, 0) @ rotate_z(90) @ scale3(2, 1, 1)
+print(m.round(3))
+print("(1, 0, 0) goes to", (m @ [1, 0, 0, 1]).round(3))</code></pre>
+<pre><code>move, then rotate: [0. 3. 1.]
+rotate, then move: [1. 2. 1.]
+handle in world space: [-0.0272  0.8178  0.15    1.    ]
+[[ 0. -1.  0.  5.]
+ [ 2.  0.  0.  0.]
+ [ 0.  0.  1.  0.]
+ [ 0.  0.  0.  1.]]
+(1, 0, 0) goes to [5. 2. 0. 1.]</code></pre></li>
+<li><p>Check the last matrix against Blender. In the Scripting workspace, enter these lines in the Python Console:</p>
+<pre><code>import bpy, math
+from mathutils import Vector
+
+bpy.ops.object.empty_add(location=(5, 0, 0), rotation=(0, 0, math.radians(90)))
+ob = bpy.context.object
+ob.scale = (2, 1, 1)
+bpy.context.view_layer.update()   # recalculate matrix_world after editing
+print(ob.matrix_world)
+print(ob.matrix_world @ Vector((1, 0, 0)))</code></pre>
+<p>Blender 5.3 prints the same matrix and point (a <code>-0.0000</code> is a rounding leftover):</p>
+<pre><code>&lt;Matrix 4x4 (-0.0000, -1.0000, 0.0000, 5.0000)
+            ( 2.0000, -0.0000, 0.0000, 0.0000)
+            ( 0.0000,  0.0000, 1.0000, 0.0000)
+            ( 0.0000,  0.0000, 0.0000, 1.0000)&gt;
+&lt;Vector (5.0000, 2.0000, 0.0000)&gt;</code></pre></li>
+<li><p>Add a child in Blender, parent it with Ctrl+P, rotate the parent, and confirm that <code>child.matrix_world</code> equals <code>parent.matrix_world @ child.matrix_parent_inverse @ child.matrix_basis</code>.</p></li>
+</ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://www.3blue1brown.com/lessons/linear-transformations">Linear transformations and matrices</a> and <a href="https://www.3blue1brown.com/lessons/matrix-multiplication">Matrix multiplication as composition</a> (3Blue1Brown). Animated lessons on why a matrix’s columns are where the axes land.</li>
+<li><a href="https://learnopengl.com/Getting-started/Transformations">Transformations</a> (LearnOpenGL). The same ideas as a programmer meets them in a graphics API, including homogeneous coordinates.</li>
+<li><a href="https://www.scratchapixel.com/lessons/mathematics-physics-for-computer-graphics/geometry/points-vectors-and-normals.html">Points, Vectors and Normals</a> (Scratchapixel). The start of a longer geometry lesson with C++ code.</li>
+</ul>
+<p class="search-terms">Search terms: <span>transformation matrix</span>, <span>homogeneous coordinates</span>, <span>TRS order</span>, <span>local vs world space</span>, <span>matrix_parent_inverse</span></p>
+
+</main>
+<script>
+(() => {
+  const root = document.getElementById("widget-order");
+  const $ = s => root.querySelector(s);
+  const svg = $("svg"), list = $("ol");
+  const shape = [[0, 0], [2, 0], [2, .5], [.5, .5], [.5, 1.5], [0, 1.5]];
+  const inputs = [...root.querySelectorAll("input")];
+  const value = id => +$("#wo-" + id).value;
+  const fmt = v => String(Math.round((Math.abs(v) < 0.005 ? 0 : v) * 100) / 100).replace("-", "−");
+  const mul = (a, b) => a.map(row => b[0].map((_, j) => row.reduce((s, v, k) => s + v * b[k][j], 0)));
+  const apply = (m, [x, y]) => [m[0][0] * x + m[0][1] * y + m[0][2], m[1][0] * x + m[1][1] * y + m[1][2]];
+
+  const ops = {
+    T: {
+      name: () => `Move by (${fmt(value("tx"))}, ${fmt(value("ty"))})`,
+      matrix: () => [[1, 0, value("tx")], [0, 1, value("ty")], [0, 0, 1]]
+    },
+    R: {
+      name: () => `Rotate ${fmt(value("a"))}°`,
+      matrix: () => {
+        const a = value("a") * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+        return [[c, -s, 0], [s, c, 0], [0, 0, 1]];
+      }
+    },
+    S: {
+      name: () => `Scale by (${fmt(value("sx"))}, ${fmt(value("sy"))})`,
+      matrix: () => [[value("sx"), 0, 0], [0, value("sy"), 0], [0, 0, 1]]
+    }
+  };
+  const start = ["S", "R", "T"];
+  let order = [...start];
+
+  const items = {};
+  for (const key of order) {
+    const li = document.createElement("li");
+    li.innerHTML = `<span></span><button type="button" data-d="-1">↑</button><button type="button" data-d="1">↓</button>`;
+    li.querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+      const i = order.indexOf(key), j = i + +b.dataset.d;
+      [order[i], order[j]] = [order[j], order[i]];
+      render();
+      (b.disabled ? li.querySelector("button:not(:disabled)") : b).focus();
+    }));
+    items[key] = li;
+  }
+
+  function render() {
+    order.forEach((key, i) => {
+      const li = items[key];
+      if (list.children[i] !== li) list.insertBefore(li, list.children[i] || null);
+      const name = ops[key].name();
+      li.querySelector("span").textContent = `${i + 1}. ${name}`;
+      const [up, down] = li.querySelectorAll("button");
+      up.disabled = i === 0;
+      down.disabled = i === 2;
+      up.setAttribute("aria-label", "Apply " + name + " earlier");
+      down.setAttribute("aria-label", "Apply " + name + " later");
+    });
+    inputs.forEach(el => el.nextElementSibling.textContent = fmt(+el.value) + (el.id === "wo-a" ? "°" : ""));
+
+    let m = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+    const stages = [shape];
+    for (const key of order) {
+      m = mul(ops[key].matrix(), m);
+      stages.push(shape.map(p => apply(m, p)));
+    }
+    const end = apply(m, [2, 0]);
+
+    const r = Math.max(4, Math.ceil(Math.max(...stages.flat(2).map(Math.abs)) + .5));
+    svg.setAttribute("viewBox", `${-r} ${-r} ${2 * r} ${2 * r}`);
+    let grid = "";
+    for (let i = -r; i <= r; i++) {
+      grid += `<line class="wo-grid" x1="${i}" y1="${-r}" x2="${i}" y2="${r}"/><line class="wo-grid" x1="${-r}" y1="${i}" x2="${r}" y2="${i}"/>`;
+    }
+    grid += `<line class="wo-axis" stroke="var(--x)" x1="${-r}" y1="0" x2="${r}" y2="0"/><line class="wo-axis" stroke="var(--y)" x1="0" y1="${-r}" x2="0" y2="${r}"/>`;
+    $(".wo-lines").innerHTML = grid;
+    const polys = root.querySelectorAll("polygon");
+    stages.forEach((s, i) => polys[i].setAttribute("points", s.map(([x, y]) => `${x},${-y}`).join(" ")));
+    for (const [sel, p] of [[".wo-dot0", [2, 0]], [".wo-dot", end]]) {
+      const d = $(sel);
+      d.setAttribute("cx", p[0]);
+      d.setAttribute("cy", -p[1]);
+      d.setAttribute("r", r / 35);
+    }
+
+    $(".wo-point").textContent = `(${fmt(end[0])}, ${fmt(end[1])})`;
+    $(".wo-product").textContent = "M = " + [...order].reverse().join(" ") + ":";
+    $(".wo-matrix").innerHTML = m.flat().map(v => `<span>${fmt(v)}</span>`).join("");
+  }
+
+  inputs.forEach(el => el.addEventListener("input", render));
+  $(".wo-reset").addEventListener("click", () => {
+    inputs.forEach(el => el.value = el.defaultValue);
+    order = [...start];
+    render();
+  });
+  render();
+})();
+</script>
+</body>
+</html>

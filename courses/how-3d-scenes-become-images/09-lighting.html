@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en" data-course="how-3d-scenes-become-images">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lighting the desk · How 3D Scenes Become Images</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../../reader/reader.css">
+<link rel="stylesheet" href="course.css">
+<script src="../../reader/reader.js"></script>
+<script src="course-map.js" defer></script>
+<script src="../../reader/course.js" defer></script>
+</head>
+<body data-module="lighting">
+<nav class="course-map" aria-label="Course progress"></nav>
+<main class="module">
+<h1><span class="num">9</span> Lighting the desk</h1>
+
+<p>Good materials under the wrong lights still look wrong. This module reads the lights out of the photograph, rebuilds them in the scene and explains what each one, and the light bouncing between surfaces, adds to the picture.</p>
+
+<h2>Finding the lights in the photo</h2>
+
+<figure>
+<img src="figures/photo.webp" alt="Photograph of a desk at night or in a dim room, with a pink tumbler, a clear cup on a small wooden pallet, an orange notepad, headphones on a red cloth, and a light bar on the wall glowing green to orange." width="1262" height="1333" loading="lazy">
+<figcaption>The photograph. The wall around the light bar is strongly colored, but the objects on the desk are not.</figcaption>
+</figure>
+
+<p>Three kinds of clue point to the lights. <strong>Highlights</strong> are reflections of bright things, so their position tells you where those things are (the mirror law from Module 8). <strong>Shading and shadows</strong> show which side of each object faces a light and how large it is. <strong>Color</strong> separates sources that differ in warmth.</p>
+
+<p>In this room there is a large window above the frame, which puts a cool light on the tops of the lids, and a table lamp out of frame on the opposite side, which adds warmth. The third source, the light bar, is visible. The scene file, <code>scene/desk.py</code>, models them like this:</p>
+
+<table style="overflow-wrap:normal">
+<tr><th>Light</th><th>Kind</th><th>Size</th><th>Strength</th><th>Color (linear RGB)</th></tr>
+<tr><td>Window</td><td>rectangular area light, high and behind the desk to the left</td><td>1.1 × 0.8 m</td><td>30 W</td><td>(0.70, 0.84, 1.0)</td></tr>
+<tr><td>Lamp</td><td>square area light, to the right and nearer the camera</td><td>0.22 × 0.22 m</td><td>6.5 W</td><td>(1.0, 0.72, 0.48)</td></tr>
+<tr><td>Light bar</td><td>glowing strip behind the bar, facing the wall</td><td>about 68 × 2.6 cm</td><td>emission strength 48</td><td>green to red gradient</td></tr>
+</table>
+
+<p>An <strong>area light</strong> is a flat shape that emits light from its whole surface. The scene also has a very dim, slightly blue <strong>world</strong> color, which stands in for light arriving from everywhere else in the room.</p>
+
+<figure>
+<div class="compare">
+<div><img src="figures/light-window.webp" alt="The scene lit only by the window: dim, fairly neutral to cool light on the desk, coaster and notepad, with the tumbler quite dark." width="560" height="592" loading="lazy">Window only</div>
+<div><img src="figures/light-lamp.webp" alt="The scene lit only by the lamp: warm light on the right side of the tumbler, coaster and notepad against a nearly black wall." width="560" height="592" loading="lazy">Lamp only</div>
+<div><img src="figures/light-bar.webp" alt="The scene lit only by the light bar: a bright green-to-orange glow on the wall around the bar and almost complete darkness elsewhere." width="560" height="592" loading="lazy">Light bar only</div>
+<div><img src="figures/light-all.webp" alt="The scene with all lights: the tumbler, desk and wall are lit, with cool and warm light combined and the glow around the bar." width="560" height="592" loading="lazy">All together</div>
+</div>
+<figcaption>Each light on its own, then all of them. The three single-light renders also have the world color switched off.</figcaption>
+</figure>
+
+<h3>Lights add</h3>
+
+<p>Light from separate sources does not interact. A surface lit by two lamps sends out exactly what it would under the first plus what it would under the second. So the window image plus the lamp image plus the bar image gives the combined image, short only of the small world contribution. This works for <em>linear</em> light values, the ones the renderer computes, and fails for the finished pictures above. Those have been tone mapped and sRGB encoded (Modules 6 and 13). For instance, two lights that each produce a stored value of 0.5 are about 0.21 each in linear light. Their sum, 0.43, is stored as about 0.69, not 1.0.</p>
+
+<p>This has a practical use: render each light separately, adjust their strengths and colors in an image editor or compositor on the linear data, and only then commit to the settings.</p>
+
+<h3>Why the bar lights so little</h3>
+
+<p>The bar is the brightest thing in the photo and yet it barely touches the tumbler. Three things work against it:</p>
+
+<ul>
+<li><strong>It faces the wall.</strong> The glowing strip is mounted behind the housing. The desk objects see its thin edge and whatever bounces back off a dark wall paint that reflects only about a tenth of the light.</li>
+<li><strong>Distance.</strong> In the scene the strip is about 3.4 cm from the wall and about 1.2 m from the tumbler. By the inverse-square law, a small patch of it lights the wall right next to it about (120 / 3.4)² ≈ 1,200 times more intensely than something at the tumbler’s distance. For the long strip as a whole the ratio is smaller, but still in the hundreds.</li>
+<li><strong>Size.</strong> Its area is about one fiftieth of the window’s. A small surface can look dazzling and still give out little light in total.</li>
+</ul>
+
+<h2>Size and softness</h2>
+
+<p>A small light casts a shadow with a crisp edge. A large one casts a shadow with a blurred border, the <strong>penumbra</strong>: a band where the surface can see part of the light but not all of it. Fully hidden surface, the <strong>umbra</strong>, can see none.</p>
+
+<figure>
+<svg viewBox="0 0 440 200" role="img" aria-label="Rays from both ends of a wide light pass the edge of a blocker and land at two different places on the surface, with a penumbra between them." style="width:100%;height:auto;font:13px var(--sans)">
+<rect x="150" y="14" width="80" height="8" fill="var(--accent)"/>
+<path d="M20 100H200" stroke="var(--text)" stroke-width="4" fill="none"/>
+<path d="M150 22L244.9 170M230 22L173.1 170" stroke="var(--muted)" stroke-width="1.25" stroke-dasharray="5 3" fill="none"/>
+<path d="M10 170H430" stroke="var(--text)" stroke-width="2" fill="none"/>
+<path d="M173.1 170H244.9" stroke="var(--accent)" stroke-width="7" fill="none"/>
+<g fill="var(--muted)"><text x="240" y="22">light, width s</text><text x="30" y="92">blocker</text><text x="209" y="190" text-anchor="middle">penumbra, width w</text><text x="226" y="70">D</text><text x="234" y="135">d</text></g>
+</svg>
+<figcaption>Lines from the two ends of the light cross at the blocker’s edge. <var>D</var> is the distance from light to edge and <var>d</var> from edge to surface.</figcaption>
+</figure>
+
+<p>The two lines crossing at the edge form two triangles of the same shape, one with the light as its base and one with the penumbra as its base. Their sides are in proportion:</p>
+
+<math display="block"><mi>w</mi><mo>=</mo><mi>s</mi><mo>×</mo><mfrac><mi>d</mi><mi>D</mi></mfrac></math>
+
+<p>Apply it to the shadow of the tumbler’s lid, 21.4 cm above the desk. The lamp’s center is 75 cm above the desk. Along any straight line from the lamp through the lid’s edge down to the desk, <var>d</var>/<var>D</var> equals the ratio of the height drops, 21.4 / (75 − 21.4) ≈ 0.40. So the lamp, 22 cm wide, gives a penumbra of about 22 × 0.40 ≈ 9 cm. A bare 2 cm bulb in the same place would give under 1 cm. (The estimate measures across the rays. Where they hit the desk at a slant the band is stretched further.) The same formula explains contact shadows: where an object nearly touches the surface, <var>d</var> is close to zero and even a huge light leaves a sharp, dark line.</p>
+
+<p>In Blender, changing an area light’s size changes softness but, with <strong>Normalize</strong> enabled (the default), leaves its total power alone. Size also shows up in reflections: a glossy surface reflects the light’s shape, which is why the spheres in Module 8 show small rectangles.</p>
+
+<h2>Color temperature and strength</h2>
+
+<p><strong>Color temperature</strong> names a shade of white by the temperature, in kelvin (K), of an idealized glowing object that would emit it. The naming runs opposite to everyday speech about warmth: <strong>lower kelvin looks warmer</strong> (orange), higher looks cooler (blue). A household “warm white” bulb is about 2700 K, and daylight is commonly taken as 5000 to 6500 K.</p>
+
+<p>Blender 5.3 lights have a <strong>Temperature</strong> option that computes the color from a kelvin value, with 6500 K as the default, very nearly white. The scene sets colors directly. Their hues are close to what Blender’s option gives at about 4,400 K for the lamp and about 8,000 K for the window. They are chosen to match the picture, which the camera has already white balanced, so they need not equal the figure printed on a bulb. What matters for the look is the difference between the two: one side warm, the other cool.</p>
+
+<p>Strength for area lights is <strong>Power</strong>, in watts. These are watts of <em>radiant</em> power, the energy actually leaving as light, which is far less than the electrical wattage on a bulb’s box. The Blender manual lists an 800-lumen LED bulb, which draws several times as much from the socket, at about 2.1 W. Real values are a useful starting point, but a render engine has no eye to adapt to a dim room, so you will also set the exposure (Module 13).</p>
+
+<h2>Giving steel something to reflect</h2>
+
+<p>Module 8 showed that a metal has no diffuse color. A polished ring therefore shows its surroundings, and if there are none it shows black.</p>
+
+<figure>
+<div class="compare">
+<div><img src="figures/steel-empty.webp" alt="Close view of the lid and steel ring in a black void. The ring is almost completely black." width="620" height="250" loading="lazy">Empty scene, one small light</div>
+<div><img src="figures/steel-room.webp" alt="The same view inside the room. The ring shows bands of gray and white and a bright line along its lower edge." width="620" height="250" loading="lazy">Inside the room</div>
+</div>
+<figcaption>The same ring with the same material. In the room it picks up reflections of the walls, the desk, the lights and the pink body below it.</figcaption>
+</figure>
+
+<p>Nothing about the steel changed. A ray from the camera hits the ring, reflects according to the mirror law and carries back whatever it finds. In the empty scene it almost always finds black. The desk scene gives it walls, a desk, a floor and three lights to find.</p>
+
+<p><strong>Environment lighting</strong> is the other way to supply surroundings. The world is treated as a huge sphere around the scene, and its color lights every surface and appears in every reflection. A single flat color works as dim fill, as it does here. For realistic reflections, artists wrap the scene in an <strong>HDRI</strong>, a panoramic photograph in all directions that keeps the true brightness range, so a window in it really is thousands of times brighter than a shadowed corner. Sites such as Poly Haven offer them for free.</p>
+
+<h2>Light that bounces</h2>
+
+<p>So far most of the discussion has been <strong>direct light</strong>, which travels from a source to a surface. Every lit surface then becomes a weak source itself. Light that reaches a point after one or more bounces is <strong>indirect light</strong>, and accounting for it is called <strong>global illumination</strong>.</p>
+
+<p>Cycles, Blender’s path tracer, limits the number of bounces with the <strong>Max Bounces</strong> setting (Render properties, Light Paths). At 0 you get direct light only.</p>
+
+<figure>
+<div class="compare">
+<div><img src="figures/bounces-0.webp" alt="The desk rendered with no bounces. The steel ring is flat black and the sides of objects facing away from the lights are dark." width="760" height="940" loading="lazy">0 bounces</div>
+<div><img src="figures/bounces-8.webp" alt="The same view with eight bounces. The ring shows reflections, the lower tumbler and the gaps under the coaster are a little brighter and redder." width="760" height="940" loading="lazy">8 bounces</div>
+</div>
+<figcaption>With bounces, the ring reflects its surroundings, the lower part of the tumbler picks up reddish light from the wooden desk, and the openings under the coaster lift slightly. Reflections in a mirror-like surface count as bounces too.</figcaption>
+</figure>
+
+<p>The difference is modest here, and the reason is arithmetic. Each bounce multiplies the light by the surface’s albedo. This room is dark: the wall’s base color is about 0.1 and the desk’s lower still, so after two bounces around 1% survives. In a white room with albedo 0.8, about 0.8⁴ = 41% is still traveling after four bounces, and indirect light can be most of what you see. It also carries color, so a red floor tints the white wall beside it.</p>
+
+<p>Bounced light is expensive to compute, because every bounce means finding out what another ray hits. Modules 10 and 11 cover how renderers and games deal with that cost.</p>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>A photo of a ball shows a small, sharp highlight on the upper left and a soft-edged shadow to the lower right. What can you say about the light or lights?</li>
+<li>A 40 cm wide panel hangs 2 m above a floor. How wide is the penumbra of a table edge 0.75 m above that floor?</li>
+<li>You double a lamp’s size with Normalize on. What happens to total power, shadow edges and the highlight on a glossy ball?</li>
+<li>Your rendered chrome kettle looks black although the lamp is bright. What would you add?</li>
+<li>Why can’t you make the combined render by adding the three PNG files in a paint program?</li>
+<li>An LED strip behind a monitor looks brilliant, but your keyboard stays dark. Give two reasons.</li>
+</ol>
+
+<h2>Exercises</h2>
+<ol class="exercises">
+<li><p>From the <code>scene</code> folder, save a copy of the scene with <code>blender -b --factory-startup -P desk.py -- save desk.blend</code> and open it. Set the world’s strength to 0. In the Outliner, use the camera icons to render with only the window, only the lamp, and then only the bar (the object named Light strip).</p></li>
+<li><p>Turn everything on and balance the three against the photograph, changing one power or color at a time. Note which single change makes the biggest difference.</p></li>
+<li><p>Set the lamp’s size to 2 cm and then to 1 m, keeping Normalize on, and compare the shadow of the lid with the estimate from <var>w</var> = <var>s</var> × <var>d</var>/<var>D</var>.</p></li>
+</ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://ciechanow.ski/lights-and-shadows/">Lights and Shadows</a> (Bartosz Ciechanowski). Interactive 3D diagrams of power, distance, angle and soft shadows.</li>
+<li><a href="https://docs.blender.org/manual/en/latest/render/lights/light_object.html">Light Objects</a> (Blender manual). Light types, size, temperature and a table of typical power values.</li>
+<li><a href="https://docs.blender.org/manual/en/latest/render/cycles/render_settings/light_paths.html">Light Paths</a> (Blender manual). What each bounce limit controls.</li>
+<li><a href="https://polyhaven.com/hdris">HDRIs</a> (Poly Haven). Free environment images to drop into a Blender world and watch a metal object change.</li>
+</ul>
+<p class="search-terms">Search terms: <span>area light soft shadows</span>, <span>penumbra similar triangles</span>, <span>color temperature kelvin</span>, <span>HDRI lighting Blender</span>, <span>global illumination</span></p>
+
+</main>
+</body>
+</html>

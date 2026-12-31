@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en" data-course="where-quantum-speedups-come-from">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Complex numbers and phase · Where Quantum Speedups Come From</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../../reader/reader.css">
+<link rel="stylesheet" href="course.css">
+<script src="../../reader/reader.js"></script>
+<script src="course-map.js" defer></script>
+<script src="../../reader/course.js" defer></script>
+</head>
+<body data-module="complex-phase">
+<nav class="course-map" aria-label="Course progress"></nav>
+<main class="module">
+<h1><span class="num">12</span> Complex numbers and phase</h1>
+
+<p>Deutsch–Jozsa and Grover’s search only ever needed two signs, + and −. Shor’s algorithm needs amplitudes that can point in any direction, so that many of them can cancel in groups of three, five or a thousand rather than in pairs. Complex numbers are the arithmetic of those directions. This module builds them from the one fact most people remember about them, i = √−1, up to the roots of unity that Module 13 uses to find periods.</p>
+
+<h2>i and the complex plane</h2>
+
+<p>No real number squares to −1: positive and negative numbers both square to something positive. Mathematicians add one new number, <strong>i</strong>, defined by a single rule:</p>
+
+<math display="block"><msup><mi>i</mi><mn>2</mn></msup><mo>=</mo><mo>−</mo><mn>1</mn></math>
+
+<p>A <strong>complex number</strong> is a real number plus a real multiple of i, written <em>a</em> + <em>b</em>i. The <em>a</em> is its <strong>real part</strong> and the <em>b</em> its <strong>imaginary part</strong>. Both are ordinary real numbers. The name “imaginary” is a historical accident: i is no more or less real than −1, which also once seemed absurd to people who only counted sheep.</p>
+
+<p>Arithmetic follows the usual algebra rules, with i treated like a variable until an i² appears, which you replace with −1. Adding works part by part:</p>
+
+<math display="block"><mo>(</mo><mn>2</mn><mo>+</mo><mn>3</mn><mi>i</mi><mo>)</mo><mo>+</mo><mo>(</mo><mn>1</mn><mo>−</mo><mi>i</mi><mo>)</mo><mo>=</mo><mn>3</mn><mo>+</mo><mn>2</mn><mi>i</mi></math>
+
+<p>Multiplying means distributing every term over every term, exactly like (<em>x</em> + 1)(<em>x</em> − 1):</p>
+
+<math display="block"><mo>(</mo><mn>1</mn><mo>+</mo><mi>i</mi><mo>)</mo><mo>(</mo><mn>1</mn><mo>−</mo><mi>i</mi><mo>)</mo><mo>=</mo><mn>1</mn><mo>−</mo><mi>i</mi><mo>+</mo><mi>i</mi><mo>−</mo><msup><mi>i</mi><mn>2</mn></msup><mo>=</mo><mn>1</mn><mo>−</mo><mo>(</mo><mo>−</mo><mn>1</mn><mo>)</mo><mo>=</mo><mn>2</mn></math>
+
+<p>Two complex numbers multiplied to a plain real number. That is not a coincidence, and the reason shows up once you draw them.</p>
+
+<h3>Drawing complex numbers</h3>
+
+<p>Since <em>a</em> + <em>b</em>i is just a pair of real numbers, you can plot it as the point (<em>a</em>, <em>b</em>): real part across, imaginary part up. This is the <strong>complex plane</strong>. The number 1 sits one step to the right of the origin, i one step up, −1 one step left and −i one step down.</p>
+
+<p>Now multiply by i repeatedly, starting from 1:</p>
+
+<math display="block"><mn>1</mn><mo>→</mo><mi>i</mi><mo>→</mo><msup><mi>i</mi><mn>2</mn></msup><mo>=</mo><mo>−</mo><mn>1</mn><mo>→</mo><msup><mi>i</mi><mn>3</mn></msup><mo>=</mo><mo>−</mo><mi>i</mi><mo>→</mo><msup><mi>i</mi><mn>4</mn></msup><mo>=</mo><mn>1</mn></math>
+
+<p>Each multiplication by i moves the point a quarter turn counterclockwise around the origin. Multiplying by −1, which is i twice, is a half turn. So the sign flip you have been using since Module 6 (the Z gate turning +1/√2 into −1/√2) was always a rotation by 180°. Complex numbers allow every other angle too.</p>
+
+<p>Try one that isn’t on an axis. Multiply 2 + i by i: you get 2i + i² = −1 + 2i. The point (2, 1) moved to (−1, 2), which is the same distance from the origin, turned 90°. Multiplication by i rotates whatever it touches.</p>
+
+<h2>Magnitude</h2>
+
+<p>The distance from the origin to <em>a</em> + <em>b</em>i is its <strong>magnitude</strong> (also called its modulus or absolute value), written |<em>a</em> + <em>b</em>i|. It is the Pythagorean theorem from Module 2:</p>
+
+<math display="block"><mrow><mo>|</mo><mi>a</mi><mo>+</mo><mi>b</mi><mi>i</mi><mo>|</mo></mrow><mo>=</mo><msqrt><msup><mi>a</mi><mn>2</mn></msup><mo>+</mo><msup><mi>b</mi><mn>2</mn></msup></msqrt></math>
+
+<p>For 3 + 4i that gives √(9 + 16) = 5. Python has complex numbers built in, with <code>j</code> as the engineering spelling of i:</p>
+
+<pre><code>&gt;&gt;&gt; abs(3 + 4j)
+5.0
+&gt;&gt;&gt; (1 + 1j) * (1 - 1j)
+(2+0j)</code></pre>
+
+<p>Flipping the sign of the imaginary part gives the <strong>complex conjugate</strong>: the conjugate of <em>a</em> + <em>b</em>i is <em>a</em> − <em>b</em>i, a mirror image across the horizontal axis. A number times its own conjugate is always its magnitude squared, which is why (1 + i)(1 − i) came out to the real number 2 = (√2)²:</p>
+
+<math display="block"><mo>(</mo><mi>a</mi><mo>+</mo><mi>b</mi><mi>i</mi><mo>)</mo><mo>(</mo><mi>a</mi><mo>−</mo><mi>b</mi><mi>i</mi><mo>)</mo><mo>=</mo><msup><mi>a</mi><mn>2</mn></msup><mo>+</mo><msup><mi>b</mi><mn>2</mn></msup></math>
+
+<h3>Complex amplitudes</h3>
+
+<p>Amplitudes in quantum computing are complex numbers in general. Everything you learned for real amplitudes carries over with one adjustment: the probability of an outcome is the <em>magnitude</em> of its amplitude, squared.</p>
+
+<math display="block"><mtext>probability</mtext><mo>=</mo><msup><mrow><mo>|</mo><mtext>amplitude</mtext><mo>|</mo></mrow><mn>2</mn></msup></math>
+
+<p>For a real amplitude like −1/√2, the magnitude is just 1/√2, so nothing changes. But now amplitudes such as i/√2 or (1 + i)/2 are allowed. Each of these has probability 1/2:</p>
+
+<table>
+<thead><tr><th>Amplitude</th><th>Magnitude</th><th>Probability</th></tr></thead>
+<tbody>
+<tr><td>1/√2</td><td>1/√2</td><td>1/2</td></tr>
+<tr><td>−1/√2</td><td>1/√2</td><td>1/2</td></tr>
+<tr><td>i/√2</td><td>1/√2</td><td>1/2</td></tr>
+<tr><td>(1 + i)/2</td><td>√(1/4 + 1/4) = 1/√2</td><td>1/2</td></tr>
+</tbody>
+</table>
+
+<p>A single measurement can’t tell these apart. What differs is the direction each amplitude points, and directions matter as soon as two amplitudes are added together by a gate. The rule that the probabilities add up to 1 becomes: the squared magnitudes of all amplitudes add up to 1.</p>
+
+<h2>e<sup>iθ</sup> as a rotation</h2>
+
+<p>Any point in the plane can be described by how far it is from the origin and which direction it lies in. For complex numbers that means a magnitude and an angle. Angles here are measured counterclockwise from the positive real axis, in <strong>radians</strong>: a full turn is 2π, a half turn π, a quarter turn π/2. (One radian is the angle that cuts off an arc as long as the radius, about 57.3°.)</p>
+
+<p>The complex number with magnitude 1 at angle θ sits on the circle of radius 1, the <strong>unit circle</strong>. Its coordinates are the cosine and sine of θ, the same definition of sine and cosine you met in trigonometry:</p>
+
+<math display="block"><mi>cos</mi><mi>θ</mi><mo>+</mo><mi>i</mi><mspace width="0.1em"/><mi>sin</mi><mi>θ</mi></math>
+
+<p>Any complex number is its magnitude times one of these unit-circle numbers. The number 1 + i, for example, has magnitude √2 and angle π/4 (45°), so 1 + i = √2 · (cos 45° + i sin 45°).</p>
+
+<h3>Multiplying adds angles</h3>
+
+<p>Here is the property that makes complex numbers useful. Multiply two unit-circle numbers, at angles α and β, and distribute:</p>
+
+<math display="block"><mtable columnalign="right left">
+<mtr><mtd><mo>(</mo><mi>cos</mi><mi>α</mi><mo>+</mo><mi>i</mi><mspace width="0.1em"/><mi>sin</mi><mi>α</mi><mo>)</mo><mo>(</mo><mi>cos</mi><mi>β</mi><mo>+</mo><mi>i</mi><mspace width="0.1em"/><mi>sin</mi><mi>β</mi><mo>)</mo></mtd><mtd><mo>=</mo><mo>(</mo><mi>cos</mi><mi>α</mi><mi>cos</mi><mi>β</mi><mo>−</mo><mi>sin</mi><mi>α</mi><mi>sin</mi><mi>β</mi><mo>)</mo></mtd></mtr>
+<mtr><mtd></mtd><mtd><mspace width="1em"/><mo>+</mo><mi>i</mi><mspace width="0.1em"/><mo>(</mo><mi>sin</mi><mi>α</mi><mi>cos</mi><mi>β</mi><mo>+</mo><mi>cos</mi><mi>α</mi><mi>sin</mi><mi>β</mi><mo>)</mo></mtd></mtr>
+<mtr><mtd></mtd><mtd><mo>=</mo><mi>cos</mi><mo>(</mo><mi>α</mi><mo>+</mo><mi>β</mi><mo>)</mo><mo>+</mo><mi>i</mi><mspace width="0.1em"/><mi>sin</mi><mo>(</mo><mi>α</mi><mo>+</mo><mi>β</mi><mo>)</mo></mtd></mtr>
+</mtable></math>
+
+<p>The last step is the pair of angle-addition identities from trigonometry. The result is the unit-circle number at angle α + β. <strong>Multiplying complex numbers adds their angles</strong> (and multiplies their magnitudes, which for unit-circle numbers stay at 1). Multiplying by i is the special case of adding 90°.</p>
+
+<p>Because angles add when the numbers multiply, mathematicians use exponent notation for unit-circle numbers, exactly the way 10<sup>2</sup> · 10<sup>3</sup> = 10<sup>5</sup> adds exponents:</p>
+
+<math display="block"><msup><mi>e</mi><mrow><mi>i</mi><mi>θ</mi></mrow></msup><mo>=</mo><mi>cos</mi><mi>θ</mi><mo>+</mo><mi>i</mi><mspace width="0.1em"/><mi>sin</mi><mi>θ</mi><mspace width="2em"/><msup><mi>e</mi><mrow><mi>i</mi><mi>α</mi></mrow></msup><mo>·</mo><msup><mi>e</mi><mrow><mi>i</mi><mi>β</mi></mrow></msup><mo>=</mo><msup><mi>e</mi><mrow><mi>i</mi><mo>(</mo><mi>α</mi><mo>+</mo><mi>β</mi><mo>)</mo></mrow></msup></math>
+
+<p>This is <strong>Euler’s formula</strong>. You can treat it as notation: “e<sup>iθ</sup>” means “the point on the unit circle at angle θ.” The <em>e</em> is the same constant ≈ 2.718 from calculus, and the formula can be derived with derivatives (the 3Blue1Brown video in Further reading does it in a few minutes), but nothing in this course needs that derivation. A few values worth recognizing:</p>
+
+<table>
+<thead><tr><th>θ</th><th>e<sup>iθ</sup></th></tr></thead>
+<tbody>
+<tr><td>0</td><td>1</td></tr>
+<tr><td>π/2 (90°)</td><td>i</td></tr>
+<tr><td>π (180°)</td><td>−1</td></tr>
+<tr><td>3π/2 (270°)</td><td>−i</td></tr>
+<tr><td>2π (360°)</td><td>1 again</td></tr>
+</tbody>
+</table>
+
+<h3>Phase</h3>
+
+<p>The angle of an amplitude is its <strong>phase</strong>. An amplitude of magnitude <em>m</em> and phase θ is <em>m</em> · e<sup>iθ</sup>. Real positive amplitudes have phase 0, real negative ones have phase π, and the rest of the circle is now available.</p>
+
+<p>The <strong>phase gate</strong> P(θ) leaves the |0⟩ amplitude alone and rotates the |1⟩ amplitude by θ:</p>
+
+<math display="block"><mi>P</mi><mo>(</mo><mi>θ</mi><mo>)</mo><mo>=</mo><mrow><mo>[</mo><mtable><mtr><mtd><mn>1</mn></mtd><mtd><mn>0</mn></mtd></mtr><mtr><mtd><mn>0</mn></mtd><mtd><msup><mi>e</mi><mrow><mi>i</mi><mi>θ</mi></mrow></msup></mtd></mtr></mtable><mo>]</mo></mrow></math>
+
+<p>The Z gate from Module 6 is P(π), since e<sup>iπ</sup> = −1. Two other phase gates have their own names because hardware uses them constantly: S = P(π/2) and T = P(π/4). In Qiskit, <code>qc.p(theta, qubit)</code> applies P(θ), and <code>qc.s</code>, <code>qc.t</code> and <code>qc.z</code> apply the named ones.</p>
+
+<p>A phase gate never changes a probability on its own: it only turns an amplitude, which keeps its magnitude. Its effect appears when a later gate adds amplitudes together. Sandwich P(θ) between two H gates, starting from |0⟩:</p>
+
+<pre><code>import math
+from qiskit import QuantumCircuit
+from qiskit.quantum_info import Statevector
+
+for name, build in [("H", lambda qc: qc.h(0)),
+                    ("H then P(pi/2)", lambda qc: (qc.h(0), qc.p(math.pi / 2, 0))),
+                    ("H, P(pi/2), H", lambda qc: (qc.h(0), qc.p(math.pi / 2, 0), qc.h(0)))]:
+    qc = QuantumCircuit(1)
+    build(qc)
+    sv = Statevector(qc)
+    print(f"{name:16} {sv.data.round(3)}  probabilities {sv.probabilities().round(3)}")</code></pre>
+
+<pre><code>H                [0.707+0.j 0.707+0.j]  probabilities [0.5 0.5]
+H then P(pi/2)   [0.707+0.j    0.   +0.707j]  probabilities [0.5 0.5]
+H, P(pi/2), H    [0.5+0.5j 0.5-0.5j]  probabilities [0.5 0.5]</code></pre>
+
+<p>After P(π/2), the |1⟩ amplitude is 0.707i: same probability, new direction. The second H adds and subtracts the two amplitudes. With θ = 0 they would add up completely in |0⟩ (H twice does nothing). With θ = π they would cancel completely in |0⟩ and land in |1⟩ (the HZH result from Module 6). At θ = π/2 they point at right angles and only partly cancel, giving 50/50. In general the chance of measuring 0 after H, P(θ), H is cos²(θ/2): phase is a dial between full reinforcement and full cancellation.</p>
+
+<h3>Global and relative phase</h3>
+
+<p>If you multiply <em>every</em> amplitude of a state by the same e<sup>iθ</sup>, every amplitude rotates by the same angle. All magnitudes stay the same, and so does every angle <em>between</em> amplitudes, so no sequence of gates and measurements can ever detect the change. Such a <strong>global phase</strong> is physically meaningless. Qiskit’s <code>Statevector.equiv</code> compares two states while ignoring it. Continuing in the same file as the previous example:</p>
+
+<pre><code>a = QuantumCircuit(1); a.h(0)
+b = QuantumCircuit(1); b.h(0); b.global_phase = math.pi / 3
+print(Statevector(a).data.round(3), Statevector(b).data.round(3))
+print(Statevector(a).equiv(Statevector(b)), Statevector(a) == Statevector(b))</code></pre>
+
+<pre><code>[0.707+0.j 0.707+0.j] [0.354+0.612j 0.354+0.612j]
+True False</code></pre>
+
+<p>A <strong>relative phase</strong>, a difference in angle between amplitudes, is what matters. The P(θ) sandwich above changed a relative phase, and the measurement statistics changed with it.</p>
+
+<h2>Roots of unity</h2>
+
+<p>Pick a whole number <em>N</em> and split the unit circle into <em>N</em> equal slices. The points at the slice boundaries are the <strong><em>N</em>th roots of unity</strong>, so called because each one, raised to the power <em>N</em>, gives 1. Write ω (the Greek letter omega) for the first one counterclockwise from 1:</p>
+
+<math display="block"><mi>ω</mi><mo>=</mo><msup><mi>e</mi><mrow><mn>2</mn><mi>π</mi><mi>i</mi><mo>/</mo><mi>N</mi></mrow></msup><mspace width="2em"/><mtext>roots: </mtext><mn>1</mn><mo>,</mo><mi>ω</mi><mo>,</mo><msup><mi>ω</mi><mn>2</mn></msup><mo>,</mo><mo>…</mo><mo>,</mo><msup><mi>ω</mi><mrow><mi>N</mi><mo>−</mo><mn>1</mn></mrow></msup></math>
+
+<p>Each power of ω is one more slice around the circle, because multiplying adds angles. After <em>N</em> steps you have gone 2π, a full turn, and ω<sup><em>N</em></sup> = 1. For <em>N</em> = 4 the roots are 1, i, −1 and −i, the quarter turns from the first section. For <em>N</em> = 2 they are 1 and −1, the two signs you already know.</p>
+
+<h3>They add up to zero</h3>
+
+<p>Add all <em>N</em> roots of unity together, as arrows from the origin, and you get 0. They are spokes of a perfectly balanced wheel. To check it without a picture, call the sum S and multiply it by ω. Every root moves one slice forward, and the last one wraps around to 1, so the set of numbers being added is unchanged: ωS = S. Since ω isn’t 1 (for <em>N</em> ≥ 2), the only way that can hold is S = 0.</p>
+
+<p>The same argument works for any power of ω that isn’t a full turn. Adding up 1, ω<sup><em>k</em></sup>, ω<sup>2<em>k</em></sup>, … for <em>N</em> terms gives:</p>
+
+<ul>
+<li><strong><em>N</em></strong> if <em>k</em> is a multiple of <em>N</em>, because then every term is exactly 1 and they all point the same way;</li>
+<li><strong>0</strong> otherwise, because the terms spread evenly around the circle and cancel.</li>
+</ul>
+
+<p>This is interference with more than two directions. With only + and −, amplitudes cancel in pairs. With roots of unity, a whole family of amplitudes cancels at once unless a precise condition makes them all line up. Module 13 builds a circuit in which that condition is “<em>k</em> fits the hidden period,” so every wrong answer cancels and the right ones reinforce.</p>
+
+<figure class="widget" id="widget-phase">
+<style>
+#widget-phase .wp-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+  gap: 1rem 1.25rem;
+  align-items: start;
+}
+@media (max-width: 560px) {
+  #widget-phase .wp-layout { grid-template-columns: 1fr; }
+}
+#widget-phase svg {
+  width: 100%;
+  max-width: 15rem;
+  height: auto;
+  display: block;
+  margin: 0 auto;
+  touch-action: none;
+  cursor: grab;
+}
+#widget-phase svg:active { cursor: grabbing; }
+#widget-phase .wp-controls { display: flex; flex-direction: column; gap: 0.6rem; }
+#widget-phase label { display: flex; flex-direction: column; align-items: stretch; gap: 0.2rem; margin: 0; }
+#widget-phase input[type="range"] { width: 100%; }
+#widget-phase .wp-val { color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; }
+#widget-phase button {
+  align-self: flex-start;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+}
+#widget-phase dl { margin: 0.25rem 0 0; display: grid; grid-template-columns: auto 1fr; gap: 0.2rem 0.75rem; }
+#widget-phase dt { color: var(--muted); }
+#widget-phase dd { margin: 0; font-family: var(--mono); font-size: 0.85rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+</style>
+<div class="wp-layout">
+  <svg id="wp-svg" viewBox="-1.45 -1.45 2.9 2.9" role="img" aria-label="Unit circle showing the chosen point and its powers">
+    <line x1="-1.35" y1="0" x2="1.35" y2="0" stroke="var(--rule)" stroke-width="0.012"/>
+    <line x1="0" y1="-1.35" x2="0" y2="1.35" stroke="var(--rule)" stroke-width="0.012"/>
+    <circle cx="0" cy="0" r="1" fill="none" stroke="var(--muted)" stroke-width="0.012"/>
+    <text x="1.06" y="-0.06" font-size="0.13" fill="var(--muted)">1</text>
+    <text x="0.05" y="-1.08" font-size="0.13" fill="var(--muted)">i</text>
+    <text x="-1.3" y="-0.06" font-size="0.13" fill="var(--muted)">−1</text>
+    <text x="0.05" y="1.2" font-size="0.13" fill="var(--muted)">−i</text>
+    <g id="wp-powers"></g>
+    <line id="wp-sum" x1="0" y1="0" x2="0" y2="0" stroke="var(--text)" stroke-width="0.03" stroke-linecap="round"/>
+    <line id="wp-ray" x1="0" y1="0" x2="1" y2="0" stroke="var(--accent)" stroke-width="0.02"/>
+    <circle id="wp-point" cx="1" cy="0" r="0.075" fill="var(--accent)"/>
+  </svg>
+  <div class="wp-controls">
+    <label>Angle θ: <span><span class="wp-val" id="wp-theta-out">45°</span></span>
+      <input type="range" id="wp-theta" min="0" max="360" step="1" value="45">
+    </label>
+    <label>Powers shown, k: <span class="wp-val" id="wp-k-out">8</span>
+      <input type="range" id="wp-k" min="1" max="12" step="1" value="8">
+    </label>
+    <button type="button" id="wp-snap">Set θ to 360° / k</button>
+    <dl>
+      <dt>z = e<sup>iθ</sup></dt><dd id="wp-z"></dd>
+      <dt>z<sup>k</sup></dt><dd id="wp-zk"></dd>
+      <dt>Sum of z<sup>0</sup> … z<sup>k−1</sup></dt><dd id="wp-s"></dd>
+      <dt>P(0) after H, P(θ), H</dt><dd id="wp-p0"></dd>
+    </dl>
+  </div>
+</div>
+<figcaption>Drag the point or use the slider. Dots mark the powers z<sup>0</sup> = 1, z, z<sup>2</sup>, … up to z<sup>k−1</sup>, each one angle θ further round. The dark line is their sum. When θ is a whole number of turns divided by k, the powers are roots of unity and the sum shrinks to zero.</figcaption>
+</figure>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>Compute (2 + i)(3 − 2i) by hand, then find the magnitude of each factor and of the result. What relationship between the three magnitudes do you expect, and does it hold?</li>
+<li>A qubit’s state has amplitude (1 − i)/2 on |0⟩. What is the probability of measuring 0, and what must the magnitude of the |1⟩ amplitude be?</li>
+<li>Apply the T gate eight times in a row. Which single gate is that equivalent to, and why? What about applying S twice?</li>
+<li>The states (|0⟩ + |1⟩)/√2 and (i|0⟩ + i|1⟩)/√2 differ by a phase, and so do (|0⟩ + |1⟩)/√2 and (|0⟩ + i|1⟩)/√2. Which pair can be told apart by some circuit followed by a measurement? Explain using global and relative phase.</li>
+<li>Without adding them numerically, what is 1 + ω<sup>3</sup> + ω<sup>6</sup> + ω<sup>9</sup> + ω<sup>12</sup> + ω<sup>15</sup> for ω = e<sup>2πi/6</sup>? What about 1 + ω<sup>6</sup> + ω<sup>12</sup> + ω<sup>18</sup> + ω<sup>24</sup> + ω<sup>30</sup>?</li>
+</ol>
+
+<h2>Exercises</h2>
+<ol class="exercises">
+<li><p>In your <code>quantum-lab</code> project, explore Python’s complex numbers with the standard library’s <code>cmath</code> module:</p>
+<pre><code>import cmath
+import math
+
+z = 3 + 4j
+print(abs(z), cmath.phase(z))            # magnitude and angle in radians
+print((1 + 1j) * (1 - 1j))
+
+w = cmath.exp(1j * math.pi / 4)          # e^(i·π/4), 45 degrees
+print(w, abs(w))
+print(w ** 8)                            # eight 45-degree turns
+
+# The eight 8th roots of unity, and their sum.
+roots = [cmath.exp(2j * math.pi * k / 8) for k in range(8)]
+print(sum(roots))</code></pre>
+<p>You should see <code>w ** 8</code> come out as something like <code>(1-7.175215561565395e-16j)</code> and the sum of roots as a pair of numbers around 10<sup>−16</sup>. Those are floating-point rounding errors on 1 and 0. Change the sum so it adds every second root (<code>k * 2</code> in the exponent), then every fourth, and predict each result before running it.</p></li>
+<li><p>Build the circuit H, P(θ), H on one qubit for θ = 0°, 45°, 90°, 135° and 180°. For each, compare <code>Statevector(qc).probabilities()[0]</code> with cos²(θ/2). Then insert a second P gate and confirm that P(α) followed by P(β) gives the same probabilities as P(α + β).</p></li>
+<li><p>Make two one-qubit circuits that differ only by a global phase (set <code>qc.global_phase</code>) and two that differ by a relative phase (add a <code>qc.p</code>). Append an H gate to each and sample 1,000 shots with <code>StatevectorSampler</code>. The first pair should give matching counts, up to random variation, and the second pair should not.</p></li>
+</ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://betterexplained.com/articles/a-visual-intuitive-guide-to-imaginary-numbers/">A Visual, Intuitive Guide to Imaginary Numbers</a> (BetterExplained). Treats i as a rotation from the start, with worked examples in the same spirit as this module.</li>
+<li><a href="https://betterexplained.com/articles/intuitive-understanding-of-eulers-formula/">Intuitive Understanding of Euler’s Formula</a> (BetterExplained). A follow-up on why e<sup>iθ</sup> describes motion around a circle.</li>
+<li><a href="https://www.youtube.com/watch?v=v0YEaeIClKY">e^(iπ) in 3.14 minutes, using dynamics</a> (3Blue1Brown). A short derivation of Euler’s formula using derivatives, if you want to know where it comes from.</li>
+<li><a href="https://docs.python.org/3/library/cmath.html">cmath: mathematical functions for complex numbers</a> (Python documentation). Reference for <code>phase</code>, <code>polar</code>, <code>rect</code> and <code>exp</code>.</li>
+<li><a href="https://quantum.cloud.ibm.com/docs/en/api/qiskit/qiskit.circuit.library.PhaseGate">PhaseGate</a> (Qiskit documentation). The P(θ) matrix and its relationship to Z, S and T.</li>
+</ul>
+<p class="search-terms">Search terms: <span>complex plane multiplication rotation</span>, <span>Euler's formula unit circle</span>, <span>roots of unity sum zero</span>, <span>global phase vs relative phase qubit</span></p>
+
+</main>
+<script>
+(() => {
+  const svg = document.getElementById("wp-svg");
+  const theta = document.getElementById("wp-theta");
+  const k = document.getElementById("wp-k");
+  const powers = document.getElementById("wp-powers");
+  const out = (id) => document.getElementById(id);
+  const NS = "http://www.w3.org/2000/svg";
+
+  const fmt = (x) => (Math.abs(x) < 5e-4 ? 0 : x).toFixed(3);
+  const complex = (re, im) => `${fmt(re)} ${im < -5e-4 ? "−" : "+"} ${fmt(Math.abs(im))}i`;
+  const radians = (deg) => {
+    // Show common angles as fractions of π.
+    for (let d = 1; d <= 12; d++) {
+      const n = (deg * d) / 180;
+      if (Math.abs(n - Math.round(n)) < 1e-9) {
+        const num = Math.round(n);
+        if (num === 0) return "0";
+        const top = num === 1 ? "π" : `${num}π`;
+        return d === 1 ? top : `${top}/${d}`;
+      }
+    }
+    return `${((deg * Math.PI) / 180).toFixed(3)} rad`;
+  };
+
+  let deg = Number(theta.value);
+
+  function draw() {
+    const count = Number(k.value);
+    const t = (deg * Math.PI) / 180;
+    const shown = Number.isInteger(deg) ? deg : deg.toFixed(2);
+    out("wp-theta-out").textContent = `${shown}° = ${radians(deg)}`;
+    out("wp-k-out").textContent = count;
+
+    const x = Math.cos(t), y = Math.sin(t);
+    out("wp-point").setAttribute("cx", x);
+    out("wp-point").setAttribute("cy", -y);
+    out("wp-ray").setAttribute("x2", x);
+    out("wp-ray").setAttribute("y2", -y);
+
+    powers.replaceChildren();
+    let sx = 0, sy = 0;
+    for (let j = 0; j < count; j++) {
+      const px = Math.cos(j * t), py = Math.sin(j * t);
+      sx += px; sy += py;
+      const dot = document.createElementNS(NS, "circle");
+      dot.setAttribute("cx", px);
+      dot.setAttribute("cy", -py);
+      dot.setAttribute("r", 0.045);
+      dot.setAttribute("fill", "var(--muted)");
+      powers.append(dot);
+      const label = document.createElementNS(NS, "text");
+      // Index labels sit inside the circle so they don't collide with the axis labels outside it.
+      label.setAttribute("x", px * 0.84);
+      label.setAttribute("y", -py * 0.84);
+      label.setAttribute("text-anchor", "middle");
+      label.setAttribute("dominant-baseline", "central");
+      label.setAttribute("font-size", "0.1");
+      label.setAttribute("fill", "var(--muted)");
+      label.textContent = j;
+      powers.append(label);
+    }
+    // Scale the sum arrow down so it stays inside the frame.
+    const scale = Math.max(1, Math.hypot(sx, sy) / 1.3);
+    out("wp-sum").setAttribute("x2", sx / scale);
+    out("wp-sum").setAttribute("y2", -sy / scale);
+
+    out("wp-z").textContent = complex(x, y);
+    out("wp-zk").textContent = complex(Math.cos(count * t), Math.sin(count * t));
+    out("wp-s").textContent = `${complex(sx, sy)}  (length ${fmt(Math.hypot(sx, sy))})`;
+    out("wp-p0").textContent = fmt(Math.cos(t / 2) ** 2);
+  }
+
+  function fromPointer(e) {
+    const box = svg.getBoundingClientRect();
+    const px = ((e.clientX - box.left) / box.width) * 2.9 - 1.45;
+    const py = ((e.clientY - box.top) / box.height) * 2.9 - 1.45;
+    deg = Math.round((Math.atan2(-py, px) * 180) / Math.PI);
+    if (deg < 0) deg += 360;
+    theta.value = deg;
+    draw();
+  }
+
+  svg.addEventListener("pointerdown", (e) => {
+    svg.setPointerCapture(e.pointerId);
+    fromPointer(e);
+  });
+  svg.addEventListener("pointermove", (e) => {
+    if (svg.hasPointerCapture(e.pointerId)) fromPointer(e);
+  });
+  theta.addEventListener("input", () => {
+    deg = Number(theta.value);
+    draw();
+  });
+  k.addEventListener("input", draw);
+  out("wp-snap").addEventListener("click", () => {
+    deg = 360 / Number(k.value);
+    theta.value = deg;
+    draw();
+  });
+  draw();
+})();
+</script>
+</body>
+</html>

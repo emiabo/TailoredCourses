@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en" data-course="inside-minecraft-java-edition">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game loops and fixed timesteps · Inside Minecraft Java Edition</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../../reader/reader.css">
+<link rel="stylesheet" href="course.css">
+<script src="../../reader/reader.js"></script>
+<script src="course-map.js" defer></script>
+<script src="../../reader/course.js" defer></script>
+</head>
+<body data-module="game-loops">
+<nav class="course-map" aria-label="Course progress"></nav>
+<main class="module">
+<h1><span class="num">S1</span> Game loops and fixed timesteps</h1>
+
+<p>Minecraft's split between a 20 Hz tick and an uncapped renderer is one specific solution to a problem every real-time 3D game has to solve. Comparing it with general game-loop architectures explains why physics prefers fixed steps and why your camera stays smooth even when the world runs at 20 updates per second.</p>
+
+<h2>Variable versus fixed timesteps</h2>
+<p>A desktop app waits until you click a button, reacts, and sleeps. A game cannot wait: mobs keep walking and rain keeps falling even when you touch nothing. So every game runs a loop that reads input, advances the simulation, and draws a frame.</p>
+<p>The simplest loop ties simulation directly to rendering: move every object by <code>speed</code> pixels per frame. That breaks as soon as hardware differs. A player on a 120 FPS display runs twice as fast as someone at 60 FPS.</p>
+<p>The next attempt is a <strong>variable timestep</strong>. Measure how much real time elapsed since the last frame—called <strong>delta time</strong>, written <code>dt</code>—and scale motion by it:</p>
+
+<pre><code>// Conceptual pseudocode: variable timestep
+double dt = now - lastFrameTime;
+position += velocity * dt;
+render(position);</code></pre>
+
+<p>Average speed now matches across machines, which is fine for simple UI animations or camera rotation. For physics, collisions, and complex simulations, variable <code>dt</code> introduces two stubborn bugs:</p>
+<ul>
+<li><strong>Non-determinism:</strong> Floating-point rounding changes when step sizes vary. Taking ten steps of <code>0.01 s</code> does not produce the exact same result as taking one step of <code>0.1 s</code>. Replays diverge, jump heights vary slightly with frame rate, and multiplayer clients disagree with the server.</li>
+<li><strong>Tunneling and instability:</strong> If a garbage collection pause or alt-tab produces a single <code>dt</code> of <code>0.5 s</code>, a moving arrow or player jumps half a second forward in one update—passing straight through a thin wall or floor without ever intersecting it. Spring-based physics solvers can literally explode to infinity when given an oversized step.</li>
+</ul>
+<p>A <strong>fixed timestep</strong> avoids both problems by feeding the simulation a constant step size—say <code>1/60 s</code> or Minecraft's <code>1/20 s</code>—regardless of how fast or slow the monitor renders.</p>
+
+<h2>The accumulator pattern</h2>
+<p>The standard way to pair a fixed simulation step with a variable frame rate is the <strong>accumulator pattern</strong>, popularized by Glenn Fiedler in his 2004 essay "Fix Your Timestep!". The renderer produces real time; the simulation consumes it in fixed-size bites.</p>
+
+<pre><code>// Conceptual pseudocode based on Glenn Fiedler's "Fix Your Timestep!"
+final double fixedDt = 0.05; // 20 Hz, like Minecraft
+double accumulator = 0.0;
+double currentTime = getTimeSeconds();
+
+while (running) {
+    double newTime = getTimeSeconds();
+    double frameTime = newTime - currentTime;
+    if (frameTime &gt; 0.25) {
+        frameTime = 0.25; // clamp huge spikes to prevent spiral of death
+    }
+    currentTime = newTime;
+    accumulator += frameTime;
+
+    while (accumulator &gt;= fixedDt) {
+        previousState = currentState;
+        stepSimulation(currentState, fixedDt);
+        accumulator -= fixedDt;
+    }
+
+    double alpha = accumulator / fixedDt; // in [0.0, 1.0)
+    State renderState = lerp(previousState, currentState, alpha);
+    render(renderState);
+}</code></pre>
+
+<p>The <code>if (frameTime &gt; 0.25)</code> clamp matters. Suppose your physics step takes 60 ms to compute on a slow machine while <code>fixedDt</code> is 50 ms. Without a cap, each frame adds more time to the accumulator than the inner loop can drain, so the game falls further and further behind on every iteration until it locks up entirely—a failure mode game developers call the <strong>spiral of death</strong>.</p>
+<p>Minecraft's server loop solves the spiral of death slightly differently. Instead of running an unbounded catch-up loop inside one frame, it advances one tick at a time and resets <code>nextTickTimeNanos</code> forward once lag exceeds roughly two seconds, logging <code>Can't keep up!</code> and dropping the backlog (see module 6).</p>
+
+<h2>State interpolation between steps</h2>
+<p>A pure fixed-timestep loop solves physics jitter but creates a visual stutter called temporal aliasing. If your simulation ticks at 60 Hz while your monitor refreshes at 144 Hz, some frames run zero simulation steps, others run one, and objects appear to pause and jump unevenly.</p>
+<p>The final three lines of the accumulator loop fix that. Leftover time in <code>accumulator</code> divided by <code>fixedDt</code> gives a fraction <code>alpha</code> between <code>0</code> and <code>1</code>—exactly what Minecraft calls the partial tick. By blending between <code>previousState</code> and <code>currentState</code> using <code>alpha</code>, the renderer displays a smooth intermediate position on every frame.</p>
+<p>The trade-off is latency: because you can only interpolate between two states that have already been computed, the displayed image lags behind the true latest simulation state by up to one fixed step. At 60 Hz that is at most 16.7 ms, barely perceptible. At Minecraft's 20 Hz, it is up to 50 ms—which is part of why fast camera turning in Minecraft bypasses tick interpolation and reads mouse motion directly per frame.</p>
+
+<h2>Determinism and physics stability</h2>
+<p>Fixed timesteps buy more than tidy movement math. When every update advances by the same constant <code>dt</code>, two systems running the same starting state and the same inputs step through identical arithmetic. That makes debugging reproducible (a redstone contraption behaves the same way at 30 FPS as it does at 240 FPS), keeps collision sweeps tight against thin walls, and lets a server and client agree on trajectories without constantly fighting floating-point drift.</p>
+<p>True cross-machine determinism still requires care with floating-point instruction ordering, hash map iteration order, and random number seeds. Even so, removing variable <code>dt</code> eliminates the single largest source of frame-rate-dependent bugs.</p>
+
+<h2>Why Minecraft chose 20 Hz</h2>
+<p>Compared to competitive shooters (often 60–128 Hz server tick rates) or fighting games (60 Hz frame-locked logic), Minecraft's 20 Hz tick is unusually slow. Three properties of the game make 20 Hz workable—and actually advantageous:</p>
+<ul>
+<li><strong>Grid-aligned gameplay:</strong> Most interaction happens on one-meter voxel blocks rather than sub-millimeter hitboxes. Redstone circuits even define their own half-rate unit (one redstone tick = two game ticks = 100 ms).</li>
+<li><strong>Modest entity speeds and generous hitboxes:</strong> Walking, minecarts, and standard mobs rarely move far enough inside 50 ms to tunnel through full-meter blocks. (Very fast projectiles like arrows use raycasts between their previous and next positions inside the tick instead of a single point test.)</li>
+<li><strong>Simulation budget per tick:</strong> Giving the server 50 ms instead of 16.7 ms leaves far more CPU time per step for chunk ticking, lighting updates, hopper checks, and mob pathfinding across hundreds of loaded chunks.</li>
+</ul>
+<p>On the client, decoupling the uncapped render loop from the 20 Hz tick via <code>DeltaTracker</code> hides most of the low simulation rate behind smooth interpolation and immediate mouse look.</p>
+
+<h2>How other engines structure the loop</h2>
+<p>Most general-purpose game engines implement the exact same split under different names. In Unity, physics and fixed logic run in <code>FixedUpdate()</code> (with a default interval of <code>Time.fixedDeltaTime = 0.02 s</code>, or 50 Hz), while per-frame input and animation run in <code>Update()</code> and camera follow runs in <code>LateUpdate()</code>. In Godot, fixed logic runs in <code>_physics_process(delta)</code> (default 60 Hz) and per-frame work runs in <code>_process(delta)</code>.</p>
+
+<table>
+<thead><tr><th>Engine</th><th>Fixed logic hook</th><th>Default rate</th><th>Per-frame hook</th><th>Smoothing mechanism</th></tr></thead>
+<tbody>
+<tr><td>Minecraft Java (26.3)</td><td><code>MinecraftServer#tickServer</code> / client tick</td><td>20 Hz (50 ms)</td><td>Render loop on <code>Render thread</code></td><td><code>DeltaTracker</code> partial-tick interpolation</td></tr>
+<tr><td>Unity</td><td><code>FixedUpdate()</code></td><td>50 Hz (20 ms, configurable)</td><td><code>Update()</code> / <code>LateUpdate()</code></td><td>Optional <code>Rigidbody</code> interpolation</td></tr>
+<tr><td>Godot</td><td><code>_physics_process(delta)</code></td><td>60 Hz (16.7 ms, configurable)</td><td><code>_process(delta)</code></td><td>Optional physics interpolation</td></tr>
+</tbody>
+</table>
+
+<p>In Unity and Godot, putting force or collision code inside the per-frame hook produces the same frame-rate bugs described above, while reading one-shot button presses inside the fixed hook risks missing a press between steps or reading it twice. Knowing which hook runs on which clock prevents both classes of bugs across engines—including Minecraft mods that mix render code and tick code.</p>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>A player on a 240 FPS monitor jumps slightly higher than a player on a 30 FPS monitor in a simple 3D platformer. Without reading the source code, what mistake in the game loop explains that symptom?</li>
+<li>In the accumulator pseudocode above, why is <code>frameTime</code> clamped to <code>0.25</code> seconds before adding it to <code>accumulator</code>, and what would happen to the game loop after a 3-second OS freeze without that clamp?</li>
+<li>Why does Minecraft use immediate per-frame mouse look for the player's camera instead of interpolating camera yaw and pitch between the last two 20 Hz ticks?</li>
+<li>In a game with a fixed 20 Hz simulation and interpolation, a player hits a key right after tick 100 completes. Roughly how long can it take before the interpolated visual of an entity affected by that tick finishes moving to the resulting position?</li>
+</ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://gafferongames.com/post/fix_your_timestep/">Fix Your Timestep!</a> (Glenn Fiedler, Gaffer On Games). The classic step-by-step derivation of the accumulator pattern and state interpolation.</li>
+<li><a href="https://gameprogrammingpatterns.com/game-loop.html">Game Loop · Sequencing Patterns</a> (Robert Nystrom, <em>Game Programming Patterns</em>). Free chapter walking from naive loops through fixed updates with variable rendering.</li>
+<li><a href="https://docs.unity3d.com/Manual/ExecutionOrder.html">Order of Execution for Event Functions</a> (Unity Manual). Official diagram showing where <code>FixedUpdate</code>, <code>Update</code>, and <code>LateUpdate</code> run each frame.</li>
+<li><a href="https://docs.godotengine.org/en/stable/tutorials/scripting/idle_and_physics_processing.html">Idle and physics processing</a> (Godot Engine documentation). Short guide comparing <code>_process</code> and <code>_physics_process</code>.</li>
+</ul>
+<p class="search-terms">Search terms: <span>fix your timestep accumulator interpolation</span>, <span>game loop spiral of death clamp</span>, <span>physics tunneling variable delta time</span>, <span>Unity Time.fixedDeltaTime interpolation</span></p>
+
+</main>
+</body>
+</html>

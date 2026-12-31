@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en" data-course="inside-minecraft-java-edition">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How mods get in · Inside Minecraft Java Edition</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../../reader/reader.css">
+<link rel="stylesheet" href="course.css">
+<script src="../../reader/reader.js"></script>
+<script src="course-map.js" defer></script>
+<script src="../../reader/course.js" defer></script>
+</head>
+<body data-module="how-mods-load">
+<nav class="course-map" aria-label="Course progress"></nav>
+<main class="module">
+<h1><span class="num">13</span> How mods get in</h1>
+
+<p>When a modded Minecraft instance crashes at launch, the failure almost always happens while the mod loader is stitching mod code into the game before a single frame renders. Knowing how loaders intercept class loading, how SpongePowered Mixin rewrites bytecode, and how obfuscation mappings affect stack traces lets you trace startup crashes and older reports back to the exact mod and method involved.</p>
+
+<h2>What a mod loader does</h2>
+
+<p>Vanilla Minecraft is a Java program compiled into jar files you do not have the source code for, and it has no plugin API that lets mods drop in new blocks or rewrite entity physics. A mod loader sits between your launcher and the JVM so that mod code can run inside the same process as the game.</p>
+
+<p>Regardless of whether you launch Fabulously Optimized on Fabric (26.3) or Create on NeoForge (1.21.1), the loader performs the same sequence of steps before handing control to Minecraft's own <code>main</code> method:</p>
+
+<ol>
+<li><strong>Discover jars.</strong> It scans the <code>mods/</code> folder in your instance folder (plus any nested libraries packed inside those jars) to build a list of candidate mod archives.</li>
+<li><strong>Read metadata.</strong> It opens each jar's manifest file—<code>fabric.mod.json</code> on Fabric or <code>META-INF/neoforge.mods.toml</code> on NeoForge—without loading the mod's Java classes yet.</li>
+<li><strong>Resolve dependencies and versions.</strong> It builds a dependency graph, checks Minecraft version ranges, loader version requirements, and explicit conflicts, and aborts early with a readable error screen if anything is missing or incompatible.</li>
+<li><strong>Set up class loading with bytecode rewriting.</strong> As covered in module 3, Java loads classes lazily through a class loader the first time code references them. Mod loaders install a custom class loader that passes each class's raw bytes through a pipeline of transformers—most importantly Mixin and access rules—before the JVM defines the class in memory.</li>
+<li><strong>Call entrypoints.</strong> Once the environment is wired up, the loader instantiates and invokes each mod's declared startup hooks (such as Fabric's <code>ModInitializer</code> or NeoForge's <code>@Mod</code> class constructor) so mods can register content and attach event listeners.</li>
+</ol>
+
+<p>Because the custom class loader intercepts classes <em>as they are loaded</em>, mods never modify the Minecraft jar sitting on disk. Every patch exists only in memory for that launch. The trade-off is that errors in a patch surface either when the loader first tries to load the target class or later when Minecraft executes the rewritten method.</p>
+
+<h2>SpongePowered Mixin</h2>
+
+<p>In module 1 you saw that overriding works when you can write a subclass and control which object gets instantiated. That breaks down when you want to change vanilla code you cannot replace—for example, changing what happens inside <code>LivingEntity#jumpFromGround</code> or hooking into <code>MinecraftServer#tickServer</code>. You cannot make Minecraft construct your custom subclass of <code>ServerPlayer</code> or <code>LivingEntity</code> just by putting a jar in <code>mods/</code>.</p>
+
+<p><strong>SpongePowered Mixin</strong> solves this by editing the target class's bytecode directly as the JVM loads it. You write a Java class annotated with <code>@Mixin</code>, compile it normally, and list it in a JSON config file. At launch, Mixin reads the target class's bytecode (using the ASM bytecode library under the hood), splices your annotated methods into it, and hands the merged bytecode to the JVM. By the time the game runs, there is no separate wrapper object—the vanilla class itself contains your code.</p>
+
+<h3>A mixin class and its config file</h3>
+
+<p>A mixin class is never instantiated directly as a standalone object. It declares which game class it targets via <code>@Mixin</code>, and uses injector annotations to tell Mixin where inside that class's methods to splice code. Here is a small example that hooks the start of <code>LivingEntity#jumpFromGround</code> (using Mojang's official names):</p>
+
+<pre><code>package com.example.mymod.mixin;
+
+import net.minecraft.world.entity.LivingEntity;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+@Mixin(LivingEntity.class)
+public abstract class LivingEntityMixin {
+
+    @Inject(method = "jumpFromGround()V", at = @At("HEAD"), cancellable = true)
+    private void mymod$onJump(CallbackInfo ci) {
+        LivingEntity self = (LivingEntity) (Object) this;
+        if (self.isOnFire()) {
+            ci.cancel();
+        }
+    }
+}</code></pre>
+
+<p>Notice three details that often trip up readers encountering a mixin for the first time:</p>
+
+<ul>
+<li><strong>The JVM method descriptor.</strong> In <code>"jumpFromGround()V"</code>, <code>()V</code> means "takes no parameters and returns <code>void</code>." Mixin uses these descriptors to distinguish overloaded methods that share a name.</li>
+<li><strong><code>CallbackInfo</code> and <code>cancellable = true</code>.</strong> Every <code>@Inject</code> handler accepts a <code>CallbackInfo</code> (or <code>CallbackInfoReturnable&lt;T&gt;</code> for non-void methods) as its last parameter. If <code>cancellable = true</code>, calling <code>ci.cancel()</code> inserts an early <code>return</code> into the target method.</li>
+<li><strong>Casting <code>this</code>.</strong> Because the code ends up merged into <code>LivingEntity</code>, at runtime <code>this</code> <em>is</em> the <code>LivingEntity</code> instance. At compile time, though, <code>LivingEntityMixin</code> does not extend <code>LivingEntity</code>, so the cast goes through <code>Object</code>.</li>
+<li><strong>Prefixing method names.</strong> The <code>mymod$</code> prefix avoids colliding with another mod's injected method name inside the same target class.</li>
+</ul>
+
+<p>Mixin discovers mixin classes through a JSON configuration file bundled in the mod jar's resources (for example <code>mymod.mixins.json</code>) and referenced from the mod metadata file:</p>
+
+<pre><code>{
+  "required": true,
+  "package": "com.example.mymod.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "LivingEntityMixin"
+  ],
+  "client": [],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}</code></pre>
+
+<p>The <code>mixins</code> array lists classes loaded on both sides, while <code>client</code> (and optionally <code>server</code>) restricts mixins to one physical distribution so a dedicated server never tries to load a client-only rendering mixin. <code>compatibilityLevel</code> is the oldest Java language level the mixins need, so it often lags the game's Java version (Sodium's config still says <code>JAVA_17</code>). The <code>defaultRequire: 1</code> setting tells Mixin to fail immediately if an injector cannot find its target, rather than silently skipping the hook.</p>
+
+<h3>Core Mixin annotations and MixinExtras</h3>
+
+<p>Different annotations express different kinds of edits, ranging from surgical to destructive:</p>
+
+<table>
+<thead><tr><th>Annotation</th><th>What it does</th><th>Conflict risk</th></tr></thead>
+<tbody>
+<tr><td><code>@Inject</code> with <code>@At</code></td><td>Inserts code at a point inside a method (<code>HEAD</code>, <code>RETURN</code>, <code>TAIL</code>, or before/after an <code>INVOKE</code> call or field access). Multiple mods can inject at the same spot.</td><td>Low</td></tr>
+<tr><td><code>@ModifyArg</code> / <code>@ModifyVariable</code></td><td>Alters one argument passed to a method call or one local variable inside the method without replacing the whole call.</td><td>Low to medium</td></tr>
+<tr><td><code>@Redirect</code></td><td>Replaces a single method call or field access inside the target method with your own method. Only one mod can redirect a given call site.</td><td>High</td></tr>
+<tr><td><code>@Overwrite</code></td><td>Replaces the entire body of the target method. Discouraged because it erases vanilla logic and breaks any other mod targeting that method.</td><td>Severe</td></tr>
+<tr><td><code>@Accessor</code> / <code>@Invoker</code></td><td>On a mixin interface, generates a getter/setter for a private field or a caller for a private method so other code can reach it cleanly.</td><td>Very low</td></tr>
+</tbody>
+</table>
+
+<p>Because <code>@Redirect</code> breaks whenever two mods want to wrap the same call, modern mods on both Fabric and NeoForge rely heavily on <strong>MixinExtras</strong> (by LlamaLad7), a companion library bundled by loaders that adds composable injectors. The most common one in stack traces is <code>@WrapOperation</code> (from <code>com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation</code>), which wraps a method call like middleware: you receive an <code>Operation</code> handle and can choose to call <code>original.call(...)</code> before, after, or instead of your own code. If two mods both use <code>@WrapOperation</code> on the same call, they chain cleanly rather than colliding.</p>
+
+<h2>How mixins fail and conflict</h2>
+
+<p>When a mixin goes wrong, the crash happens inside the bytecode rewriting stage rather than inside your mod's normal code. Three situations account for most failures:</p>
+
+<ul>
+<li><strong>Two incompatible edits on one site.</strong> Two mods placing <code>@Redirect</code> on the exact same method call, or one mod using <code>@Overwrite</code> while another mod tries to <code>@Inject</code> into a call site that the overwrite deleted.</li>
+<li><strong>Moved injection points between versions.</strong> A mod built for 26.2 might target an <code>@At(value = "INVOKE", ...)</code> call that Mojang refactored or renamed in 26.3. Even a small patch update can shift a method signature enough to break the match.</li>
+<li><strong>Mismatched MixinExtras or loader versions.</strong> If a mod assumes a newer MixinExtras behavior or injector target than what is bundled in the instance, parsing or application fails at startup.</li>
+</ul>
+
+<p>In crash reports and <code>logs/latest.log</code>, look for the error type and the lines right around it. A typical failed injection contains wording like this (simplified from SpongePowered Mixin output):</p>
+
+<pre><code>org.spongepowered.asm.mixin.transformer.throwables.MixinTransformerError:
+    An unexpected critical error was encountered
+...
+Caused by: org.spongepowered.asm.mixin.throwables.MixinApplyError:
+    Mixin [mymod.mixins.json:LivingEntityMixin] from phase [DEFAULT]
+    in config [mymod.mixins.json] FAILED during APPLY
+Caused by: org.spongepowered.asm.mixin.injection.throwables.InvalidInjectionException:
+    Critical injection failure: @Inject annotation on mymod$onJump could not find
+    any targets matching 'jumpFromGround()V' in net/minecraft/world/entity/LivingEntity.</code></pre>
+
+<p>Read that chain from bottom to top. <code>InvalidInjectionException</code> tells you <em>what</em> failed to match (the method signature or <code>@At</code> target), and <code>MixinApplyError</code> names both the mixin config file (<code>mymod.mixins.json</code>) and the mixin class (<code>LivingEntityMixin</code>). On Fabric, crash reports also print <code>Mixin transformation of &lt;class&gt; failed</code> higher up in the trace. Once you have the config file name, searching your <code>mods/</code> jars—or matching the mod ID prefix—pins down the responsible mod in seconds.</p>
+
+<aside class="note">
+<p>When a mixin succeeds at launch but throws a runtime error later, you will see synthetic handler frames in the stack trace (such as <code>handler$...$mymod$onJump</code>) interleaved inside the vanilla method's class. That tells you the crash happened inside code injected by that mod rather than in vanilla itself.</p>
+</aside>
+
+<h2>Access wideners and access transformers</h2>
+
+<p>Sometimes a mod does not need to change vanilla logic at all—it only needs to read a <code>private</code> field, call a <code>protected</code> helper, or subclass a <code>final</code> class. Writing a full mixin just to bypass Java's visibility keywords is heavier than necessary, so each loader provides a simpler bytecode tweak that only modifies access flags:</p>
+
+<ul>
+<li><strong>Fabric: Access Wideners</strong> (and their newer evolution, <strong>Class Tweakers</strong>). Declared in a text file such as <code>mymod.accesswidener</code> (or <code>mymod.classtweaker</code> in 26.1+ toolchains) referenced in <code>fabric.mod.json</code> under the <code>"accessWidener"</code> key. Lines use keywords like <code>accessible</code> (widens visibility to public), <code>extendable</code> (removes <code>final</code> from a class or method and makes it at least protected), and <code>mutable</code> (removes <code>final</code> from a field).</li>
+<li><strong>NeoForge: Access Transformers (ATs).</strong> Declared in <code>META-INF/accesstransformer.cfg</code> and listed in <code>META-INF/neoforge.mods.toml</code> under <code>[[accessTransformers]]</code>. Lines specify modifiers like <code>public</code> or <code>public-f</code> (public and non-final) followed by the class name and field or method descriptor.</li>
+</ul>
+
+<p>Both run during class loading before or alongside Mixin. They rarely crash on their own unless a mod targets a class, field, or method that no longer exists in your Minecraft version.</p>
+
+<h2>Mappings, obfuscation, and reading old crash reports</h2>
+
+<p>Up through Minecraft 1.21.11, Mojang ran its compiled Java Edition jars through <strong>ProGuard</strong>, a tool that strips original class, method, and field names and replaces them with short, meaningless symbols like <code>a</code>, <code>b</code>, and <code>ab</code>. Because those symbols shift completely from one Minecraft release to the next, modders built translation tables called <strong>mappings</strong> that assign stable, readable names to the obfuscated symbols.</p>
+
+<p>Here is how the major naming schemes relate to one another and where you will actually see them:</p>
+
+<table>
+<thead><tr><th>Scheme</th><th>Example shape</th><th>Where you encounter it</th></tr></thead>
+<tbody>
+<tr><td>Obfuscated (ProGuard / "Notch")</td><td><code>net.minecraft.a</code>, <code>b()</code></td><td>Raw vanilla server/client jars up through 1.21.11; rare in modern modded logs.</td></tr>
+<tr><td>Official Mojang mappings</td><td><code>net.minecraft.world.entity.Entity</code>, <code>getBlockState()</code></td><td>Published by Mojang in ProGuard format since September 4, 2019 (snapshot 19w36a). Used by NeoForge 1.21.1 in dev and runtime crash reports, and shipped natively in Minecraft 26.1+ (including 26.3).</td></tr>
+<tr><td>Fabric Intermediary</td><td><code>net.minecraft.class_310</code>, <code>method_1574</code>, <code>field_1234</code></td><td>Fabric's stable numeric middle layer for obfuscated versions (up through 1.21.11). This is what appears in older Fabric production crash reports.</td></tr>
+<tr><td>Yarn</td><td><code>net.minecraft.client.MinecraftClient</code></td><td>Fabric's community-named mappings used during development on 1.21.11 and earlier. Discontinued for 26.1+.</td></tr>
+<tr><td>Forge SRG (Searge)</td><td><code>m_6150_()</code>, <code>f_41372_</code></td><td>Legacy Forge's stable numeric middle layer. Common in older Forge crash reports (1.20.1 and earlier) and historical tutorials.</td></tr>
+</tbody>
+</table>
+
+<p>Notice the sharp difference between your two setups:</p>
+
+<ul>
+<li><strong>Fabulously Optimized on 26.3 (Fabric):</strong> Minecraft 26.1 was the first unobfuscated Java Edition release, shipping with real class, method, and parameter names directly in the jar. Stack traces in 26.3 use Mojang names automatically with no remapping layer needed.</li>
+<li><strong>Create on 1.21.1 (NeoForge):</strong> Although the underlying 1.21.1 vanilla jar is still obfuscated, NeoForge switched its toolchain and runtime environment to official Mojang mappings starting with Minecraft 1.20.2. In practice, a NeoForge 1.21.1 production crash report prints Mojang names (such as <code>TRANSFORMER/minecraft@1.21.1/net.minecraft.world.entity.Entity</code>) rather than SRG or ProGuard names. You will mainly run into SRG or Intermediary symbols when reading older issue trackers, Forge 1.20.1 logs, or Fabric 1.21.11-and-earlier logs.</li>
+</ul>
+
+<p>When you do run into an older crash report full of <code>class_310</code>, <code>method_1574</code>, or <code>m_6150_</code>, you have two quick ways to decode it:</p>
+
+<ul>
+<li><strong>Look up individual names with Linkie</strong> (<code>linkie.shedaniel.dev</code>), a web mapping viewer that searches across Yarn, Intermediary, Mojang, and SRG names for a chosen Minecraft version.</li>
+<li><strong>Translate a whole stack trace automatically</strong> with <strong>StackDeobfuscator</strong> (available as a web tool at <code>stackdeobf.net</code> and as a Fabric mod). Paste the crash report, pick the Minecraft version, and it swaps every <code>class_</code>/<code>method_</code> symbol back to a readable name.</li>
+</ul>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>A crash report mentions <code>InvalidInjectionException</code> targeting a method inside <code>ServerPlayer</code>, and the mod author says "it worked on 26.2." What most likely changed between 26.2 and 26.3, and why didn't the mod fail with an ordinary Java <code>NoSuchMethodError</code>?</li>
+<li>Two mods both need to alter the arguments passed to a vanilla method call inside <code>LevelRenderer</code>. One uses <code>@Redirect</code> and the other uses <code>@WrapOperation</code>. What happens when both are loaded together, and why?</li>
+<li>Why can a mixin class cast <code>this</code> to <code>LivingEntity</code> via <code>(LivingEntity) (Object) this</code> even though the mixin class does not extend <code>LivingEntity</code> in Java source code?</li>
+<li>You open a crash report on GitHub and see frames like <code>net.minecraft.class_310.method_1574</code>. What loader and approximate era of Minecraft is that report from, and why won't you see those names in a Fabric 26.3 crash report or a NeoForge 1.21.1 crash report?</li>
+<li>Why do both Fabric and NeoForge offer access wideners / access transformers instead of telling modders to write a Mixin every time they need a private field?</li>
+</ol>
+
+<h2>Exercises</h2>
+<ol class="exercises">
+<li><p>Pick a performance or library mod jar from your Fabulously Optimized 26.3 instance's <code>mods/</code> folder and inspect its contents with <code>unzip -l path/to/mod.jar</code> (Windows: <code>tar -tf path\to\mod.jar</code>). Find its mixin JSON file, print it with <code>unzip -p path/to/mod.jar &lt;mixins.json&gt;</code> (Windows: <code>tar -xOf path\to\mod.jar &lt;mixins.json&gt;</code>), and list whether it separates <code>mixins</code> and <code>client</code> entries. Then pick one mixin class listed there and run <code>javap -v</code> on its extracted <code>.class</code> file (or open the mod's GitHub repository) to identify its <code>@Mixin</code> target class and at least one injection annotation.</p></li>
+<li><p>Search a public mod issue tracker (such as GitHub issues for a Fabric mod targeting 1.21.1 or older) for a crash report containing <code>class_</code> and <code>method_</code> frames. Use Linkie or StackDeobfuscator to translate three of those frames into Mojang names and confirm what part of the game was running when it crashed.</p></li>
+</ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://github.com/SpongePowered/Mixin/wiki">SpongePowered Mixin Wiki</a> (SpongePowered). The primary reference for mixin lifecycle, annotations, injector selectors, and <code>@At</code> targets.</li>
+<li><a href="https://github.com/LlamaLad7/MixinExtras">MixinExtras</a> (LlamaLad7). Documentation and examples for <code>@WrapOperation</code> and other composable injectors used across Fabric and NeoForge mods.</li>
+<li><a href="https://docs.fabricmc.net/1.21.11/develop/porting/mappings/">Migrating Mappings</a> (Fabric Documentation). How mods moved from Yarn to Mojang's names ahead of the unobfuscated 26.1 release.</li>
+<li><a href="https://linkie.shedaniel.dev/">Linkie</a> (shedaniel). Fast browser lookup for translating between Mojang, Yarn, Intermediary, and SRG names across Minecraft versions.</li>
+<li><a href="https://stackdeobf.net/">StackDeobfuscator Web</a> (also a <a href="https://modrinth.com/mod/stackdeobf">Fabric mod</a>). Automated stack-trace deobfuscation for pre-26.1 Fabric crash reports containing Intermediary symbols.</li>
+</ul>
+<p class="search-terms">Search terms: <span>SpongePowered Mixin injection points</span>, <span>MixinApplyError InvalidInjectionException</span>, <span>Fabric classTweaker accessWidener</span>, <span>NeoForge accesstransformer.cfg</span>, <span>ProGuard mappings 19w36a</span></p>
+
+</main>
+</body>
+</html>

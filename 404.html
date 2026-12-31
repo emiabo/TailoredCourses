@@ -7,11 +7,10 @@
 <link rel="icon" href="/TailoredCourses/icons/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/TailoredCourses/reader/reader.css">
 <script>
-  // Preserve bookmarks from the original course directory.
-  const oldPath = "/TailoredCourses/Inside%20Minecraft%20Java%20Edition/";
-  if (location.pathname.startsWith(oldPath)) {
-    location.replace(location.pathname.replace(oldPath, "/TailoredCourses/inside-minecraft-java-edition/") + location.search + location.hash);
-  }
+  // Preserve bookmarks from when courses sat at the site root, one of them under a longer name.
+  const path = location.pathname.replace("/Inside%20Minecraft%20Java%20Edition", "/inside-minecraft-java-edition");
+  const moved = path.replace(/^\/TailoredCourses\/(?=(inside-minecraft-java-edition|where-quantum-speedups-come-from|how-3d-scenes-become-images)(\/|$))/, "$&courses/");
+  if (moved !== path) location.replace(moved + location.search + location.hash);
 </script>
 <style>
   body { max-width: 40rem; margin: 0 auto; padding: clamp(2rem, 10vh, 6rem) 1.5rem; }

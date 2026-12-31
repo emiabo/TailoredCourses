@@ -5,7 +5,7 @@
 """Render each icons/app.svg into the PNG sizes that manifests and iOS expect.
 
     uv run tools/icons.py                      # the landing page and every course
-    uv run tools/icons.py home-espresso        # one folder
+    uv run tools/icons.py home-espresso        # one course
 
 Draw app.svg as a full square with the emblem inside the middle 80%, so Android
 can crop it to a circle or rounded square without clipping.
@@ -16,9 +16,10 @@ from pathlib import Path
 import resvg_py
 
 ROOT = Path(__file__).resolve().parent.parent
+COURSES = ROOT / "courses"
 SIZES = {"icon-512.png": 512, "icon-192.png": 192, "apple-touch-icon.png": 180}
 
-folders = [ROOT / name for name in sys.argv[1:]] or sorted(p.parent.parent for p in ROOT.glob("*/icons/app.svg")) + [ROOT]
+folders = [COURSES / name for name in sys.argv[1:]] or sorted(p.parent.parent for p in COURSES.glob("*/icons/app.svg")) + [ROOT]
 for folder in folders:
     source = folder / "icons" / "app.svg"
     if not source.exists():

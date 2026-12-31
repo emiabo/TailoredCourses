@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en" data-course="where-quantum-speedups-come-from">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why “trying every answer at once” is wrong · Where Quantum Speedups Come From</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../../reader/reader.css">
+<link rel="stylesheet" href="course.css">
+<script src="../../reader/reader.js"></script>
+<script src="course-map.js" defer></script>
+<script src="../../reader/course.js" defer></script>
+</head>
+<body data-module="not-parallelism">
+<nav class="course-map" aria-label="Course progress"></nav>
+<main class="module">
+<h1><span class="num">9</span> Why “trying every answer at once” is wrong</h1>
+
+<p>The usual popular explanation says a quantum computer is fast because it tries every possible answer at the same time. Part of that is true, but the conclusion doesn’t follow from it. Seeing exactly where the explanation breaks down shows what quantum algorithms actually do, and every algorithm in Part 3 follows the four-step recipe this module ends with.</p>
+
+<h2>Measurement returns one sample</h2>
+
+<p>Start with the true part. Apply H to each of n qubits that start in |0…0⟩ and every n-bit string ends up with the same amplitude, 1/√(2ⁿ). For three qubits:</p>
+
+<math display="block">
+  <mrow>
+    <mfrac><mn>1</mn><msqrt><mn>8</mn></msqrt></mfrac>
+    <mo>(</mo>
+    <mrow><mo stretchy="false">|</mo><mn>000</mn><mo stretchy="false">⟩</mo></mrow><mo>+</mo>
+    <mrow><mo stretchy="false">|</mo><mn>001</mn><mo stretchy="false">⟩</mo></mrow><mo>+</mo>
+    <mrow><mo stretchy="false">|</mo><mn>010</mn><mo stretchy="false">⟩</mo></mrow><mo>+</mo>
+    <mo>⋯</mo><mo>+</mo>
+    <mrow><mo stretchy="false">|</mo><mn>111</mn><mo stretchy="false">⟩</mo></mrow>
+    <mo>)</mo>
+  </mrow>
+</math>
+
+<p>Each amplitude is 1/√8 ≈ 0.354, so each of the eight outcomes has probability 1/8. With 300 qubits the state has 2³⁰⁰ ≈ 2 × 10⁹⁰ amplitudes, which is more than the estimated number of atoms in the observable universe. Writing the state down really does take 2ⁿ numbers. That’s why simulating a quantum circuit on an ordinary computer gets expensive so quickly, and it’s the grain of truth in “every answer at once.”</p>
+
+<p>The catch is that you can’t read those numbers. Measuring the n qubits gives you one n-bit string, picked at random with probability equal to its amplitude squared. After that the qubits are simply in that basis state, and every other amplitude is gone. To measure again you have to prepare the state again from scratch.</p>
+
+<p>In software terms, the state is an object with 2ⁿ private fields and one public method, <code>sample()</code>. The method returns one key, chosen with probability proportional to the square of its hidden value, and then replaces the object with one that holds only that key. You can rebuild the object and sample again, but finding out what a single amplitude is takes many runs. Estimating a probability to within ±ε takes on the order of 1/ε² samples, as with any poll or A/B test.</p>
+
+<p>There is also a hard limit, called Holevo’s theorem (Alexander Holevo, 1973). n qubits can deliver at most n bits of classical information to whoever measures them, no matter how they were prepared. So the 2ⁿ amplitudes describe the state, but you can’t use them as memory that you read back.</p>
+
+<h2>Parallelism without interference gets you nothing</h2>
+
+<p>Module 4 showed how to compute any function f reversibly by writing its output into a spare bit:</p>
+
+<math display="block">
+  <mrow>
+    <msub><mi>U</mi><mi>f</mi></msub>
+    <mrow><mo stretchy="false">|</mo><mi>x</mi><mo stretchy="false">⟩</mo></mrow>
+    <mrow><mo stretchy="false">|</mo><mi>y</mi><mo stretchy="false">⟩</mo></mrow>
+    <mo>=</mo>
+    <mrow><mo stretchy="false">|</mo><mi>x</mi><mo stretchy="false">⟩</mo></mrow>
+    <mrow><mo stretchy="false">|</mo><mi>y</mi><mo>⊕</mo><mi>f</mi><mo stretchy="false">(</mo><mi>x</mi><mo stretchy="false">)</mo><mo stretchy="false">⟩</mo></mrow>
+  </mrow>
+</math>
+
+<p>Here ⊕ is XOR. Starting with the spare bit at 0, it ends up holding f(x). A quantum circuit for U<sub>f</sub> works on every basis state, and matrices act on a sum one term at a time (Module 3). So if you feed it the equal superposition, it acts on all eight inputs in a single run:</p>
+
+<math display="block">
+  <mrow>
+    <mfrac><mn>1</mn><msqrt><mn>8</mn></msqrt></mfrac>
+    <munder><mo>∑</mo><mi>x</mi></munder>
+    <mrow><mo stretchy="false">|</mo><mi>x</mi><mo stretchy="false">⟩</mo></mrow>
+    <mrow><mo stretchy="false">|</mo><mn>0</mn><mo stretchy="false">⟩</mo></mrow>
+    <mspace width="0.6em"></mspace><mo>→</mo><mspace width="0.6em"></mspace>
+    <mfrac><mn>1</mn><msqrt><mn>8</mn></msqrt></mfrac>
+    <munder><mo>∑</mo><mi>x</mi></munder>
+    <mrow><mo stretchy="false">|</mo><mi>x</mi><mo stretchy="false">⟩</mo></mrow>
+    <mrow><mo stretchy="false">|</mo><mi>f</mi><mo stretchy="false">(</mo><mi>x</mi><mo stretchy="false">)</mo><mo stretchy="false">⟩</mo></mrow>
+  </mrow>
+</math>
+
+<p>The ∑ means “add up one term for every x.” After one pass through the circuit, every row of f’s truth table is present in the state. The literature calls this <strong>quantum parallelism</strong>. Here it is in Qiskit, with f(x) = 1 for the single input x = 101 and 0 for every other input. Qubits 0–2 hold x and qubit 3 receives f(x). The multi-controlled X gate, <code>mcx</code>, is a Toffoli gate with any number of controls: it flips the target only when all the controls are 1. The X gates on qubit 1 before and after it make the gate fire on 101 instead of 111.</p>
+
+<pre><code>from qiskit import QuantumCircuit
+from qiskit.primitives import StatevectorSampler
+
+# Inputs on qubits 0-2, f(x) written into qubit 3.
+# f(x) = 1 only for x = 101 (qubit 2 = 1, qubit 1 = 0, qubit 0 = 1).
+qc = QuantumCircuit(4)
+qc.h([0, 1, 2])          # superpose: all 8 inputs
+qc.x(1)                  # compute: flip qubit 3 when x = 101
+qc.mcx([0, 1, 2], 3)
+qc.x(1)
+qc.measure_all()         # measure all four qubits
+
+print(qc.draw("text"))
+result = StatevectorSampler().run([qc], shots=800).result()
+counts = result[0].data.meas.get_counts()
+for bits, n in sorted(counts.items()):
+    print(bits, n)</code></pre>
+
+<pre><code>        ┌───┐                ░ ┌─┐
+   q_0: ┤ H ├───────■────────░─┤M├─────────
+        ├───┤┌───┐  │  ┌───┐ ░ └╥┘┌─┐
+   q_1: ┤ H ├┤ X ├──■──┤ X ├─░──╫─┤M├──────
+        ├───┤└───┘  │  └───┘ ░  ║ └╥┘┌─┐
+   q_2: ┤ H ├───────■────────░──╫──╫─┤M├───
+        └───┘     ┌─┴─┐      ░  ║  ║ └╥┘┌─┐
+   q_3: ──────────┤ X ├──────░──╫──╫──╫─┤M├
+                  └───┘      ░  ║  ║  ║ └╥┘
+meas: 4/════════════════════════╩══╩══╩══╩═
+                                0  1  2  3
+0000 97
+0001 92
+0010 117
+0011 103
+0100 90
+0110 97
+0111 103
+1101 101</code></pre>
+
+<p>Each output string reads q3 q2 q1 q0, so the leftmost bit is f(x) and the other three are x. Your counts will be slightly different on every run. Every input turns up about 100 times out of 800. 101 is the only one that comes with f = 1, which is why <code>0101</code> never appears and <code>1101</code> does.</p>
+
+<p>Now say the goal was to <em>find</em> the input where f(x) = 1. The measurement found it in 101 of 800 shots, about 1 in 8. You’d get exactly the same odds by picking a random x and evaluating f on an ordinary computer. The state held all eight answers, but one sample from it is just a random guess. With n input bits the odds are 1 in 2ⁿ, and that’s no better than classical guessing at any size.</p>
+
+<h3>What makes it different: interference</h3>
+
+<p>Module 6 showed the missing ingredient on one qubit. Applying H twice returns |0⟩, because the two paths that lead to |1⟩ carry amplitudes +1/2 and −1/2 and cancel. The same happens with any number of qubits. Apply H to all three, then apply H to all three again:</p>
+
+<pre><code>from qiskit import QuantumCircuit
+from qiskit.quantum_info import Statevector
+
+def show(qc):
+    probs = Statevector(qc).probabilities_dict()
+    print({str(bits): round(float(p), 3) for bits, p in probs.items() if p &gt; 1e-9})
+
+qc = QuantumCircuit(3)
+qc.h([0, 1, 2])
+show(qc)
+qc.h([0, 1, 2])
+show(qc)</code></pre>
+
+<pre><code>{'000': 0.125, '001': 0.125, '010': 0.125, '011': 0.125, '100': 0.125, '101': 0.125, '110': 0.125, '111': 0.125}
+{'000': 1.0}</code></pre>
+
+<p>After the first layer, every outcome is equally likely. After the second, the state is back to |000⟩ with certainty. Each of the eight basis states sends a path to every output. The eight paths into |000⟩ all carry +1/8, so they add up to 1. For every other output, half the paths carry +1/8 and half carry −1/8, so they add up to 0. Module 10 gives the rule for which signs appear.</p>
+
+<p>Ordinary probability can’t do this. A randomized classical program that flips three coins is also described by eight numbers, one probability for each outcome. With 300 coins that list is just as astronomically long as the quantum one. But probabilities are never negative, so a second way of reaching an outcome can only make it more likely. Amplitudes can be negative, and opposite signs cancel. That cancellation, and not the size of the state, is what a quantum computer has that a randomized classical one doesn’t.</p>
+
+<p>That turns the design problem around. A quantum algorithm doesn’t check every answer and then pick the right one. It’s arranged so that the paths leading to wrong answers cancel and the paths leading to the right answer add up. Nobody knows the answer in advance, so the cancellation has to come from structure in the problem. That’s why the known speedups are for questions about a global property of f, such as “is f constant?” or “what is f’s period?”. Questions like “list every value of f” get no speedup.</p>
+
+<h2>The recipe</h2>
+
+<p>Every algorithm in the rest of the course has the same four steps:</p>
+
+<ol>
+<li><p><strong>Superpose.</strong> Put the input register into a superposition, usually by applying H to every qubit, so that all 2ⁿ inputs carry the same amplitude.</p></li>
+<li><p><strong>Compute.</strong> Run f once, or a small number of times, as a reversible circuit. Many algorithms make f’s output land in the <em>sign</em> of each input’s amplitude instead of in a spare qubit. Module 10 shows how that trick, called phase kickback, works.</p></li>
+<li><p><strong>Interfere.</strong> Apply a transformation that mixes the amplitudes so that the ones carrying the answer add up and the rest cancel. This step depends on the problem, and it’s where an algorithm designer’s cleverness goes.</p></li>
+<li><p><strong>Measure.</strong> Take one sample. Because of step 3, the sample is likely to be informative. If the algorithm only succeeds with some probability, repeat it a few times, and check the answer on an ordinary computer when you can.</p></li>
+</ol>
+
+<table>
+<thead><tr><th>Algorithm</th><th>Superpose</th><th>Compute</th><th>Interfere</th><th>Measurement gives</th></tr></thead>
+<tbody>
+<tr><td>Deutsch–Jozsa (Module 10)</td><td>H on every input qubit</td><td>f into the signs, once</td><td>H on every input qubit again</td><td>All zeros exactly when f is constant</td></tr>
+<tr><td>Grover’s search (Module 11)</td><td>H on every qubit</td><td>Flip the sign of the marked item</td><td>Reflect amplitudes about their mean; repeat compute and interfere about √N times</td><td>The marked item, with high probability</td></tr>
+<tr><td>Period finding in Shor’s algorithm (Module 13)</td><td>H on every input qubit</td><td>f(x) = aˣ mod N, once</td><td>Quantum Fourier transform</td><td>A value that reveals the period of f</td></tr>
+</tbody>
+</table>
+
+<p>When you judge an algorithm, count what the recipe costs: how many times step 2 calls f, how many gates steps 2 and 3 use, and how many times the whole thing has to be repeated. Compare that with the best classical method for the same problem, counted the same way (Module 1). How much structure step 3 can exploit sets the size of the speedup. Hidden periodic structure leads to exponential speedups, and no structure at all leads to a square-root speedup at best. Module 14 comes back to this.</p>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>A colleague says: “A 50-qubit computer evaluates a function on all 2⁵⁰ inputs in one step, so it can find the minimum of any function on 50-bit inputs in one step.” Which part of that is true, and where does the argument fail?</li>
+<li>A classical program that flips 50 fair coins is also described by a list of 2⁵⁰ probabilities. What can a list of amplitudes do that this list can’t?</li>
+<li>In the <code>mcx</code> demonstration, suppose f(x) = 1 for exactly one input out of 2⁴⁰. About how many shots would you need, on average, before the marked input showed up? How does that compare with evaluating f on random inputs classically?</li>
+<li>Someone proposes this algorithm: apply H to every input qubit, compute f into a spare qubit, then measure everything. Which step of the recipe is missing? What will the measurement results look like?</li>
+<li>After the first layer of H gates, each of the three qubits gives 0 or 1 with equal probability if you measure it. Why does the second layer still return |000⟩ every time? What do you predict would happen if you measured the qubits between the two layers?</li>
+</ol>
+
+<h2>Exercises</h2>
+<ol class="exercises">
+<li><p>Run the <code>mcx</code> demonstration. Then change f so that it marks two inputs, 011 and 110, by adding a second X–<code>mcx</code>–X block. Before running, predict how many of 800 shots end with a 1 on qubit 3, and which strings will appear. Then try f(x) = x0 XOR x2, which takes two CNOTs into qubit 3 and no <code>mcx</code>, and check your prediction again.</p></li>
+<li><p><code>StatevectorSampler</code> only measures at the end of a circuit, but copying a qubit into a spare qubit with a CNOT has the same effect as looking at it. Start from the H–H circuit. Add three spare qubits, and between the two layers of H gates add <code>qc.cx(i, i + 3)</code> for i = 0, 1, 2. Then measure only qubits 0–2. You should see all eight outcomes about equally often, instead of <code>000</code> every time. Explain why recording which path each qubit took stops the paths from interfering.</p></li>
+<li><p>In the H–H circuit, leave out the second H on qubit 2 only. Predict the probabilities using the one-qubit facts from Module 6, then check them with <code>Statevector</code>.</p></li>
+</ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://www.smbc-comics.com/comic/the-talk-3">The Talk</a> (Saturday Morning Breakfast Cereal, by Zach Weinersmith with Scott Aaronson). A comic about this exact misconception, with the cancellation explanation.</li>
+<li><a href="https://www.scientificamerican.com/article/the-limits-of-quantum-computers/">The Limits of Quantum Computers</a> (Scott Aaronson, Scientific American, 2008). Explains for a general audience which problems quantum computers are and aren’t expected to speed up. The full article may be paywalled; a <a href="https://www.scottaaronson.com/writings/limitsqc-draft.pdf">draft PDF</a> is on the author’s site.</li>
+<li><a href="https://quantum.country/qcvc">Quantum computing for the very curious</a> (Andy Matuschak and Michael Nielsen). An essay with built-in spaced-repetition review that covers the circuit model from the start. It’s useful for reviewing Parts 1 and 2.</li>
+</ul>
+<p class="search-terms">Search terms: <span>quantum parallelism</span>, <span>Holevo bound</span>, <span>quantum interference algorithm design</span>, <span>deferred measurement principle</span></p>
+
+</main>
+</body>
+</html>

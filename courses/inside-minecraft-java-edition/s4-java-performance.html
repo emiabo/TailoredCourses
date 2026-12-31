@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en" data-course="inside-minecraft-java-edition">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Is Java why Minecraft was slow? · Inside Minecraft Java Edition</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../../reader/reader.css">
+<link rel="stylesheet" href="course.css">
+<script src="../../reader/reader.js"></script>
+<script src="course-map.js" defer></script>
+<script src="../../reader/course.js" defer></script>
+</head>
+<body data-module="java-performance">
+<nav class="course-map" aria-label="Course progress"></nav>
+<main class="module">
+<h1><span class="num">S4</span> Is Java why Minecraft was slow?</h1>
+
+<p>For years, the stock explanation for Minecraft's poor performance was "it's written in Java." The modules so far give you enough to test that claim: you know what the JVM and its garbage collector do (module 3), how the tick and the frame divide the work (module 6), and where a frame's time goes (module 11). This side module separates what the language costs from what the engine's design, the Java setups players ran, and the hardware of 2009–2012 cost. That separation is useful when you read a profile today, because it tells you which problems a mod can fix and which ones it can't.</p>
+
+<h2>What the game is actually waiting on</h2>
+
+<p>A program is <strong>CPU-bound</strong> when the processor is the slowest part, <strong>GPU-bound</strong> when the graphics card is, and <strong>I/O-bound</strong> when it is waiting on the disk or network. Minecraft is mostly CPU-bound, and usually on one thread at a time:</p>
+
+<ul>
+<li><strong>The server tick</strong> runs entities, block entities, redstone, and chunk ticking on a single <code>Server thread</code> (module 6). Extra cores don't speed it up.</li>
+<li><strong>Chunk meshing</strong> happens on the CPU. Players can change any block, so the world's geometry can't be prepared ahead of time the way a level in most 3D games is. Every change means rebuilding the mesh of its 16×16×16 section (side module S3).</li>
+<li><strong>Draw submission</strong> under OpenGL costs CPU time in the graphics driver for every draw call. At render distance 32 the game tracks tens of thousands of chunk sections.</li>
+</ul>
+
+<p>The simple look of the blocks is misleading. Games with far more detailed scenes are cheap to draw because their scenes are static, and lighting, visibility, and geometry are computed once when the level is built. Minecraft has to do all of that while you play, across every chunk you have loaded.</p>
+
+<p>The game becomes GPU-bound with shader packs, high resolutions, or the Fabulous graphics setting. It is rarely disk-bound on an SSD. Under all of these sits <strong>memory latency</strong>: the time the CPU waits for data that isn't in its cache. That is where the language does matter, as the next sections show.</p>
+
+<h2>Engine design caused most of the early slowness</h2>
+
+<p>Minecraft started as one person's prototype and became a product without being rebuilt. Its rendering and lighting kept prototype-era designs for years:</p>
+
+<table>
+<thead><tr><th>Area</th><th>Early design</th><th>When it changed</th></tr></thead>
+<tbody>
+<tr><td>Uploading geometry</td><td>OpenGL display lists</td><td>1.8 added vertex buffer objects (the "Use VBOs" option)</td></tr>
+<tr><td>Chunk meshing</td><td>On the main thread, competing with everything else in the frame</td><td>1.8 moved it to worker threads</td></tr>
+<tr><td>Shading</td><td>OpenGL's fixed-function pipeline</td><td>1.17 moved to the OpenGL 3.2 core profile with shaders</td></tr>
+<tr><td>Single-player</td><td>Game logic ran in the client</td><td>1.3 split it into an integrated server, which made single-player and multiplayer behave the same but added overhead</td></tr>
+</tbody>
+</table>
+
+<p>OptiFine, started around 2011, fixed many of these problems from the outside. Its successors show the same thing more clearly. Sodium (module 17a) runs on the same JVM as vanilla and often triples the frame rate, by changing how chunks are meshed, stored, and drawn. Starlight, a mod by Spottedleaf, rewrote the light engine and ran light updates many times faster than vanilla did before 1.20. When the same language can run several times faster after a redesign, the language wasn't what held it back.</p>
+
+<h2>The 1.8 allocation regression</h2>
+
+<p>The clearest case of Java being blamed for a design choice is the 1.8 update (2014). Mojang replaced the <code>int x, int y, int z</code> parameters used across the codebase with a single immutable <code>BlockPos</code> object. The code became easier to read, but every coordinate calculation now created a new object. Neighbor lookups, lighting, and meshing created millions of short-lived <code>BlockPos</code> objects per second.</p>
+
+<p>The OptiFine developer, sp614x, wrote a widely shared post about it, arguing that most of 1.8's allocation was unnecessary and was there for developer convenience. Each of those objects is garbage almost immediately, so the collector ran far more often, and module 3 covered what that costs. The fix was allocation discipline: Mojang later added <code>BlockPos.MutableBlockPos</code>, one object that is updated in place inside a loop. Any garbage-collected language needs the same discipline in its hot paths.</p>
+
+<h2>The Java setups players ran</h2>
+
+<p>Early players ran whatever Java the system had installed, often an old 32-bit Java 6. A 32-bit JVM on Windows could reserve only around 1.5 GB of heap, however much RAM the machine had. The collectors of that era could stop the game for hundreds of milliseconds during a full collection. Today's launchers ship a matching runtime, and G1 and generational ZGC pause for a few milliseconds or less.</p>
+
+<p>The hardware was weaker in ways that hurt this kind of game most: dual-core CPUs, mechanical hard drives that made chunk loading stutter, and integrated graphics with poor OpenGL drivers. Weak drivers outside NVIDIA lasted a long time. AMD didn't rewrite its Windows OpenGL driver until Adrenalin 22.7.1 in July 2022, and AMD's own release notes claimed up to 79% more Minecraft frame rate on an RX 6950 XT. For years, "Minecraft runs badly on AMD cards" was a driver problem.</p>
+
+<h2>What Java does cost</h2>
+
+<p>The real cost is memory layout, more than garbage collection. Java 25 can't store a small group of values, such as a block position, directly inside an array or another object. To see why that matters, start with what a Java object is.</p>
+
+<h3>Identity and value types</h3>
+
+<p>Every Java object has an <strong>identity</strong>. Two <code>BlockPos</code> objects that both hold (0, 64, 0) are still two different objects, and <code>==</code> tells them apart (module 2). Identity is what lets an object be shared by several references, changed in place, and locked with <code>synchronized</code>. To support it, the JVM gives every object its own place on the heap and a header: 12 bytes on a 64-bit JVM, or 8 bytes with Java 25's opt-in <code>-XX:+UseCompactObjectHeaders</code>. Code only ever holds references to it.</p>
+
+<p>A <strong>value type</strong> gives up identity. A value is defined entirely by its fields, the way an <code>int</code> is defined entirely by its number. Because there is no particular copy to preserve, the compiler and runtime may copy it whenever that's convenient. That lets them:</p>
+
+<ul>
+<li><strong>Store it inline.</strong> An array of 1,000 positions becomes one block of 12,000 bytes of coordinates. As objects, it is 1,000 references to 1,000 separately allocated 24-byte objects (header, three <code>int</code>s, padding).</li>
+<li><strong>Keep it off the heap.</strong> A temporary position can live in CPU registers or on the stack, so it never becomes garbage.</li>
+<li><strong>Pass it between methods as its fields.</strong> Escape analysis removes an allocation only when the JIT can prove the object never leaves the method. A value has no identity to leak, so the JIT can split it into fields across method calls too.</li>
+</ul>
+
+<p>Java's eight primitives already behave this way. What Java lacks is a way to define new ones. C and C++ structs, Rust structs, Swift structs and C# <code>struct</code>s are all value types.</p>
+
+<h3>Why layout beats instruction count</h3>
+
+<p>A modern CPU core can run several instructions per nanosecond, but a read from main memory that misses every cache takes around 100 nanoseconds. Caches move data in 64-byte lines, and the hardware prefetcher loads the next lines ahead of time when code walks memory in order. An inline array of positions fits five of them per line, and the prefetcher keeps up. An array of references makes the CPU jump to wherever each object happens to be, and after the collector has moved objects around there's no pattern to predict. This is <strong>pointer chasing</strong>, the memory-latency cost from the start of this module.</p>
+
+<p>The 1.8 regression above is a value-type problem. An immutable <code>BlockPos</code> is exactly what a value type is for. If Java had had them in 2014, Mojang's more readable version would have cost about the same as passing three <code>int</code>s, and <code>MutableBlockPos</code> wouldn't have been needed.</p>
+
+<h3>How vanilla and mods work around it</h3>
+
+<ul>
+<li><strong>Palette indexes.</strong> Block states in a chunk are stored as small integer indexes into a palette (module 7), not as an array of <code>BlockState</code> references.</li>
+<li><strong>Positions packed into a <code>long</code>.</strong> <code>BlockPos.asLong()</code> packs x, y and z into one 64-bit primitive, and <code>ChunkPos</code> has the same trick. Vanilla uses these as keys in lighting and chunk-loading queues and maps.</li>
+<li><strong>Primitive collections.</strong> Minecraft ships the fastutil library, whose maps and lists, such as <code>Long2ObjectOpenHashMap</code>, store primitives directly instead of boxing them (module 2).</li>
+<li><strong>Fewer, smaller objects.</strong> FerriteCore's memory savings come mostly from deduplicating and shrinking small objects that vanilla creates many identical copies of.</li>
+</ul>
+
+<h3>Project Valhalla</h3>
+
+<p>Project Valhalla is OpenJDK's long-running effort to add value types to Java. Its first piece, JEP 401, lets you declare a class without identity:</p>
+
+<pre><code>value record BlockPos(int x, int y, int z) {}</code></pre>
+
+<p>As of December 2026, JEP 401 is targeted at JDK 28 (March 2027) as a <strong>preview</strong>: you have to turn it on with <code>--enable-preview</code>, classes compiled that way only run on that exact JDK version, and the design can still change. With preview enabled, wrapper classes such as <code>Integer</code> become value classes too. Two limits matter for a game:</p>
+
+<ul>
+<li>The first implementation flattens a value into an array or field only if it fits in 64 bits, so it can be read and written in one atomic step. A three-<code>int</code> position is 96 bits. Fully flattening it waits on later Valhalla work, such as types that can't be <code>null</code>. Keeping temporaries in registers works without that.</li>
+<li>Minecraft 26.x runs on Java 25. The next long-term-support release is expected to be JDK 29 in September 2027, and Brian Goetz, Java's language architect, has called it optimistic to expect value classes out of preview by then. A shipping game is unlikely to depend on them for years.</li>
+</ul>
+
+<h2>Other engines and other languages</h2>
+
+<p>Unreal, Unity, Godot, and GameMaker are C++ underneath because they are general-purpose engines: one renderer, physics system, and memory manager that many games reuse, and that must not be the bottleneck for any of them. But much of the game code built on them runs under a garbage collector anyway. Unity games are written in C#, Godot supports C#, and Terraria and Stardew Valley shipped on C# frameworks. Developers working in those languages deal with garbage collection the way Mojang had to after 1.8: they avoid allocating in code that runs every frame. C# has had value types (<code>struct</code>) since its first version, which is what Unity's entity-component-system packages use to keep component data packed in arrays.</p>
+
+<p>Bedrock Edition shows what rewriting in C++ buys. It grew from Pocket Edition, which was written in C++ for phones, and it runs better than Java Edition on low-end hardware. It also behaves differently in many small ways, from movement and redstone to which settings it offers, and it has its own performance problems and bugs. Its modding is mostly data-driven add-ons, because a compiled C++ binary is far harder to patch than Java bytecode.</p>
+
+<p>Rust comes up often in this debate. Rust is an imperative language with mutable state, but it enforces one rule at compile time: a piece of data can have one writer or many readers at a time, never both. That rule prevents data races and use-after-free bugs. It also makes Minecraft's style of design awkward, because entities, levels, and block entities all hold references to each other and change each other's state during a tick. Rust game engines such as Bevy use the entity-component-system design from side module S2 partly because it fits that rule: data lives in tables by component type, and systems declare which tables they read and write. Memory safety and safe parallelism don't make code fast by themselves. The layout and the algorithm do.</p>
+
+<h2>What Java gave Minecraft</h2>
+
+<ul>
+<li><strong>A language Notch already knew.</strong> Before Minecraft he had worked on Wurm Online, written in Java, and entered the Java4k game contest. Minecraft Classic ran as a Java applet in a web browser in 2009.</li>
+<li><strong>One build for every desktop.</strong> The same jar ran on Windows, macOS, and Linux from the start (module 3), which mattered for one developer releasing updates every week.</li>
+<li><strong>Moddability.</strong> Java bytecode keeps class, method, and field structure, so it decompiles into something close to the original source. That made MCP, Forge, Fabric, and Mixin possible (module 13).</li>
+<li><strong>Contained, readable failures.</strong> A null reference or bad cast throws an exception with a stack trace. In C++ the same bug can silently corrupt memory and crash somewhere unrelated much later. Minecraft catches those exceptions and writes crash reports that name the entity or block entity that failed, which is the basis of modules 4 and 16. With hundreds of mods by unrelated authors in one process, that containment matters. The crashes that bypass it are the native <code>hs_err</code> ones, and those usually point at a driver.</li>
+</ul>
+
+<h2>Why the fixes still live in mods</h2>
+
+<p>For most of the 2010s, performance modding meant OptiFine. It was closed-source and did everything in one jar: rendering speedups, shader support, connected textures, zoom, and dozens of extra settings, released as Ultra, Standard, and Light editions for different hardware. Other mods couldn't read or patch its code, so they had to work around it, and every Minecraft update waited on one developer. Around 2020, the Fabric community replaced it with open, single-purpose mods: Sodium for rendering, Lithium for game logic, FerriteCore for memory use, and Iris for shaders. Each one updates, breaks, and can be removed on its own, which is also what makes the bisecting in module 16 possible.</p>
+
+<p>Mojang hasn't absorbed most of that work into vanilla, for several reasons that add up:</p>
+
+<ul>
+<li><strong>Mojang can't copy the code.</strong> Sodium moved from the LGPL to the PolyForm Shield license in April 2024, which forbids using it in a competing product. Lithium is LGPL-3.0, which would bring obligations into a closed-source game. FerriteCore is MIT-licensed, but a company of Microsoft's size generally doesn't take outside code without a contributor agreement, whatever the license. Copyright covers code, not ideas, so the route open to Mojang is to reimplement an idea.</li>
+<li><strong>Mojang does reimplement, up to "fast enough."</strong> The 1.20 light engine took two core ideas from Starlight: propagating light levels instead of individual updates, and dedicated logic for sky-lighting new chunks. Starlight's author wrote that vanilla was still about twice as slow as Starlight but fast enough, called the mod obsolete on the client, and stopped updating it.</li>
+<li><strong>Vanilla's behavior is the specification.</strong> Lithium works hard to match vanilla exactly, because technical players build farms and redstone around update order and edge cases. A change Mojang ships becomes the new behavior for every player, server, and data pack. A mod can also choose a hardware floor or break compatibility: for years, Fabric mods that used the Fabric Rendering API needed a separate compatibility mod, Indium, to work with Sodium. Vanilla has to keep running on the machines the last version supported, with every resource pack still working.</li>
+<li><strong>The renderer rewrite is happening, in stages.</strong> Module 11 covered it: Blaze3D's backend abstraction, the Vulkan backend in 26.2, order-independent transparency in 26.3. A shipping game replaces its renderer behind an abstraction layer, one working release at a time. That rewrite is also why Sodium and Iris need weeks after each drop, because the code they patch is the code Mojang is changing.</li>
+<li><strong>Features compete for the same team.</strong> Java Edition now ships several game drops a year. Mojang hasn't said publicly how it weighs performance work against them, so the only evidence is what ships.</li>
+</ul>
+
+<p>The impression that Mojang relies on modders is partly fair. Mojang benefits from the mods and has made them easier to write on purpose, with official mappings in 2019 and unobfuscated releases from 26.1 (module 13). But the mods are faster partly because they accept trade-offs vanilla can't: a narrower hardware range, behavior changes, compatibility breaks, and one version at a time. The pattern so far is that vanilla adopts an idea years after a mod proves it, and stops once it's fast enough for most players.</p>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>A friend says a Rust rewrite of Minecraft would fix lag on their server. Using the server-side costs from modules 6, 8, and 9, name two kinds of lag a faster language would reduce and one it wouldn't.</li>
+<li>Why did replacing <code>int x, y, z</code> with an immutable <code>BlockPos</code> increase garbage collection work, when each <code>BlockPos</code> holds the same three integers?</li>
+<li>Your frame rate stays the same when you shrink the game window to a quarter of its size, but rises when you lower render distance. Is the game CPU-bound or GPU-bound in that scene, and which stage from module 11 is the likely limit?</li>
+<li>Vanilla stores a chunk section's blocks as palette indexes instead of an array of <code>BlockState</code> references. What memory-layout cost from this module does that design avoid?</li>
+<li>The first Valhalla preview wouldn't flatten an array of a three-<code>int</code> <code>BlockPos</code> value class. Using one of vanilla's existing workarounds, how could a position value class be designed so that it would be, and what would it cost?</li>
+<li>Mojang adopted two of Starlight's ideas in 1.20 but left vanilla lighting about twice as slow as Starlight. Using this module, give two reasons a game developer might stop at "fast enough" when a faster design is already public.</li>
+<li>Bedrock Edition is written in C++. What would a mod like Sodium have to do differently to change Bedrock's renderer, and why does that explain the gap between the two editions' modding scenes?</li>
+</ol>
+
+<h2>Exercises</h2>
+<ol class="exercises">
+<li><p>In a test world on your Fabulously Optimized 26.3 instance, stand still with F3 open and note the FPS. Then resize the window to a small fraction of the screen and note it again. Next, restore the size and halve the render distance. Keep VSync off and the frame cap above your observed FPS. A gain at lower resolution suggests a GPU bottleneck. Reducing render distance affects both CPU and GPU work, so that comparison alone cannot isolate the cause. On Windows, compare with the GPU utilization graph in Task Manager's Performance tab.</p></li>
+<li><p>Record 30 seconds of allocation while flying quickly through new terrain. On macOS, run <code>/sparkc profiler start --alloc --timeout 30</code> and open the result in spark's viewer. On Windows, where spark's allocation mode isn't available, use JFR from module 15: <code>jcmd &lt;pid&gt; JFR.start settings=profile duration=30s filename=alloc.jfr</code>, wait 30 seconds, then run <code>jfr view allocation-by-site alloc.jfr</code> from the directory reported by <code>jcmd</code>. Find the methods that allocate the most. Check whether any of them create position or vector objects (<code>BlockPos</code>, <code>Vec3</code>), and compare the result with a 30-second allocation profile while standing still.</p></li>
+</ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://gist.github.com/radfast/6f966fc0577b3e1a980d">Memory Use and Performance in Minecraft 1.8</a> (GitHub gist). A copy of the OptiFine developer's post, with their argument about 1.8's allocation, in their own words.</li>
+<li><a href="https://madelinemiller.dev/blog/minecraft-block-lookup-cost/">The cost of a block lookup in Minecraft</a> (Madeline Miller). Follows one block lookup through vanilla's code and counts what it costs.</li>
+<li><a href="https://github.com/PaperMC/Starlight">Starlight</a> (PaperMC). The light-engine rewrite; its README and technical details file compare its timings with vanilla's.</li>
+<li><a href="https://gist.github.com/Spottedleaf/6cc1acdd03a9b7ac34699bf5e8f1b85c">The future of the Starlight mod</a> (Spottedleaf, GitHub gist). Its author's comparison of the 1.20 vanilla light engine with Starlight, and why the mod stopped.</li>
+<li><a href="https://openjdk.org/jeps/401">JEP 401: Value Classes and Objects (Preview)</a> (OpenJDK). Project Valhalla's first step: the specification for value classes, including what the first implementation does and doesn't flatten.</li>
+</ul>
+<p class="search-terms">Search terms: <span>Minecraft 1.8 BlockPos allocation</span>, <span>Java escape analysis scalar replacement</span>, <span>Java value classes heap flattening</span>, <span>JEP 519 compact object headers</span>, <span>data-oriented design cache misses</span>, <span>CPU bound vs GPU bound test</span>, <span>Rust borrow checker game development ECS</span>, <span>OptiFine alternatives Sodium Lithium FerriteCore</span></p>
+
+</main>
+</body>
+</html>

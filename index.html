@@ -8,9 +8,9 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="reader/reader.css">
-<link rel="stylesheet" href="inside-minecraft-java-edition/course.css">
-<link rel="stylesheet" href="where-quantum-speedups-come-from/course.css">
-<link rel="stylesheet" href="how-3d-scenes-become-images/course.css">
+<link rel="stylesheet" href="courses/inside-minecraft-java-edition/course.css">
+<link rel="stylesheet" href="courses/where-quantum-speedups-come-from/course.css">
+<link rel="stylesheet" href="courses/how-3d-scenes-become-images/course.css">
 <script src="reader/reader.js"></script>
 <style>
   body {
@@ -115,21 +115,21 @@
   <ul class="shelf">
     <li class="book" data-course="inside-minecraft-java-edition">
       <div class="cover">
-        <h2><a href="inside-minecraft-java-edition/index.html">Inside Minecraft Java Edition</a></h2>
+        <h2><a href="courses/inside-minecraft-java-edition/index.html">Inside Minecraft Java Edition</a></h2>
         <p>Trace a crash back to a mod, find out why a world lags, and follow the Java code behind both problems.</p>
         <div class="foot"><span class="emblem" aria-hidden="true"></span></div>
       </div>
     </li>
     <li class="book" data-course="where-quantum-speedups-come-from">
       <div class="cover">
-        <h2><a href="where-quantum-speedups-come-from/index.html">Where Quantum Speedups Come From</a></h2>
+        <h2><a href="courses/where-quantum-speedups-come-from/index.html">Where Quantum Speedups Come From</a></h2>
         <p>Learn the math behind quantum circuits from high school algebra up, and find out which problems a quantum computer can actually solve faster.</p>
         <div class="foot"><span class="emblem" aria-hidden="true"></span></div>
       </div>
     </li>
     <li class="book" data-course="how-3d-scenes-become-images">
       <div class="cover">
-        <h2><a href="how-3d-scenes-become-images/index.html">How 3D Scenes Become Images</a></h2>
+        <h2><a href="courses/how-3d-scenes-become-images/index.html">How 3D Scenes Become Images</a></h2>
         <p>Follow a photographed desk through modeling, materials and light to a finished Blender render, then work out what each graphics setting in a modern game costs and changes.</p>
         <div class="foot"><span class="emblem" aria-hidden="true"></span></div>
       </div>
@@ -171,14 +171,14 @@
     if (last) {
       foot.append(Object.assign(document.createElement("a"), {
         className: "continue",
-        href: slug + "/" + last.file,
+        href: "courses/" + slug + "/" + last.file,
         textContent: last.label + " →",
       }));
     }
 
     // Each course-map.js sets window.COURSE. In-order loading runs one at a time, and
     // its load event fires before the next script replaces the value.
-    const script = Object.assign(document.createElement("script"), { src: slug + "/course-map.js", async: false });
+    const script = Object.assign(document.createElement("script"), { src: "courses/" + slug + "/course-map.js", async: false });
     script.onload = () => {
       const course = window.COURSE;
       const isDone = (m) => stored(`tailored-course:${course.key}:${m.id}`) === "1";

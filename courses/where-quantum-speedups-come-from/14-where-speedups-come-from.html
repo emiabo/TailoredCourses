@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en" data-course="where-quantum-speedups-come-from">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where speedups come from · Where Quantum Speedups Come From</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../../reader/reader.css">
+<link rel="stylesheet" href="course.css">
+<script src="../../reader/reader.js"></script>
+<script src="course-map.js" defer></script>
+<script src="../../reader/course.js" defer></script>
+</head>
+<body data-module="where-speedups">
+<nav class="course-map" aria-label="Course progress"></nav>
+<main class="module">
+<h1><span class="num">14</span> Where speedups come from</h1>
+
+<p>Every algorithm in this course followed the same four steps, and each got a different size of advantage from them, from almost none to superpolynomial. This module explains what decides the size, which kinds of problems have known speedups and which almost certainly don’t, and how to read a claim of quantum advantage critically.</p>
+
+<h2>The recipe, revisited</h2>
+
+<p>Module 9 described the pattern that every quantum algorithm follows:</p>
+
+<ol>
+<li><strong>Superpose</strong>: put a register into a superposition of many inputs, usually with H gates.</li>
+<li><strong>Compute</strong>: run a reversible circuit for some function on that superposition (Module 4), writing the result into a spare register or into the phase of each input (phase kickback, Module 10).</li>
+<li><strong>Interfere</strong>: apply gates that add amplitudes together, so that the amplitudes for unhelpful outcomes cancel and the useful ones reinforce.</li>
+<li><strong>Measure</strong>: read out one sample.</li>
+</ol>
+
+<p>Steps 1 and 2 are cheap and work for any function a classical computer can calculate. They don’t create an advantage on their own: measuring right after step 2 gives one random input and its output, no better than picking an input at random and evaluating it classically (Module 9). <strong>The advantage comes from step 3.</strong> Step 3 only works if the problem has some structure that lets you choose gates which make the wrong answers cancel. That structure is a property of all the outputs together, such as “every output is the same,” “the outputs hide a string,” or “the outputs repeat with period <em>r</em>.” The more of that global structure a problem has, the bigger the speedup can be.</p>
+
+<p>The algorithms from Part 3, side by side:</p>
+
+<table>
+<thead><tr><th>Problem</th><th>Structure</th><th>Classical</th><th>Quantum</th><th>Gap</th></tr></thead>
+<tbody>
+<tr><td>Deutsch–Jozsa (Module 10)</td><td>All outputs equal, or exactly half 0 and half 1</td><td>2<sup><em>n</em>−1</sup> + 1 queries to be certain; a few random queries to be almost certain</td><td>1 query</td><td>Exponential against certainty, small against random guessing</td></tr>
+<tr><td>Bernstein–Vazirani (Module 10)</td><td>Each output is a parity check against a hidden <em>n</em>-bit string</td><td><em>n</em> queries</td><td>1 query</td><td>Polynomial (<em>n</em> to 1)</td></tr>
+<tr><td>Grover’s search (Module 11)</td><td>None: one marked item among <em>N</em></td><td>About <em>N</em> queries</td><td>About (π/4)√<em>N</em> queries</td><td>Quadratic, and proven optimal</td></tr>
+<tr><td>Period finding / Shor (Module 13)</td><td>Outputs repeat with an unknown period</td><td>Sub-exponential in <em>n</em> (number field sieve), not proven optimal</td><td>Polynomial in <em>n</em></td><td>Superpolynomial, assuming no faster classical method exists</td></tr>
+</tbody>
+</table>
+
+<p>Deutsch–Jozsa and Bernstein–Vazirani count <strong>queries</strong> to a black box, the measure from Module 1. Gaps in that model can be proved. For example, Simon’s problem, a close relative of period finding, has a proven exponential gap even against randomized classical algorithms, and it was the direct inspiration for Shor’s algorithm. The catch is that such proofs say nothing about a real problem where the “black box” is a piece of code that a classical algorithm could inspect. For factoring, the classical side of the comparison is the best algorithm anyone has found, not a proven limit.</p>
+
+<h2>Hidden structure: exponential speedups</h2>
+
+<p>The known superpolynomial speedups fall into a small number of families.</p>
+
+<h3>Periods and hidden symmetries</h3>
+
+<p>Shor’s algorithm generalizes to a class called <strong>hidden subgroup problems</strong>: a function is constant on regularly spaced groups of inputs, and the task is to find the spacing. Factoring, discrete logarithms (the basis of elliptic-curve cryptography) and a few number-theory problems such as solving Pell’s equation all fit. The QFT turns the hidden spacing into peaks every time. These problems matter mostly because public-key cryptography was built on them.</p>
+
+<h3>Simulating quantum systems</h3>
+
+<p>Describing <em>n</em> interacting quantum particles in general takes 2<sup><em>n</em></sup> amplitudes, so classical simulation of molecules and materials becomes very expensive as systems grow. Richard Feynman proposed quantum computers in the early 1980s for exactly this reason: a machine made of quantum parts can hold such a state directly. Chemistry and materials simulation is the application most researchers expect to matter first. The structure here is the physics itself, which is why it doesn’t need a clever mathematical trick. The size of the advantage depends heavily on the molecule, though. Classical approximation methods handle many molecules well, so a useful quantum result needs a system that is both hard for those methods and worth knowing about.</p>
+
+<p>Outside these families, many published “exponential” speedups come with conditions attached. The next two sections cover the most common ones.</p>
+
+<h2>Unstructured search: √N</h2>
+
+<p>When the problem offers no structure, as in Grover’s search, the best possible quantum algorithm takes about √<em>N</em> queries. A 1997 result by Bennett, Bernstein, Brassard and Vazirani proved that no quantum algorithm can do better. Searching through every possibility is therefore limited to a quadratic speedup: 2<sup><em>n</em></sup> candidates take about 2<sup><em>n</em>/2</sup> steps, which is still exponential in <em>n</em>.</p>
+
+<p>In practice, a quadratic speedup is smaller than it sounds:</p>
+
+<ul>
+<li><strong>Each step is slow.</strong> A Grover iteration has to run on an error-corrected machine (Side module S1). There each logical operation is built from many physical ones, so it takes far longer than a classical CPU instruction, which runs in under a nanosecond. In a 2021 analysis, Babbush and colleagues concluded that quadratic speedups won’t give a runtime advantage on early error-corrected machines unless error correction improves significantly. They also found that algorithms with a fourth-power speedup look much more practical.</li>
+<li><strong>It doesn’t parallelize well.</strong> Grover iterations must run one after another. Splitting a search across <em>k</em> quantum machines gives each a list of <em>N</em>/<em>k</em> items and a running time of √(<em>N</em>/<em>k</em>), so <em>k</em> machines only make it √<em>k</em> times faster. Splitting a search across <em>k</em> classical machines makes it <em>k</em> times faster.</li>
+</ul>
+
+<p>This is why the main quantum concern in cryptography is Shor’s algorithm, which breaks public-key schemes outright. Grover’s search only weakens symmetric ciphers and hash functions, by an amount that longer keys absorb.</p>
+
+<h2>No known speedup for NP-complete problems</h2>
+
+<p>Computer scientists sort problems into <strong>complexity classes</strong> by the resources needed to solve them. Four classes matter here. As in Module 1, “polynomial time” means the running time grows like some fixed power of the input size <em>n</em>.</p>
+
+<ul>
+<li><strong>P</strong>: problems a classical computer can solve in polynomial time. Sorting a list, finding shortest paths and checking whether a number is prime are all in P.</li>
+<li><strong>NP</strong>: problems where a proposed solution can be <em>checked</em> in polynomial time, even if finding one seems hard. Sudoku, scheduling with constraints, Boolean satisfiability (SAT) and factoring (multiply the proposed factors and compare) are all in NP.</li>
+<li><strong>NP-complete</strong>: the hardest problems in NP. A fast algorithm for any one of them would give fast algorithms for all of NP. SAT, graph coloring and the decision version of the traveling salesperson problem are examples. Many practical optimization problems in logistics, scheduling and chip layout contain NP-complete problems.</li>
+<li><strong>BQP</strong> (bounded-error quantum polynomial time): problems a quantum computer can solve in polynomial time, giving the right answer with probability at least 2/3 on each run. Repeating the run and taking a majority vote pushes the error as low as you like.</li>
+</ul>
+
+<p>Some relationships are known for certain. P is inside BQP, because a quantum computer can run any classical algorithm reversibly (Module 4). Factoring is in both NP and BQP, but nobody knows whether it is in P. Other relationships are only believed, though almost every researcher in the field holds them. NP-complete problems are believed to lie outside BQP. For those problems, the best known quantum approach is Grover-style search over the possible solutions, which halves the exponent without removing it. None of these beliefs is proven. They depend on open questions as basic as whether P equals NP.</p>
+
+<figure>
+<svg viewBox="0 0 340 200" role="img" aria-label="Diagram of believed relationships: NP and BQP overlap. P lies inside the overlap. Factoring sits in the overlap outside P. NP-complete problems sit in NP outside BQP. Quantum simulation sits in BQP outside NP." style="width: 100%; max-width: 30rem; height: auto; display: block; margin: 0 auto; font-family: var(--sans);">
+  <ellipse cx="125" cy="100" rx="112" ry="82" fill="color-mix(in srgb, var(--part-0) 14%, transparent)" stroke="var(--part-0)" stroke-width="1.5"/>
+  <ellipse cx="215" cy="100" rx="112" ry="82" fill="color-mix(in srgb, var(--part-2) 14%, transparent)" stroke="var(--part-2)" stroke-width="1.5"/>
+  <ellipse cx="170" cy="128" rx="34" ry="26" fill="var(--bg)" stroke="var(--text)" stroke-width="1.2"/>
+  <text x="48" y="72" font-size="14" font-weight="650" fill="var(--text)">NP</text>
+  <text x="268" y="72" font-size="14" font-weight="650" fill="var(--text)">BQP</text>
+  <text x="170" y="133" font-size="13" font-weight="650" text-anchor="middle" fill="var(--text)">P</text>
+  <text x="170" y="72" font-size="10" text-anchor="middle" fill="var(--text)">Factoring,</text>
+  <text x="170" y="85" font-size="10" text-anchor="middle" fill="var(--text)">discrete log</text>
+  <text x="62" y="100" font-size="10" text-anchor="middle" fill="var(--text)">NP-complete:</text>
+  <text x="62" y="113" font-size="10" text-anchor="middle" fill="var(--text)">SAT, scheduling</text>
+  <text x="280" y="100" font-size="10" text-anchor="middle" fill="var(--text)">Simulating</text>
+  <text x="280" y="113" font-size="10" text-anchor="middle" fill="var(--text)">quantum systems</text>
+</svg>
+<figcaption>The relationships most researchers believe hold. Only the placement of P inside NP and BQP, and of factoring inside both, is proven. In particular, nobody has proved that NP-complete problems lie outside P, let alone outside BQP. Quantum simulation is drawn outside NP because many of its questions have no known short certificate a classical computer could check.</figcaption>
+</figure>
+
+<p>Claims about quantum optimization, including quantum annealing and the quantum approximate optimization algorithm (QAOA), should be read with this in mind. They are <strong>heuristics</strong>: methods that often find good answers without guaranteeing the best one or a running time. Classical heuristics such as simulated annealing and commercial solvers do the same thing. Any advantage has to be shown by experiment against the best of those, on problem sizes that matter, and so far no such advantage has been clearly established.</p>
+
+<h2>The cost of loading input and reading results</h2>
+
+<p>The running times quoted for quantum algorithms often leave out getting data in and answers out. Both can wipe out a speedup.</p>
+
+<h3>Loading</h3>
+
+<p>No algorithm can be faster than reading its input. To work on a list of <em>N</em> classical numbers, a quantum computer first has to encode them into amplitudes or registers. In general that takes on the order of <em>N</em> operations. A quantum routine that runs in √<em>N</em> or log <em>N</em> steps once the data is loaded still costs <em>N</em> in total, which is no better than one classical pass over the data. Proposals for fast loading rely on <strong>quantum RAM</strong>, a hypothetical device that would load data in superposition. No such device exists at useful scale, and its own costs are debated.</p>
+
+<h3>Reading out</h3>
+
+<p><em>n</em> qubits hold 2<sup><em>n</em></sup> amplitudes, but a measurement returns only <em>n</em> bits. To learn the whole vector of amplitudes, you would have to rebuild the state and measure it a number of times that grows exponentially with <em>n</em>. Algorithms whose output is a quantum state are only useful if you need a few summary numbers from that state. The best-known example is the Harrow–Hassidim–Lloyd algorithm (HHL, 2008) for systems of linear equations. Scott Aaronson’s 2015 commentary “Read the fine print” lists its conditions. The matrix has to be sparse and well-conditioned, the input has to be loadable quickly, and you must only need a property of the solution, not the solution itself. If any condition fails, the exponential speedup can disappear.</p>
+
+<h3>Dequantization</h3>
+
+<p>Sometimes a quantum speedup disappears because a classical algorithm turns out to need less than people assumed. In 2018, Ewin Tang, then an undergraduate, gave a classical algorithm for the recommendation-system problem that a celebrated quantum algorithm had been thought to speed up exponentially. Tang gave the classical algorithm the same kind of sampling access to the data that the quantum one had assumed. With that access, the classical algorithm was only polynomially slower, and the exponential gap was gone. Since then, “dequantization” has removed several other claimed speedups in quantum machine learning. When a quantum algorithm gets special access to its data, compare it against a classical algorithm given the same access.</p>
+
+<h3>What a good problem looks like</h3>
+
+<p>The best candidates have a small input, a small output and a huge, highly structured computation in between. Factoring fits: the input is a 2,048-bit number, the output is two primes, and in between is a period that no known classical method can find quickly. Chemistry simulation can fit too: the input is a molecule’s description, and the output is a handful of energies.</p>
+
+<h2>A checklist for news claims</h2>
+
+<p>Use these questions on any announcement of quantum advantage.</p>
+
+<ol>
+<li><strong>What problem was solved, and does anyone need the answer?</strong> Some landmark experiments chose problems specifically because they are hard to simulate classically, not because they are useful. Google’s 2019 Sycamore experiment and its December 2024 experiment on the Willow chip both used random circuit sampling, which has no known practical use. That is a legitimate way to test hardware, but it is not a useful computation.</li>
+<li><strong>Compared with which classical method, and is it still the best?</strong> The 2019 claim estimated that a supercomputer would need 10,000 years. By 2021, a tensor-network method produced comparable samples in about 15 hours on a cluster of 512 GPUs. Classical methods often improve after a claim is published, so look for responses from classical-simulation researchers.</li>
+<li><strong>What kind of speedup is it, and is it proven?</strong> A constant factor (“13,000 times faster”) on one problem size says nothing about how the gap grows with size. A quadratic speedup may never win in practice (see above). Superpolynomial speedups are proven only for black-box problems, and only conjectured for real-world problems like factoring.</li>
+<li><strong>Is loading the input and reading the output included?</strong> If a quantum computer is said to process a large dataset quickly, ask how the data got in and what came out.</li>
+<li><strong>Physical or logical qubits, and what error rates?</strong> A qubit count says little about what a machine can do. Side module S1 explains why thousands of physical qubits may make only a few reliable logical ones.</li>
+<li><strong>Was the instance actually hard?</strong> Several demonstrations of “quantum factoring” simplified the circuit using knowledge of the answer. In 2013, Smolin, Smith and Vargo showed that this kind of shortcut can “factor” any product of two primes with just two qubits. Their point was that the honest measure of a Shor demonstration is the size of the period found, not the size of the number.</li>
+<li><strong>Can the output be checked?</strong> Factors can be verified by multiplying them. Samples from a random circuit can’t be checked classically at scale, which is part of why those claims stay contested. Google’s October 2025 “Quantum Echoes” experiment was presented as a <em>verifiable</em> advantage: it measured a physical quantity that another quantum computer, or eventually nature itself, could check. Critics questioned whether better classical methods could close the gap.</li>
+</ol>
+
+<h3>A worked example</h3>
+
+<p>Suppose a headline reads: “Quantum computer solves delivery-route problem 1,000 times faster than a supercomputer.” Going through the checklist:</p>
+
+<ul>
+<li>Route planning with many stops contains the traveling salesperson problem, which is NP-hard, so there is no reason to expect a superpolynomial speedup. The method is almost certainly a heuristic such as quantum annealing or QAOA.</li>
+<li>“1,000 times” is a constant factor on one instance. Ask how the gap changes as the number of stops grows.</li>
+<li>Ask what the supercomputer was running. A good classical route solver tuned for the problem is a fair comparison. Brute force, or a generic method chosen to lose, is not.</li>
+<li>Ask about solution quality. Heuristics trade speed for accuracy, so a faster answer that is 5% longer may not be a win.</li>
+<li>Ask how many qubits were used and how large the problem was. Current hardware handles problems small enough that classical solvers find exact answers in moments.</li>
+</ul>
+
+<p>None of that makes the experiment worthless. It may be good engineering or useful hardware testing. But the headline claims a general advantage, and the experiment as described can’t show one.</p>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>A quantum algorithm finds the smallest number in an unsorted list of <em>N</em> numbers using about √<em>N</em> queries. Is that consistent with what you know about Grover’s search? If the list is stored in an ordinary database, what does the whole computation cost once loading is counted?</li>
+<li>For each algorithm in the summary table, say whether its advantage is proven, and in which model of computation.</li>
+<li>Shor’s algorithm finds factors, and checking factors is easy, so factoring is in NP. Why doesn’t that suggest quantum computers can also solve Sudoku or SAT quickly?</li>
+<li>Someone proposes using a quantum computer to search a 1 TB log file for a string. Give two independent reasons from this module why it wouldn’t help.</li>
+<li>An announcement highlights “a 1,000-qubit processor.” Which questions from the checklist does that number leave unanswered, and what extra information would you want?</li>
+<li>Rank these by how plausible a large, lasting quantum advantage is, and explain the ranking: estimating the ground-state energy of a complex catalyst molecule, cracking a 256-bit symmetric key, training a large language model, and computing discrete logarithms on an elliptic curve.</li>
+</ol>
+
+<h2>Exercises</h2>
+<ol class="exercises">
+<li><p>Pick a quantum computing announcement from the last year: a company press release, a paper in a major journal, or a widely shared news story. Find at least one independent response, such as a researcher’s blog post or a follow-up paper. Answer each checklist question in a sentence or two, and write “not stated” where the announcement doesn’t say. Most announcements leave several questions unanswered.</p></li>
+<li><p>Write a short Python script that compares unstructured search on classical and quantum hardware. Classical time is <em>N</em> / (checks per second). Quantum time is (π/4)√<em>N</em> × (time per Grover iteration). Assume a classical core checks 10<sup>9</sup> candidates per second, and try Grover iteration times of 1 µs, 100 µs and 10 ms. These are assumptions, not measured figures. For each, find the <em>N</em> where the two times are equal and how long the search takes at that point. Then give the classical side a million cores and repeat. Watch how quickly the break-even point moves as iterations get slower or the classical side adds cores. With slow error-corrected iterations and a large cluster, the quantum machine only wins on searches lasting months or longer, which is the point of the Babbush et al. analysis.</p></li>
+</ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://www.nature.com/articles/nphys3272">Read the fine print</a> (Scott Aaronson, Nature Physics, 2015). Short and readable on the conditions behind quantum machine-learning speedups. A free version is on <a href="https://scottaaronson.com/papers/qml.pdf">his website</a>.</li>
+<li><a href="https://www.scientificamerican.com/article/the-limits-of-quantum-computers/">The Limits of Quantum Computers</a> (Scott Aaronson, Scientific American, 2008). A general-audience essay on why quantum computers are not expected to solve NP-complete problems quickly.</li>
+<li><a href="https://arxiv.org/abs/2011.04149">Focus beyond quadratic speedups for error-corrected quantum advantage</a> (Babbush et al., 2021). The runtime analysis behind the second exercise, with concrete error-correction assumptions.</li>
+<li><a href="https://quantumalgorithmzoo.org/">Quantum Algorithm Zoo</a> (Stephen Jordan). A catalog of known quantum algorithms, each with its type of speedup and references.</li>
+<li><a href="https://arxiv.org/abs/1907.09415">Quantum Computing: Lecture Notes</a> (Ronald de Wolf). A free textbook from a computer science point of view, covering this course’s algorithms rigorously, plus complexity, quantum machine learning and error correction. A natural next step after this course.</li>
+</ul>
+<p class="search-terms">Search terms: <span>BQP vs NP</span>, <span>quantum advantage random circuit sampling classical simulation</span>, <span>dequantization quantum machine learning</span>, <span>quantum RAM data loading problem</span>, <span>BBBV lower bound Grover optimal</span></p>
+
+</main>
+</body>
+</html>

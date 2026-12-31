@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en" data-course="inside-minecraft-java-edition">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Design study: Sodium · Inside Minecraft Java Edition</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../../reader/reader.css">
+<link rel="stylesheet" href="course.css">
+<script src="../../reader/reader.js"></script>
+<script src="course-map.js" defer></script>
+<script src="../../reader/course.js" defer></script>
+</head>
+<body data-module="sodium">
+<nav class="course-map" aria-label="Course progress"></nav>
+<main class="module">
+<h1><span class="num">17a</span> Design study: Sodium</h1>
+
+<p>Sodium is the centerpiece rendering mod in Fabulously Optimized 15.0.0, and reading its structure shows how a performance mod replaces a core subsystem of Minecraft without rewriting the whole game. Understanding where Sodium ends and vanilla begins also tells you which mod crashes belong to Sodium and which merely surface inside its stack frames.</p>
+
+<h2>What Sodium replaces and what it leaves alone</h2>
+<p>As you saw in module 11, vanilla Minecraft spends most client frame time turning 16×16×16 chunk sections into triangle meshes, deciding which sections can be seen, uploading vertex buffers, and issuing draw calls to the GPU. Sodium replaces that <strong>chunk-rendering pipeline</strong>:</p>
+<ul>
+<li><strong>Replaced:</strong> chunk mesh compilation, terrain vertex format encoding, GPU buffer management and region-batched draw submission, chunk visibility/occlusion culling, translucent quad sorting, and the video settings screen.</li>
+<li><strong>Mostly left alone:</strong> server simulation, world generation, networking, entity AI, and chunk saving. (Separate CaffeineMC projects such as Lithium handle server-side simulation; Sodium is strictly a client rendering mod.)</li>
+</ul>
+
+<p>Because Sodium operates on the client render path, it does not directly change MSPT on a dedicated server. In single-player, higher frame rates leave more breathing room on the shared CPU, but entity and hopper lag remain server-thread problems (module 15).</p>
+
+<h2>Architecture</h2>
+<p>Sodium organizes chunk rendering around five cooperating pieces inside <code>net.caffeinemc.mods.sodium.client.render.chunk</code>:</p>
+
+<h3>Asynchronous chunk mesh building</h3>
+<p><code>RenderSectionManager</code> coordinates the lifecycle of every render section in view: it tracks which sections are dirty after a block update, decides which sections are visible, submits compilation jobs, and uploads finished geometry to the GPU on the render thread. The heavy meshing work runs off the main thread inside a worker pool managed by <code>ChunkBuilder</code> (its threads are named <code>Chunk Render Task Executor #1</code>, <code>#2</code>, and so on, and their frames show <code>ChunkBuilder$WorkerRunnable</code>).</p>
+
+<h3>Compact vertex formats</h3>
+<p>Vanilla's terrain vertex layout carries more bytes per vertex than block geometry actually needs, increasing both memory consumption and CPU-to-GPU upload bandwidth. Sodium's <code>CompactChunkVertex</code> (under <code>net.caffeinemc.mods.sodium.client.render.chunk.vertex.format.impl</code>) packs positions, texture coordinates, light coordinates, and vertex colors into a tightly encoded 20-byte stride in modern versions. Smaller vertices also fit more geometry into GPU caches.</p>
+
+<p>On the CPU side, Sodium avoids routing every vertex through vanilla's <code>VertexConsumer</code> interface for hot paths, defining its own <code>VertexBufferWriter</code> interface so writers can stream packed vertices into native memory buffers with less virtual dispatch and shuffling overhead.</p>
+
+<h3>Region-batched draws</h3>
+<p>Rather than issuing separate buffer binds and draw calls for every individual chunk section, <code>RenderRegionManager</code> (under <code>net.caffeinemc.mods.sodium.client.render.chunk.region</code>) groups nearby sections into <strong>render regions</strong> backed by shared GPU buffers. <code>DefaultChunkRenderer</code> and <code>ShaderChunkRenderer</code> then draw visible sections in batches, cutting driver overhead per frame. Because macOS caps OpenGL at 4.1 (and Apple has deprecated it), Sodium targets widely supported OpenGL features rather than assuming newer desktop extensions are always present.</p>
+
+<h3>Occlusion culling</h3>
+<p><code>OcclusionCuller</code> performs breadth-first graph traversal from the camera's section outward to discard chunk sections hidden behind solid terrain before issuing draw calls, implementing the same family of cave/visibility culling ideas discussed in side module S3.</p>
+
+<h3>Translucency sorting</h3>
+<p>Early versions of Sodium skipped complex translucent sorting for raw speed, which caused water, stained glass, and tinted blocks to occasionally render out of order. Starting with <strong>Sodium 0.6</strong> (for Minecraft 1.21+), Sodium added indexed quad-based translucency sorting based on contributor douira's Master's thesis. It combines heuristics with:</p>
+<ul>
+<li><strong>Topological visibility graph sorting</strong> for static geometry whose draw order stays valid regardless of camera position until blocks change.</li>
+<li><strong>Axis-aligned partition trees</strong> for dynamic camera-dependent sorting, updating draw order efficiently as the player moves.</li>
+<li><strong>Quad splitting</strong> to handle intersecting translucent geometry that cannot otherwise be ordered cleanly.</li>
+</ul>
+
+<h2>How Sodium hooks into the game</h2>
+<p>Sodium injects into vanilla classes using SpongePowered Mixin (module 13), replacing the paths inside Minecraft's <code>LevelRenderer</code> that schedule chunk builds, cull sections, and render terrain, while adding its own video options screen. Individual mixin packages can be toggled through <code>sodium-mixins.properties</code>, which mod developers use when diagnosing conflicts.</p>
+
+<p>Starting with <strong>Sodium 0.6</strong>, CaffeineMC restructured the repository into a multi-loader layout with official support for both <strong>Fabric</strong> and <strong>NeoForge</strong> in the same codebase—eliminating the need for separate community forks such as Embeddium or Rubidium on newer Minecraft versions.</p>
+
+<h2>Compatibility and crash signatures</h2>
+<p>Because Sodium replaces how terrain meshes are built and buffered, compatibility issues cluster around three areas:</p>
+<ul>
+<li><strong>Custom block/chunk renderers:</strong> mods that rely on vanilla internals or emit non-standard <code>VertexConsumer</code> wrappers can break or render incorrectly. On Fabric, Sodium 0.6+ includes built-in support for the <strong>Fabric Rendering API (FRAPI)</strong>, so mods written against FRAPI work without the older <em>Indium</em> compatibility mod.</li>
+<li><strong>Shader mods:</strong> <strong>Iris</strong> is built to integrate closely with Sodium's chunk pipeline (hooking into classes such as <code>ShaderChunkRenderer</code> and Sodium's video settings screen). A version mismatch between Sodium and Iris is one of the most frequent causes of startup Mixin errors or shader compilation failures on Fabulously Optimized.</li>
+<li><strong>Create / Flywheel:</strong> on NeoForge 1.21.1, Sodium 0.6+ and Flywheel 1.0+ run side by side, though adding Iris/shaders still requires a compatibility layer such as Colorwheel (covered in module 17b).</li>
+</ul>
+
+<p>When reading a crash report or profile containing Sodium frames, remember that Sodium owns the chunk loop—so an error inside a custom block model or baked quad often surfaces inside <code>ChunkBuilder$WorkerRunnable</code> even when another mod provided the broken model. Look deeper in the trace for the mod's block, model, or mixin frame before blaming Sodium itself.</p>
+
+<h2>Reading the repository</h2>
+<p>The <code>CaffeineMC/sodium</code> repository splits code across three Gradle subprojects:</p>
+
+<table>
+<thead><tr><th>Directory</th><th>Contents</th></tr></thead>
+<tbody>
+<tr><td><code>common/</code></td><td>Platform-agnostic rendering engine, chunk compilation, vertex formats, occlusion culling, translucency sorting, and shared config API (<code>net.caffeinemc.mods.sodium</code>).</td></tr>
+<tr><td><code>fabric/</code></td><td>Fabric entrypoints, Fabric-specific mixins, and FRAPI integration.</td></tr>
+<tr><td><code>neoforge/</code></td><td>NeoForge entrypoints, <code>neoforge.mods.toml</code>, and NeoForge-specific mixins and rendering hooks.</td></tr>
+</tbody>
+</table>
+
+<p>Within <code>common/src/main/java/net/caffeinemc/mods/sodium/</code>, two paths give you the fastest tour:</p>
+<ul>
+<li><code>client/render/chunk/</code> — <code>RenderSectionManager</code>, <code>ChunkBuilder</code>, <code>region/RenderRegionManager</code>, <code>vertex/format/impl/CompactChunkVertex</code>, <code>DefaultChunkRenderer</code>, and <code>ShaderChunkRenderer</code>.</li>
+<li><code>mixin/</code> — feature-grouped mixins (for example, under <code>mixin/features/render/world/</code> for sky, clouds, and world-renderer hooks) instead of one monolithic <code>LevelRendererMixin</code>.</li>
+</ul>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>A friend running a NeoForge 1.21.1 server installs Sodium on the server expecting MSPT to drop from 60 ms to 25 ms. Explain why that will not help, and name what Sodium actually changes.</li>
+<li>A player encounters a crash whose top frames show <code>ChunkBuilder$WorkerRunnable</code> inside <code>net.caffeinemc.mods.sodium.client.render.chunk</code> right after placing a decorative block from another mod. Why might the culprit be the decorative mod rather than Sodium, and what should you check in the stack trace?</li>
+<li>Why did Sodium 0.6 move away from naive distance sorting alone for translucent blocks, and why are static visibility-graph sorts cheaper at runtime than re-sorting every frame?</li>
+<li>Why does Sodium define <code>VertexBufferWriter</code> alongside vanilla's <code>VertexConsumer</code>, and what class of mod compatibility bug can that design expose?</li>
+<li>You update Sodium in Fabulously Optimized while leaving Iris at an older release, and the game crashes during startup with a Mixin failure targeting <code>ShaderChunkRenderer</code>. What architectural fact explains why Iris broke even though vanilla Minecraft did not change?</li>
+</ol>
+
+<h2>Exercises</h2>
+<ol class="exercises">
+<li><p>Clone <code>https://github.com/CaffeineMC/sodium</code> locally and open it in your editor (you do not need to build it). Locate <code>common/</code>, <code>fabric/</code>, and <code>neoforge/</code>. Inside <code>common/src/main/java/net/caffeinemc/mods/sodium/</code>, find <code>RenderSectionManager.java</code>, <code>CompactChunkVertex.java</code>, <code>RenderRegionManager.java</code>, and <code>OcclusionCuller.java</code>, plus the <code>mixin/</code> feature folders that target world rendering.</p></li>
+<li><p>Using two disposable test instances of Minecraft 26.3 Fabric (one with Sodium enabled, one without—never alter your main world), load the same creative test world at the same coordinates, render distance, and simulation distance. Wait 60 seconds for warm-up and initial chunk builds, open <code>F3+2</code>, and record average FPS and frame-time spikes while slowly turning 360 degrees. Compare the difference.</p></li>
+</ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://github.com/CaffeineMC/sodium">CaffeineMC/sodium</a> (GitHub). Primary source repository, issue tracker, and release notes for Sodium on Fabric and NeoForge.</li>
+<li><a href="https://modrinth.com/mod/sodium">Sodium</a> (Modrinth). Release history noting milestones such as Sodium 0.6's native NeoForge and FRAPI support.</li>
+<li><a href="https://github.com/IrisShaders/Iris">IrisShaders/Iris</a> (GitHub). Source code and issue tracker for Iris, showing how shader packs integrate with Sodium's chunk renderer.</li>
+<li><a href="https://irisshaders.dev/">Iris Shaders</a>. Official site and documentation for Iris.</li>
+</ul>
+<p class="search-terms">Search terms: <span>douira translucency sorting Minecraft thesis</span>, <span>Sodium CompactChunkVertex format</span>, <span>Sodium sodium-mixins.properties</span>, <span>Fabric Rendering API Indium Sodium 0.6</span>, <span>macOS OpenGL 4.1 cap Minecraft</span></p>
+
+</main>
+</body>
+</html>

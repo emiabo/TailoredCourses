@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en" data-course="how-3d-scenes-become-images">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planning a scene from a photograph · How 3D Scenes Become Images</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../../reader/reader.css">
+<link rel="stylesheet" href="course.css">
+<script src="../../reader/reader.js"></script>
+<script src="course-map.js" defer></script>
+<script src="../../reader/course.js" defer></script>
+</head>
+<body data-module="planning">
+<nav class="course-map" aria-label="Course progress"></nav>
+<main class="module">
+<h1><span class="num">1</span> Planning a scene from a photograph</h1>
+
+<p>A photograph is a useful first project because it answers most of your questions in advance: what goes where, how big it looks, where the light comes from and what the finished image should be. This module shows how to take one apart into pieces you can build, decide which pieces are worth attempting first, and set up a rough version at the right size.</p>
+
+<figure>
+<div class="compare">
+<div><img src="figures/photo.webp" alt="Photograph of a dim desk with a pink tumbler, a clear cup of fizzy drink on a small wooden pallet, an orange notepad with a pen, black headphones on a red cloth, and a lit bar on the wall" width="1262" height="1333" loading="lazy">The photograph</div>
+<div><img src="figures/blockout.webp" alt="Gray blockout: the tumbler as two stacked cylinders with a thin straw, the coaster and notepad as flat slabs, on a plain desk" width="760" height="940" loading="lazy">A blockout (closer view)</div>
+<div><img src="figures/final.webp" alt="Render of the same desk with the tumbler, a clear cup of water on the pallet coaster, the notepad with its pen and the glowing wall light, with the background softly blurred" width="1262" height="1333" loading="lazy">The finished render</div>
+</div>
+<figcaption>The starting point, the first rough pass and the goal. The render leaves out the headphones and cloth, and its cup has no bubbles or printed pattern.</figcaption>
+</figure>
+
+<p>The course calls the arrangement of everything in the middle and right pictures a <strong>scene</strong>: the objects, their surfaces, the lights and the camera. A <strong>render</strong> is the image a program computes from that description. Nothing in a scene is a picture yet. It is data, and most of the course is about the computation that turns it into pixels.</p>
+
+<h2>Reading the photo</h2>
+
+<p>Go through the photo three times, looking for one kind of thing each time.</p>
+
+<p><strong>Objects</strong> are the separate shapes. Each will become one or more <strong>meshes</strong>, which for now you can think of as hollow shells made of small flat polygons (Module 4 looks inside them). <strong>Materials</strong> describe how each surface reacts to light: its color, how shiny it is, whether light passes through. <strong>Lights</strong> are whatever sends light into the scene, including things outside the frame. The fourth ingredient is the <strong>camera</strong>, the viewpoint and lens, which Module 3 recovers from the photo.</p>
+
+<table>
+<thead><tr><th>Object</th><th>Materials you can see</th></tr></thead>
+<tbody>
+<tr><td>Tumbler, straw, handle, lid</td><td>Matte paint fading from pale to deep pink, polished steel ring, satin plastic</td></tr>
+<tr><td>Cup and its lid</td><td>Clear plastic, printed white pattern, fizzy drink with bubbles, cloudy lid</td></tr>
+<tr><td>Pallet coaster</td><td>Light wood with grain</td></tr>
+<tr><td>Notepad and pen</td><td>Orange card, white paper edges, black wire binding, black plastic</td></tr>
+<tr><td>Headphones and cloth</td><td>Soft black padding, plastic, red fleece</td></tr>
+<tr><td>Desk and walls</td><td>Dark wood with grain, textured paint</td></tr>
+<tr><td>Wall light bar</td><td>Plastic housing, a glowing strip that shades from green to orange</td></tr>
+</tbody>
+</table>
+
+<p>There are also things you can barely make out: a jar behind the tumbler, a white round object at the back of the desk, something yellow-green below the desk edge. They are dim and out of focus. You can leave them out or stand in a plain shape, and few people would notice.</p>
+
+<p>The lights are harder to inventory because the brightest ones are not in the frame. A large window above the frame gives a cool light. A table lamp on the opposite side gives a warm one, which you can spot in the warm and cool tints on different sides of objects. The light bar is the only source you can see, and although it looks bright, it adds little light to the objects on the desk. It mostly colors the wall around it. Module 9 rebuilds all three.</p>
+
+<h3>If you use your own photo</h3>
+
+<p>Any corner of a room will work. A good first choice has a handful of simple objects and light you understand.</p>
+
+<ul>
+<li>Take the photo with the normal (1×) lens and no digital zoom, and keep the original file. Its metadata usually records the focal length, which saves work in Module 3.</li>
+<li>Take extra shots from the same position: one with each lamp on alone, and one close-up of each surface you want to copy.</li>
+<li>Measure while everything is still in place. Get the height, width and depth of each object, where it sits on the desk, and the height of the camera above the desk. A tape measure and a ruler are enough, and half a centimeter of error is fine for a first attempt.</li>
+<li>Note at least one long, known distance, such as the desk’s edge. It gives you a check on everything else.</li>
+</ul>
+
+<p>The exercises and later modules give figures for the desk above, so you can follow along with it and swap in your own room whenever you like.</p>
+
+<h2>What’s quick and what’s slow to make</h2>
+
+<p>The effort an object takes has little to do with how big or important it is. It depends on whether a short rule describes its shape and surface. A tumbler is a single outline spun around an axis. A crumpled cloth has no such rule, so every fold has to be made, by hand or by simulation.</p>
+
+<table>
+<thead><tr><th>Kind of thing</th><th>Effort</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td>Round things with one axis: tumbler body, lid, straw, cup, pen</td><td>Quick</td><td>Draw half the outline once and spin it (Module 4). One profile defines thousands of polygons.</td></tr>
+<tr><td>Boxes and hard surfaces: desk, walls, coaster slats, notepad, light bar</td><td>Quick</td><td>Flat faces and straight edges. Slightly rounded edges and copies of one part do most of the work.</td></tr>
+<tr><td>Cloth: the red towel</td><td>Slow</td><td>The shape is all folds, which come from simulation or sculpting, and the fuzzy fibres at the edge are geometry of their own.</td></tr>
+<tr><td>Soft padding and other organic shapes: the headphone cushions, food, plants</td><td>Slow</td><td>Curvature changes everywhere, so there is no profile to spin. Expect sculpting and a cleanup pass.</td></tr>
+<tr><td>Liquid with bubbles</td><td>Slow</td><td>Every boundary between air, plastic and drink bends light, and there are hundreds of tiny bubbles. It is also slow to render.</td></tr>
+<tr><td>Printed labels and patterns: the cup’s knit design</td><td>Slow</td><td>You need the artwork itself as an image, then have to fit it to the surface without distortion. Readers spot wrong lettering immediately.</td></tr>
+<tr><td>Hair and fur</td><td>Slow</td><td>Thousands of thin strands that need their own shaping, shading and rendering techniques.</td></tr>
+<tr><td>Faces and hands</td><td>Slowest</td><td>Organic shape, layered translucent skin, hair, and viewers who notice very small errors.</td></tr>
+</tbody>
+</table>
+
+<p>Start with the quick rows. On this desk the tumbler, coaster, notepad, desk, walls and light bar already make a convincing picture, and together they cover paint, metal, plastic, wood and paper. The cup gets a side module of its own, and the headphones and towel are good later practice.</p>
+
+<p>The same sorting explains a lot about games. Crates, walls and weapons can be made to look excellent, while hair, cloth and faces get dedicated systems and often dedicated graphics settings.</p>
+
+<h2>From scene to pixels</h2>
+
+<p>Here is the route the first part of the course follows. Blender arranges its screen into <strong>workspaces</strong>, the tabs along the top of the window, and most steps have one. A new file in Blender 5.3 has these: Layout, Modeling, Sculpting, UV Editing, Texture Paint, Shading, Animation, Rendering, Compositing, Geometry Nodes and Scripting.</p>
+
+<figure>
+<svg viewBox="0 0 340 450" role="img" aria-label="Nine steps in order: place objects, set the camera, shape, UV unwrap, texture, material, light, render, finish. Each is labeled with its Blender workspace and course module." style="display:block;width:100%;max-width:26rem;height:auto;margin:0 auto;font-family:var(--sans,sans-serif)">
+<g fill="none" stroke="var(--rule)" stroke-width="1.5"><path d="M18 26V418"/></g>
+<g fill="var(--accent)"><circle cx="18" cy="26" r="5"/><circle cx="18" cy="75" r="5"/><circle cx="18" cy="124" r="5"/><circle cx="18" cy="173" r="5"/><circle cx="18" cy="222" r="5"/><circle cx="18" cy="271" r="5"/><circle cx="18" cy="320" r="5"/><circle cx="18" cy="369" r="5"/><circle cx="18" cy="418" r="5"/></g>
+<g fill="var(--text)" font-size="14" font-weight="600">
+<text x="36" y="25">Place objects</text><text x="36" y="74">Set the camera</text><text x="36" y="123">Shape the meshes</text><text x="36" y="172">Unwrap (UV)</text><text x="36" y="221">Make textures</text><text x="36" y="270">Assign materials</text><text x="36" y="319">Add lights</text><text x="36" y="368">Render</text><text x="36" y="417">Finish the image</text>
+</g>
+<g fill="var(--muted)" font-size="12">
+<text x="36" y="42">Module 2</text><text x="36" y="91">Module 3</text><text x="36" y="140">Module 4</text><text x="36" y="189">Module 5</text><text x="36" y="238">Module 6</text><text x="36" y="287">Modules 7 and 8</text><text x="36" y="336">Module 9</text><text x="36" y="385">Modules 10 and 11</text><text x="36" y="434">Module 13</text>
+</g>
+<g fill="var(--text)" font-size="12.5" text-anchor="end">
+<text x="336" y="25">Layout</text><text x="336" y="74">Layout</text><text x="336" y="123">Modeling</text><text x="336" y="172">UV Editing</text><text x="336" y="221">Texture Paint</text><text x="336" y="270">Shading</text><text x="336" y="319">Layout, Shading</text><text x="336" y="368">Rendering</text><text x="336" y="417">Compositing</text>
+</g>
+</svg>
+<figcaption>The right-hand column is the workspace you would mostly use. Lights are ordinary objects, placed in Layout and tuned while viewing them in Shading or a rendered viewport.</figcaption>
+</figure>
+
+<p>The order is a guide. In practice you loop back: a light reveals that an edge is too sharp, so you return to modeling, or the camera shows that an object nobody can see needs no texture at all.</p>
+
+<p>Three workspaces are not steps in that list. <strong>Sculpting</strong> pushes and pulls a dense mesh like clay, for organic shapes. <strong>Geometry Nodes</strong> builds shapes from rules connected as a graph, for things like scattering pebbles or generating many variations. <strong>Scripting</strong> runs Python against the scene, which this course uses now and then to check numbers. The <strong>Animation</strong> workspace belongs to Module 12, which changes the scene over time.</p>
+
+<p>A game performs the same chain with a different split. Shapes, textures and materials are made in advance by artists. Placing objects, positioning the camera, lighting and rendering happen again for every frame, which is why those steps are where most graphics settings act (Part 2).</p>
+
+<h2>Blocking out with simple shapes</h2>
+
+<p>A <strong>blockout</strong> is a first version of the scene made only of simple solids: cylinders, boxes and flat planes, all one dull material. It is quick, and it settles the things that are expensive to change later: sizes, positions and the composition seen by the camera. If the tumbler looks too large against the notepad, you find out before spending an evening on its handle.</p>
+
+<p><strong>Real-world scale</strong> means building each object at its true size. Blender’s default unit is the meter, so a 214 mm tumbler is 0.214 units tall. This is worth doing from the start. Light weakens with distance (Module 7), shadow softness depends on the sizes of lights and objects (Module 9), and camera blur depends on distance in meters (Side module S2). A scene built at ten times the size can be made to look right only by compensating in each of those places.</p>
+
+<p>The three primitives you need are under Add › Mesh in the 3D Viewport: Plane, Cube and Cylinder. A new cube is 2 m across, so shrink it by typing its true size into the Dimensions fields in the sidebar (press N, Item tab). Afterwards choose Object › Apply › Scale (Ctrl+A). That rewrites the mesh so its stored size is the real one and its scale reads 1 again, which prevents odd results when you add rounded edges later (Module 2 explains what scale does). A primitive’s reference point starts at its center, so an object 0.020 m tall resting on a desk at height 0 has a Z location of 0.010.</p>
+
+<figure>
+<img src="figures/matte.webp" alt="Gray render of the finished shapes: a tumbler with handle, lid and straw, a slatted pallet coaster, and a notepad with a pen, all in one matte material" width="760" height="940" loading="lazy">
+<figcaption>Where the blockout is heading. These are the finished shapes with a single matte material, so only geometry and light are doing the work. Compare the handle, the rounded step in the tumbler and the gaps in the pallet with the blockout above.</figcaption>
+</figure>
+
+<p>Judge a blockout from the intended viewpoint. From another angle it can look wrong and still be right for the picture, since parts the camera never sees only matter if they cast shadows or show up in reflections.</p>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>You want to add a ceramic mug with a company logo to the scene. Which parts of the work are quick, and which part is likely to take most of the time?</li>
+<li>Your render’s lighting comes mostly from a lamp that doesn’t appear in the photo. How might you find out where it was?</li>
+<li>A friend modeled a room where 1 unit meant 1 centimeter and left Blender treating units as meters. Name two things that would behave wrongly.</li>
+<li>Sort these by effort and say why: a stack of books, a pillow, a drinking glass, a cat.</li>
+<li>Which steps in the chain does a game repeat every frame, and which are done once by its artists?</li>
+</ol>
+
+<h2>Exercises</h2>
+<ol class="exercises">
+<li><p>Block out the desk, tumbler and coaster in Blender at real size. Delete the starting cube, then use these sizes (estimated from the photo, so treat them as approximate). Positions are in meters as (X, Y, Z), with the camera above the origin looking roughly along +Y.</p>
+<table>
+<thead><tr><th>Piece</th><th>Primitive and size</th><th>Location</th></tr></thead>
+<tbody>
+<tr><td>Desk top</td><td>Cube, 1.10 × 0.66 × 0.022, rotated −42.5° about Z</td><td>(0.49, 0.52, −0.011)</td></tr>
+<tr><td>Tumbler, lower part</td><td>Cylinder, diameter 0.074, depth 0.075</td><td>(0.052, 0.801, 0.0375)</td></tr>
+<tr><td>Tumbler, upper part</td><td>Cylinder, diameter 0.099, depth 0.139</td><td>(0.052, 0.801, 0.1445)</td></tr>
+<tr><td>Straw</td><td>Cylinder, diameter 0.012, depth 0.080</td><td>(0.052, 0.801, 0.254)</td></tr>
+<tr><td>Coaster</td><td>Cube, 0.104 × 0.088 × 0.020, rotated −33° about Z</td><td>(−0.030, 0.671, 0.010)</td></tr>
+</tbody>
+</table>
+<p>When you finish, the top view should show the coaster in front of and to the left of the tumbler, and the straw’s tip should be at 0.294 m.</p></li>
+<li><p>Add the notepad as a cube 0.211 × 0.143 × 0.012 at (0.249, 0.820, 0.006), rotated −7.2° about Z.</p></li>
+<li><p>Take your own photo of a desk corner and write its inventory: objects, materials, lights. Mark each object quick or slow, then cross out the slow ones you can replace with a plain shape for now.</p></li>
+</ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://studio.blender.org/training/blender-fundamentals-45-lts/">Blender Fundamentals 4.5 LTS</a> (Blender Studio). Official introductory training for finding your way around the program. It predates 5.3, so a few menus may differ.</li>
+<li><a href="https://fspy.io/">fSpy</a>. A free tool that estimates a camera from the straight lines in a photo, useful when your own picture shows plenty of desk and wall edges.</li>
+<li><a href="https://exiftool.org/">ExifTool</a> (Phil Harvey). Reads the metadata in a photo, including the focal length your camera recorded.</li>
+</ul>
+<p class="search-terms">Search terms: <span>3D blockout</span>, <span>real-world scale Blender</span>, <span>photo matching</span>, <span>hard surface vs organic modeling</span></p>
+
+</main>
+</body>
+</html>

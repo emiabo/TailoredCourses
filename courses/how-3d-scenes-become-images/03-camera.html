@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en" data-course="how-3d-scenes-become-images">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The camera: from 3D to a flat image · How 3D Scenes Become Images</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../../reader/reader.css">
+<link rel="stylesheet" href="course.css">
+<script src="../../reader/reader.js"></script>
+<script src="course-map.js" defer></script>
+<script src="../../reader/course.js" defer></script>
+</head>
+<body data-module="camera">
+<nav class="course-map" aria-label="Course progress"></nav>
+<main class="module">
+<h1><span class="num">3</span> The camera: from 3D to a flat image</h1>
+
+<p>A renderer’s first job for any point in the scene is to work out which pixel it lands on. The calculation is short, and once you have it you can match a virtual camera to a real photograph and see what field of view settings in games actually change.</p>
+
+<h2>Camera space</h2>
+
+<p>Module 2 left every point in world space. The camera sees the world from its own position and angle, so the first step is to re-express each point relative to the camera: how far to its right, how far up, and how far ahead. These are the point’s coordinates in <strong>camera space</strong> (also called view space).</p>
+
+<p>Doing this means undoing the camera’s own placement. First subtract the camera’s position, then rotate by the opposite of its rotation. In matrix terms, it is the inverse of the camera’s world matrix, applied to every point. One convention to remember: a Blender camera looks down its local <strong>−Z</strong> axis, with local X to the right and local Y up. A new camera therefore points straight down at the floor until you rotate it.</p>
+
+<p>The camera for the desk photo sits 0.364 m above the desk surface at X = 0, Y = 0, looking along world +Y and tilted 16.6° down. (In Blender that is a rotation of 90° − 16.6° = 73.4° about X.) Its right direction is world X. Its up and forward directions are tilted, so a point at world (<var>x</var>, <var>y</var>, <var>z</var>) has</p>
+
+<math display="block"><mtable columnalign="right left"><mtr><mtd><mtext>right</mtext></mtd><mtd><mo>=</mo><mi>x</mi></mtd></mtr><mtr><mtd><mtext>up</mtext></mtd><mtd><mo>=</mo><mi>y</mi><mi>sin</mi><mn>16.6</mn><mi>°</mi><mo>+</mo><mo>(</mo><mi>z</mi><mo>−</mo><mn>0.364</mn><mo>)</mo><mi>cos</mi><mn>16.6</mn><mi>°</mi></mtd></mtr><mtr><mtd><mtext>forward</mtext></mtd><mtd><mo>=</mo><mi>y</mi><mi>cos</mi><mn>16.6</mn><mi>°</mi><mo>−</mo><mo>(</mo><mi>z</mi><mo>−</mo><mn>0.364</mn><mo>)</mo><mi>sin</mi><mn>16.6</mn><mi>°</mi></mtd></mtr></mtable></math>
+
+<p>Take the center of the tumbler’s lid, at world (0.0516, 0.8012, 0.214). With sin 16.6° ≈ 0.2857 and cos 16.6° ≈ 0.9583, it is 0.052 m to the right, 0.085 m above the camera’s line of sight and 0.811 m ahead. (In Blender’s camera coordinates that is z = −0.811.) The forward distance is called the point’s <strong>depth</strong>. It is measured along the viewing direction, not in a straight line to the point.</p>
+
+<h2>Perspective is a division</h2>
+
+<p>Picture a pinhole camera. Light from each point travels in a straight line through the hole and lands on a flat surface behind it. Two similar triangles give the whole rule: an offset of 1 m at 2 m depth looks exactly as big as an offset of 0.5 m at 1 m depth. So the position in the image is the offset <strong>divided by depth</strong>:</p>
+
+<math display="block"><msub><mi>p</mi><mi>x</mi></msub><mo>=</mo><msub><mi>c</mi><mi>x</mi></msub><mo>+</mo><mi>f</mi><mfrac><mtext>right</mtext><mtext>forward</mtext></mfrac><mspace width="2em"/><msub><mi>p</mi><mi>y</mi></msub><mo>=</mo><msub><mi>c</mi><mi>y</mi></msub><mo>−</mo><mi>f</mi><mfrac><mtext>up</mtext><mtext>forward</mtext></mfrac></math>
+
+<p>Here (<var>c</var><sub>x</sub>, <var>c</var><sub>y</sub>) is the pixel at the image’s center and <var>f</var> is the focal length measured in pixels, a number that says how strongly the camera magnifies. The minus sign is there because pixel rows count downward. Turning 3D points into 2D positions this way is called <strong>projection</strong>.</p>
+
+<p>The original photo was 2000 × 1333 pixels, so its center is (1000, 666.5), and <var>f</var> is about 1944 (the next section shows where that comes from). For the lid center:</p>
+
+<ul>
+<li><var>p</var><sub>x</sub> = 1000 + 1944 × 0.0516 / 0.811 ≈ 1124</li>
+<li><var>p</var><sub>y</sub> = 666.5 − 1944 × 0.0852 / 0.811 ≈ 462</li>
+</ul>
+
+<p>In the photo, the middle of the lid is at about (1114, 455), within 10 pixels.</p>
+
+<p>Sizes follow the same rule. A 0.10 m wide tumbler about 0.79 m away spans 1944 × 0.10 / 0.79 ≈ 246 pixels, and the tumbler in the photo is 247 pixels wide. That 0.79 m is roughly the distance to the tumbler’s front surface. The course’s scene places the whole tumbler slightly farther back, and its render comes out about 238 pixels wide. An estimate from one photo is rarely closer than a few percent.</p>
+
+<p>Because of the division, size and distance trade off exactly. Twice as far gives 123 pixels, half as far gives 492, and a tumbler twice the size at twice the distance still gives 246. A single photo cannot tell a small object nearby from a large one far away, which is why you need at least one real measurement.</p>
+
+<p>Graphics APIs package this step with Module 2’s machinery. A <strong>projection matrix</strong> copies the depth into the point’s fourth coordinate, and the hardware then divides the other three by it. That division is called the <strong>perspective divide</strong>. It cannot be done by a matrix alone, since a matrix only adds and multiplies by fixed numbers.</p>
+
+<h2>Focal length and field of view</h2>
+
+<p>Blender describes the lens as a real camera would, with a <strong>focal length</strong> in millimeters and a <strong>sensor</strong> width, the size of the surface the image lands on. The focal length in pixels is their ratio times the image width:</p>
+
+<math display="block"><mi>f</mi><mo>=</mo><mn>2000</mn><mo>×</mo><mfrac><mrow><mn>35</mn><mtext> mm</mtext></mrow><mrow><mn>36</mn><mtext> mm</mtext></mrow></mfrac><mo>≈</mo><mn>1944</mn></math>
+
+<p>The <strong>field of view</strong> is the angle the image covers. Half the width divided by <var>f</var> is the tangent of half that angle, so here it is 2 × atan(18 / 35) ≈ 54° horizontally and about 38° vertically. A longer focal length narrows the field of view and magnifies. A game’s FOV slider is the same setting expressed as the angle: raising it lowers <var>f</var>, so more fits on screen and everything gets smaller.</p>
+
+<p>There are two ways to make the tumbler bigger in the frame, and they give different pictures.</p>
+
+<ul>
+<li><strong>Zoom</strong> (raise <var>f</var>). Every projected offset is multiplied by the same number. The result is an enlargement of the middle of the old picture.</li>
+<li><strong>Move closer</strong> (reduce distances). Depth sits in the denominator and changes by a different proportion for each object, so their relative sizes change. That is a change of <strong>perspective</strong>.</li>
+</ul>
+
+<p>Suppose a second, identical tumbler stands 0.40 m behind the first, at depth 1.19 m. It spans 163 pixels against the front one’s 246, a ratio of 1.5. Halve the camera’s distance to the front tumbler, to 0.395 m, and halve the focal length. The front tumbler still spans 246 pixels, but the rear one is now at 0.795 m and spans 122, a ratio of 2.0. Changing distance and focal length together like this is called a dolly zoom, and films use it for its unsettling effect.</p>
+
+<figure class="widget" id="widget-camera">
+<style>
+#widget-camera svg { width: 100%; height: auto; display: block; }
+#widget-camera .wc-image { border: 1px solid var(--rule); border-radius: 4px; background: var(--surface); }
+#widget-camera polygon, #widget-camera line, #widget-camera path { vector-effect: non-scaling-stroke; }
+#widget-camera .wc-desk { fill: color-mix(in srgb, var(--text) 8%, var(--surface)); stroke: var(--muted); stroke-width: 1; }
+#widget-camera .wc-line { stroke: var(--rule); stroke-width: 1; fill: none; }
+#widget-camera .wc-solid { fill: var(--bg); stroke: var(--text); stroke-width: 1.25; stroke-linejoin: round; }
+#widget-camera .wc-main { fill: color-mix(in srgb, var(--accent) 35%, var(--bg)); stroke: var(--text); stroke-width: 1.25; stroke-linejoin: round; }
+#widget-camera .wc-ray { stroke: var(--accent); stroke-width: 1; stroke-dasharray: 5 4; fill: none; }
+#widget-camera .wc-lbl { fill: var(--muted); font: 10px var(--sans); }
+#widget-camera .wc-controls { display: grid; grid-template-columns: auto minmax(0, 1fr) 4.2rem; gap: .3rem .7rem; align-items: center; margin: .75rem 0 .5rem; font-variant-numeric: tabular-nums; }
+#widget-camera .wc-controls label { margin: 0; }
+#widget-camera .wc-controls input { width: 100%; min-width: 0; }
+#widget-camera output { text-align: right; }
+#widget-camera .wc-read { margin: .25rem 0 0; font-variant-numeric: tabular-nums; }
+</style>
+<svg class="wc-side" viewBox="-255 -105 335 118" role="img" aria-label="Side view of the camera, its field of view, the desk and two tumblers"></svg>
+<div class="wc-controls">
+<label for="wc-d">Distance</label><input type="range" id="wc-d" min="0.35" max="2.5" step="0.005" value="0.79"><output id="wc-dv"></output>
+<label for="wc-f">Focal length</label><input type="range" id="wc-f" min="15" max="135" step="1" value="35"><output id="wc-fv"></output>
+</div>
+<label><input type="checkbox" id="wc-lock"> Keep the front tumbler the same size</label>
+<svg class="wc-image" viewBox="0 0 2000 1333" role="img" aria-label="The image the camera sees"></svg>
+<p class="wc-read" aria-live="polite"></p>
+<figcaption>Side view above, camera image below. The distance is measured to the front tumbler, and the camera keeps its 16.6° downward tilt. Compare the two tumblers as you change distance with the box checked, then as you change only the focal length.</figcaption>
+</figure>
+
+<h2>Matching a cropped photo</h2>
+
+<p>The camera was recovered from the picture itself, using a few facts.</p>
+
+<ol>
+<li><strong>Focal length.</strong> 35 mm on a 36 mm-wide sensor is an estimate of a moderately wide lens. With your own photo, read the 35 mm equivalent from the file’s metadata. (The 36 mm width assumes a 3:2 photo. For a 4:3 photo, set the sensor width to about 34.6 mm.)</li>
+<li><strong>Distance, from an object of known size.</strong> Turning the size formula around, depth = <var>f</var> × width / pixels = 1944 × 0.10 / 247 ≈ 0.79 m.</li>
+<li><strong>Viewing angle, from a circle.</strong> The round lid appears as an ellipse, about 246 pixels wide and 42 tall. A circle seen from an angle α above its plane is squashed by sin α, so sin α ≈ 42 / 246 and α ≈ 10°. The lid sits above the image center by 666.5 − 455 ≈ 212 pixels, which is atan(212 / 1944) ≈ 6°. The camera’s line of sight therefore points about 10° + 6° = 16° down.</li>
+<li><strong>Height.</strong> Looking down about 10° at a point about 0.80 m away along the desk, the camera is 0.80 × tan 10° ≈ 0.14 m above the lid, which is itself 0.214 m above the desk. That gives about 0.36 m.</li>
+</ol>
+
+<p>These are estimates built on estimated sizes. A somewhat longer lens placed farther back would fit nearly as well. If your photo has long straight edges, a tool such as fSpy (below) can solve for the focal length from the way they converge.</p>
+
+<h3>Cropping</h3>
+
+<p>The photo you have been looking at is 1262 × 1333 pixels: the original with its left 738 columns removed. Cropping happens after the light has landed, so the camera has not moved and its perspective is unchanged. Only the frame is different, and it is no longer centered on the lens axis.</p>
+
+<p>Giving Blender the 35 mm lens and a 1262 × 1333 render is not enough. By default the sensor width is matched to the longer side of the render, so the objects would come out about a third too small, and centered on the wrong spot. Turning the camera toward the middle of the crop is also wrong, because that changes how vertical lines converge. Blender instead lets you describe the piece of sensor you kept:</p>
+
+<ul>
+<li><strong>Sensor Fit</strong> set to Horizontal, and <strong>Width</strong> shrunk in proportion: 36 × 1262 / 2000 = 22.716 mm.</li>
+<li><strong>Shift X</strong> moves the frame sideways without turning the camera, as a fraction of the frame width. The crop’s center is column (738 + 2000) / 2 = 1369, which is 369 pixels right of the original center, so Shift X = 369 / 1262 = 0.2924.</li>
+<li><strong>Shift Y</strong> is 0, since no rows were removed. It is also expressed as a fraction of the width here.</li>
+</ul>
+
+<p>The course’s <a href="scene/desk.py">scene script</a> does this for any rectangle of the original:</p>
+
+<pre><code>def frame(rect, width):
+    """Point the camera at part of the original photo by shifting the sensor, as cropping does."""
+    x0, y0, x1, y1 = rect
+    sc, cam = bpy.context.scene, bpy.context.scene.camera.data
+    w, h = x1 - x0, y1 - y0
+    cam.sensor_fit = "HORIZONTAL"
+    cam.sensor_width, cam.lens = SENSOR * w / PHOTO_W, FOCAL
+    cam.shift_x = ((x0 + x1) / 2 - PHOTO_W / 2) / w
+    cam.shift_y = (PHOTO_H / 2 - (y0 + y1) / 2) / w
+    sc.render.resolution_x, sc.render.resolution_y = width, round(width * h / w)
+    sc.render.resolution_percentage = 100</code></pre>
+
+<p>For the published crop it gives a width of 22.716 mm and Shift X 0.2924. For the closer view used in many figures, the rectangle (715, 225, 1475, 1165) gives a width of 13.68 mm, Shift X 0.125 and Shift Y −0.0375. The focal length stays 35 mm in both.</p>
+
+<h2>What depth is kept</h2>
+
+<p>The division throws depth away: every point along one line of sight lands on the same pixel. A renderer still has to know which of them is in front, so it keeps the depth alongside the color. For the graphics cards in games, that store is the <strong>depth buffer</strong>, one number per pixel (Module 10).</p>
+
+<figure>
+<img src="figures/gbuffer-depth.webp" alt="The tumbler view drawn in grays, with the nearest parts darkest and the wall behind almost white" width="420" height="519" loading="lazy">
+<figcaption>Depth for each pixel, drawn as brightness: nearer is darker. The shading here is proportional to distance, which makes it readable. A graphics card stores a different value, described below.</figcaption>
+</figure>
+
+<p>A camera also has a <strong>near plane</strong> and a <strong>far plane</strong>, two depths outside which nothing is drawn. Blender calls them Clip Start and Clip End. Dividing by a depth near zero would blow up, so the near plane cannot be at 0. A new Blender camera starts clipping at 0.1 m, and the desk scene lowers that to 0.01 m.</p>
+
+<p>The usual stored value is not the distance. It is built from 1 / depth, because that falls out of the perspective divide and can be computed cheaply across a triangle. With near plane <var>n</var> and far plane <var>f</var><sub>far</sub>, one common form running from 0 to 1 is</p>
+
+<math display="block"><mi>d</mi><mo>=</mo><mfrac><msub><mi>f</mi><mtext>far</mtext></msub><mrow><msub><mi>f</mi><mtext>far</mtext></msub><mo>−</mo><mi>n</mi></mrow></mfrac><mrow><mo>(</mo><mn>1</mn><mo>−</mo><mfrac><mi>n</mi><mtext>depth</mtext></mfrac><mo>)</mo></mrow></math>
+
+<p>With <var>n</var> = 0.1 m and <var>f</var><sub>far</sub> = 1000 m, a depth of 0.2 m stores 0.50, 1 m stores 0.90 and 10 m stores 0.99. Half of the whole range is spent on the first 10 centimeters, and distant surfaces are squeezed into what remains. With a 24-bit whole-number buffer, one step of <var>d</var> at 100 m is about 6 mm. Move the near plane in to 0.01 m and the step at 100 m becomes about 6 cm. Two surfaces closer together than a step can’t be told apart, and they flicker through each other, which is called <strong>z-fighting</strong>.</p>
+
+<p>So set the near plane as far out as your scene allows. Game engines commonly go further and use <strong>reversed-Z</strong>, storing 1 at the near plane and 0 at the far one in a floating-point buffer. Floating-point numbers are densest near 0, which offsets the crowding and leaves precision much more even. Nathan Reed’s article below shows this with graphs.</p>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>A 0.214 m tall object is 1.2 m from the camera. About how many pixels tall is it in the original 2000 × 1333 frame?</li>
+<li>You raise a game’s FOV slider. What happens to the pixel size of an enemy at a fixed distance, and why might that matter for performance as well as aim?</li>
+<li>A portrait taken from very close with a wide lens makes the nose look large. Would zooming in from the same spot fix that? Would stepping back?</li>
+<li>You crop 400 pixels off the right side of the original photo instead of the left. What are the new sensor width and Shift X?</li>
+<li>A scene shows flickering where a poster lies against a distant wall. Name two changes that could help.</li>
+</ol>
+
+<h2>Exercises</h2>
+<ol class="exercises">
+<li><p>Project the desk’s corners yourself. Run with <code>uv run --with numpy project.py</code>.</p>
+<pre><code>import numpy as np
+
+tilt = np.radians(16.6)
+camera = np.array([0, 0, 0.364])
+right = np.array([1, 0, 0])
+up = np.array([0, np.sin(tilt), np.cos(tilt)])
+forward = np.array([0, np.cos(tilt), -np.sin(tilt)])
+f_px = 2000 * 35 / 36          # focal length in pixels of the uncropped photo
+
+def project(point):
+    d = point - camera
+    x, y, z = d @ right, d @ up, d @ forward
+    px = 2000 / 2 + f_px * x / z
+    py = 1333 / 2 - f_px * y / z
+    return px, py, z
+
+points = {
+    "desk, left corner": (-0.1541, 0.6675, 0),
+    "desk, front":       (0.0242, 0.5040, 0),
+    "desk, far corner":  (0.3290, 1.1164, 0),
+    "tumbler base":      (0.0516, 0.8012, 0),
+    "straw tip":         (0.0516, 0.8012, 0.294),
+}
+for name, p in points.items():
+    px, py, z = project(np.array(p))
+    print(f"{name:18} depth {z:.3f} m   original ({px:6.0f}, {py:5.0f})   cropped ({px - 738:5.0f}, {py:5.0f})")</code></pre>
+<pre><code>desk, left corner  depth 0.744 m   original (   597,  1080)   cropped ( -141,  1080)
+desk, front        depth 0.587 m   original (  1080,  1345)   cropped (  342,  1345)
+desk, far corner   depth 1.174 m   original (  1545,   716)   cropped (  807,   716)
+tumbler base       depth 0.872 m   original (  1115,   934)   cropped (  377,   934)
+straw tip          depth 0.788 m   original (  1127,   267)   cropped (  389,   267)</code></pre>
+<p>Find these spots in the photo. Why are two of the desk corners outside the cropped image?</p></li>
+<li><p>Match Blender’s camera to the photo. Starting from your blockout (Module 1), add a camera at (0, 0, 0.364) with rotation (73.4°, 0°, 0°). In its data properties set Focal Length 35, Sensor Fit Horizontal, Width 22.716 and Shift X 0.2924, and set the render resolution to 1262 × 1333. Turn on Background Images, load <code>figures/photo.webp</code>, and look through the camera (numpad 0, or View › Cameras › Active Camera). Your blockout should sit roughly on top of the objects in the photo.</p></li>
+<li><p>Set Shift X to 0 and Width to 36, one at a time, and describe what each does. Then move the camera to half the distance and halve the focal length, and watch the far desk corner.</p></li>
+</ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://ciechanow.ski/cameras-and-lenses/">Cameras and Lenses</a> (Bartosz Ciechanowski). Interactive article that builds a camera from a bare sensor up, through pinholes, focal length and lenses.</li>
+<li><a href="https://www.scratchapixel.com/lessons/3d-basic-rendering/computing-pixel-coordinates-of-3d-point/mathematics-computing-2d-coordinates-of-3d-points.html">Mathematics of Computing the 2D Coordinates of a 3D Point</a> (Scratchapixel). The projection worked through with code.</li>
+<li><a href="https://learnopengl.com/Getting-started/Coordinate-Systems">Coordinate Systems</a> (LearnOpenGL). Local, world, view and clip space as a graphics API sees them.</li>
+<li><a href="https://www.reedbeta.com/blog/depth-precision-visualized/">Depth Precision Visualized</a> (Nathan Reed, 2015). Why depth precision crowds near the camera and what reversed-Z does about it.</li>
+<li><a href="https://fspy.io/">fSpy</a>. Free camera matching from converging lines in a photo.</li>
+</ul>
+<p class="search-terms">Search terms: <span>pinhole camera model</span>, <span>perspective divide</span>, <span>focal length field of view</span>, <span>Blender camera shift</span>, <span>reversed-Z depth buffer</span></p>
+
+</main>
+<script>
+(() => {
+  const root = document.getElementById("widget-camera");
+  const $ = s => root.querySelector(s);
+  const side = $(".wc-side"), image = $(".wc-image");
+  const dist = $("#wc-d"), focal = $("#wc-f"), lock = $("#wc-lock");
+  const tilt = 16.6 * Math.PI / 180, C = Math.cos(tilt), S = Math.sin(tilt);
+  const D0 = 0.79, F0 = 35, MID = 0.107;          // world: x right, y away, z up; front tumbler at x = y = 0
+  const BACK = [0.2, 0.4 / C];                    // the second tumbler, 0.40 m deeper
+  let cam, f;
+
+  function project([x, y, z]) {
+    const dy = y - cam[1], dz = z - cam[2];
+    const depth = dy * C - dz * S;
+    return [1000 + f * (x - cam[0]) / depth, 666.5 - f * (dy * S + dz * C) / depth, depth];
+  }
+  const pts = list => list.map(p => project(p).slice(0, 2).map(v => v.toFixed(1)).join(",")).join(" ");
+  const poly = (list, cls) => `<polygon class="${cls}" points="${pts(list)}"/>`;
+  const line = (a, b, cls) => {
+    const p = project(a), q = project(b);
+    return `<line class="${cls}" x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}"/>`;
+  };
+  const ring = (cx, cy, z, r) => Array.from({ length: 40 }, (_, i) =>
+    [cx + r * Math.cos(i * Math.PI / 20), cy + r * Math.sin(i * Math.PI / 20), z]);
+
+  // Outline of a set of projected points (convex hull).
+  function hull(points, cls) {
+    const p = points.map(q => project(q)).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const half = list => {
+      const h = [];
+      for (const q of list) {
+        while (h.length > 1 && cross(h[h.length - 2], h[h.length - 1], q) <= 0) h.pop();
+        h.push(q);
+      }
+      h.pop();
+      return h;
+    };
+    return `<polygon class="${cls}" points="${[...half(p), ...half([...p].reverse())].map(q => q[0].toFixed(1) + "," + q[1].toFixed(1)).join(" ")}"/>`;
+  }
+
+  function tumbler(cx, cy, cls) {
+    let s = hull([...ring(cx, cy, 0, 0.035), ...ring(cx, cy, 0.075, 0.039)], cls) +
+      hull([...ring(cx, cy, 0.082, 0.046), ...ring(cx, cy, 0.092, 0.049), ...ring(cx, cy, 0.214, 0.0495)], cls);
+    if (cam[2] > 0.214) s += poly(ring(cx, cy, 0.214, 0.0495), cls);
+    const a = project([cx, cy, 0.214]), b = project([cx, cy, 0.294]), w = f * 0.012 / a[2];
+    return s + `<path class="${cls}" d="M${a[0] - w / 2} ${a[1]}L${b[0] - w / 2} ${b[1]}H${b[0] + w / 2}L${a[0] + w / 2} ${a[1]}Z"/>`;
+  }
+
+  function drawImage() {
+    let s = "";
+    for (let i = -6; i <= 6; i++) s += line([i * 0.2, 0.7, 0], [i * 0.2, 0.7, 0.8], "wc-line");
+    for (let z = 0.2; z <= 0.8; z += 0.2) s += line([-1.2, 0.7, z], [1.2, 0.7, z], "wc-line");
+    s += poly([[-0.55, -0.22, 0], [0.55, -0.22, 0], [0.55, 0.7, 0], [-0.55, 0.7, 0]], "wc-desk");
+    for (let i = -4; i <= 4; i++) s += line([i * 0.11, -0.22, 0], [i * 0.11, 0.7, 0], "wc-line");
+    for (let y = -0.11; y < 0.7; y += 0.11) s += line([-0.55, y, 0], [0.55, y, 0], "wc-line");
+    s += tumbler(BACK[0], BACK[1], "wc-solid");
+    s += tumbler(0, 0, "wc-main");
+    const box = z => [[-0.19, -0.14, z], [-0.09, -0.14, z], [-0.09, -0.05, z], [-0.19, -0.05, z]];
+    s += hull([...box(0), ...box(0.02)], "wc-solid") + poly(box(0.02), "wc-solid");
+    image.innerHTML = s;
+  }
+
+  function drawSide() {
+    const X = y => y * 100, Y = z => -z * 100;
+    const ln = (y1, z1, y2, z2, cls) => `<line class="${cls}" x1="${X(y1)}" y1="${Y(z1)}" x2="${X(y2)}" y2="${Y(z2)}"/>`;
+    const rect = (y, z0, z1, r, cls) => `<rect class="${cls}" x="${X(y - r)}" y="${Y(z1)}" width="${X(2 * r)}" height="${X(z1 - z0)}"/>`;
+    const tum = (y, cls) => rect(y, 0, 0.075, 0.037, cls) + rect(y, 0.075, 0.214, 0.0495, cls) + rect(y, 0.214, 0.294, 0.006, cls);
+    const cy = cam[1], cz = cam[2];
+    let s = ln(-0.22, 0, 0.7, 0, "wc-solid") + ln(0.7, 0, 0.7, 0.8, "wc-solid") + tum(BACK[1], "wc-solid") + tum(0, "wc-main");
+    const half = Math.atan(666.5 / f);
+    for (const angle of [tilt - half, tilt + half]) {       // angle below horizontal
+      const dy = Math.cos(angle), dz = -Math.sin(angle);
+      let t = (0.7 - cy) / dy;                              // stop at the wall
+      if (dz < 0) t = Math.min(t, -cz / dz);                // or at the desk plane
+      if (dz > 0) t = Math.min(t, (0.9 - cz) / dz);
+      s += ln(cy, cz, cy + t * dy, cz + t * dz, "wc-ray");
+    }
+    s += `<polygon class="wc-main" points="0,-3 7,-6 7,6 0,3 0,5 -8,5 -8,-5 0,-5" transform="translate(${X(cy)} ${Y(cz)}) rotate(16.6)"/>`;
+    s += `<text class="wc-lbl" x="${X(cy) - 6}" y="${Y(cz) - 10}">camera</text>`;
+    s += `<text class="wc-lbl" x="${X(-0.22)}" y="10">desk</text><text class="wc-lbl" x="66" y="-84" text-anchor="end">wall</text>`;
+    side.innerHTML = s;
+  }
+
+  function render() {
+    const D = +dist.value;
+    const mm = lock.checked ? F0 * D / D0 : +focal.value;
+    focal.disabled = lock.checked;
+    if (lock.checked) focal.value = Math.round(mm);
+    f = 2000 * mm / 36;
+    cam = [0, -D * C, MID + D * S];
+    drawImage();
+    drawSide();
+    const front = f * 0.1 / D, back = f * 0.1 / (D + 0.4);
+    $("#wc-dv").textContent = D.toFixed(2) + " m";
+    $("#wc-fv").textContent = Math.round(mm) + " mm";
+    $(".wc-read").textContent = `Horizontal field of view ${Math.round(2 * Math.atan(18 / mm) * 180 / Math.PI)}°. ` +
+      `A 0.10 m width spans ${Math.round(front)} px on the front tumbler and ${Math.round(back)} px on the back one (ratio ${(front / back).toFixed(2)}).`;
+  }
+
+  dist.addEventListener("input", render);
+  focal.addEventListener("input", render);
+  lock.addEventListener("change", render);
+  render();
+})();
+</script>
+</body>
+</html>

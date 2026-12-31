@@ -15,5 +15,5 @@
 
   /* Map nodes default to a ring and the cover emblem to a disc. To draw something from
      the subject instead, style .node-icon and set --emblem to an SVG mask, as
-     inside-minecraft-java-edition/course.css does with a block. */
+     courses/inside-minecraft-java-edition/course.css does with a block. */
 }

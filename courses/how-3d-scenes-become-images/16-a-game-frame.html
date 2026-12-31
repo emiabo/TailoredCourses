@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en" data-course="how-3d-scenes-become-images">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A game frame, pass by pass · How 3D Scenes Become Images</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../../reader/reader.css">
+<link rel="stylesheet" href="course.css">
+<script src="../../reader/reader.js"></script>
+<script src="course-map.js" defer></script>
+<script src="../../reader/course.js" defer></script>
+</head>
+<body data-module="game-frame">
+<nav class="course-map" aria-label="Course progress"></nav>
+<main class="module">
+<h1><span class="num">16</span> A game frame, pass by pass</h1>
+
+<p>A game doesn’t draw its picture in one go. It builds each frame as a series of <strong>passes</strong>, where a pass is one round of GPU work that reads some images or lists and writes others. Once you know the passes, a settings menu reads like a list of which ones you are making cheaper.</p>
+
+<p>The example is a street in <cite>Cyberpunk 2077</cite>.</p>
+
+<figure>
+<img src="figures/cyberpunk-street.webp" alt="A rainy city street at night. A shop with a large yellow sign reading TURBO sits in the middle distance. A person in a yellow jacket walks toward it over wet, reflective pavement, with parked cars on both sides, a tree at the right, lit advertisements at the left and tall towers fading into haze behind." width="1600" height="900" loading="lazy">
+<figcaption>Official <cite>Cyberpunk 2077</cite> screenshot from the game’s Steam store page, © CD PROJEKT S.A. This is an unofficial fan work and is not approved/endorsed by CD PROJEKT RED.</figcaption>
+</figure>
+
+<p>CD PROJEKT RED has not published a full description of this frame. What we know in detail comes from two graphics programmers who captured frames of the PC version at launch in December 2020, with a free debugging tool called RenderDoc, and read through the list of commands. <a href="https://c0de517e.blogspot.com/2020/12/hallucinations-re-rendering-of.html">Angelo Pesce</a> captured at high settings and calls his own write-up speculation. <a href="https://zhangdoa.com/rendering-analysis-cyberpunk-2077">Hang Zhang</a> captured at Ultra, 1080p, without ray tracing. Treat what follows as careful outside observation of the launch version. Later patches, ray tracing and path tracing change several steps.</p>
+
+<h2>What the engine draws first</h2>
+
+<p>Before any drawing, the CPU does a frame’s worth of bookkeeping. It advances the simulation (physics, animation, traffic), works out where the camera is, decides which objects need drawing and records the commands for the GPU. Module 15 covered why this work can limit frame rate on its own.</p>
+
+<p>The GPU then runs passes roughly in this order. Engines differ in the details, and many passes overlap on the hardware.</p>
+
+<ol>
+<li>Small preparation jobs, such as drawing the animated content of in-world screens and billboards into textures.</li>
+<li>Shadow maps.</li>
+<li>Depth prepass.</li>
+<li>G-buffer.</li>
+<li>Ambient occlusion and other work that needs only depth and surface data.</li>
+<li>Lighting.</li>
+<li>Reflections and indirect light.</li>
+<li>Sky and volumetric fog.</li>
+<li>Transparent surfaces and particles.</li>
+<li>Temporal anti-aliasing or upscaling.</li>
+<li>Bloom, tone mapping and other image effects.</li>
+<li>Interface.</li>
+</ol>
+
+<p>Zhang’s capture starts with billboards and interface elements being drawn into textures, which is how a moving advertisement can appear on a wall later in the same frame. A <strong>shadow map</strong> (Module 10) is the scene’s depth as seen from a light. Pesce saw some being updated before anything else was drawn, while Zhang lists the main sun-shadow passes after the G-buffer, so the list above is not a strict order. Cyberpunk doesn’t redraw every map each frame: some are refreshed a piece at a time, which Pesce noticed because shadows visibly catch up when you drive fast.</p>
+
+<p>Next comes a <strong>depth prepass</strong>. The engine draws geometry writing only depth, with no color work. Afterwards, when the more expensive shaders run, the depth test (Module 10) can reject hidden pixels before shading them. Shading the same pixel several times because nearer surfaces were drawn later is called <strong>overdraw</strong>, and the prepass reduces it. Pesce found Cyberpunk’s prepass to be partial: it draws only a selection of the scene, so the cost of drawing geometry twice stays small.</p>
+
+<h2>Skipping what you can’t see</h2>
+
+<p>The cheapest object is one that is never submitted. Removing objects that can’t contribute to the picture is called <strong>culling</strong>. Each unit of “draw this object” that the CPU sends to the GPU is a <strong>draw call</strong>, and each one culled saves work on both processors.</p>
+
+<ul>
+<li><strong>Frustum culling</strong> drops objects outside the camera’s view volume, the pyramid from Module 3. A car behind you is rejected by testing a box around it against the sides of the pyramid. That is a few arithmetic operations, far cheaper than processing its triangles.</li>
+<li><strong>Occlusion culling</strong> drops objects that are inside the view but hidden behind something else, such as the streets behind the shop in the screenshot. The engine needs a quick, rough picture of what is in front, then tests each object’s box against it.</li>
+</ul>
+
+<p>Pesce saw no sign of the GPU doing this testing and concluded that Cyberpunk culled mostly on the CPU. A 2021 <a href="https://history.siggraph.org/wp-content/uploads/2022/06/2021-Talks-Dybisz_Shadows-Optimizations-in-Cyberpunk-2077.pdf">CD PROJEKT RED talk on shadows</a> confirms that a CPU occlusion buffer exists and describes using it to skip shadow-casting objects too. He also noticed that nearly all geometry draws used <strong>instancing</strong>, where one draw call places many copies of the same mesh (a hundred identical windows, say).</p>
+
+<p>Shadows have their own culling problem. An object outside your view can still cast a shadow into it, so each shadow map needs its own list of casters. In a dense city this list is long, which is why the talk is mostly about ways to shorten it.</p>
+
+<h2>Deferred rendering</h2>
+
+<p>The simple way to draw is <strong>forward rendering</strong>: for each surface as you draw it, compute its final color with all the lights. If the surface is later covered by a nearer one, that work is wasted, and a city with hundreds of neon lights makes it very wasteful.</p>
+
+<p><strong>Deferred rendering</strong> splits the job. The first pass records, for every pixel, what surface is visible there: its color, the direction it faces, how rough it is. Nothing is lit yet. These full-screen images together are the <strong>G-buffer</strong> (geometry buffer). A second pass lights each pixel once, using only that data. Here are the ingredients for the desk scene:</p>
+
+<figure>
+<div class="compare">
+<div><img src="figures/gbuffer-color.webp" alt="The desk scene drawn in flat colors with no lighting or shadows." width="420" height="519" loading="lazy">Base color</div>
+<div><img src="figures/gbuffer-normal.webp" alt="The same view in pinks, purples and blues, where each color stands for a surface direction." width="420" height="519" loading="lazy">Normal</div>
+<div><img src="figures/gbuffer-roughness.webp" alt="The same view in shades of gray: a light wall, a dark desk and a black band for the steel ring." width="420" height="519" loading="lazy">Roughness (black is smooth)</div>
+<div><img src="figures/gbuffer-metal.webp" alt="An almost entirely black image with a white band where the steel ring is." width="420" height="519" loading="lazy">Metallic (white is metal)</div>
+<div><img src="figures/gbuffer-depth.webp" alt="The same view in grays, with nearer objects darker than the far wall." width="420" height="519" loading="lazy">Depth (nearer is darker)</div>
+</div>
+<figcaption>Per-pixel surface data for the desk. Color here has no shading at all. In the normal image, the gradient across the tumbler shows its surface turning away, and only the steel ring is white in the metallic image.</figcaption>
+</figure>
+
+<p>Pesce describes Cyberpunk as a classic deferred renderer with a fairly ordinary layout: one image for normals, one for base color, one holding metalness, roughness, translucency and emissive (how much the surface glows), plus depth and a <strong>stencil</strong>, a small per-pixel tag marking things like moving objects, skin, vegetation and road. Zhang found the same three images and one more for <strong>motion vectors</strong>, which record how far each pixel’s surface moved on screen since the last frame. Pesce saw those written by separate passes for moving objects, and both authors describe <strong>decals</strong> (grime, road markings, posters stamped onto surfaces) being written into the G-buffer at the end.</p>
+
+<h3>How much memory that takes</h3>
+
+<p>Taking Zhang’s formats, each pixel needs 4 bytes each for color, normal, material and motion, and 8 bytes for depth with stencil, so 24 bytes. A 4K image has</p>
+
+<math display="block"><mn>3840</mn><mo>×</mo><mn>2160</mn><mo>=</mo><mn>8,294,400</mn><mtext> pixels</mtext></math>
+
+<math display="block"><mn>8,294,400</mn><mo>×</mo><mn>24</mn><mtext> bytes</mtext><mo>≈</mo><mn>199</mn><mtext> million bytes</mtext></math>
+
+<p>About 200 MB, a little over 1% of the RX 9070’s 16 GB. The capacity is modest; the traffic matters more, since this data is written and then read by several later passes every frame. That traffic scales with pixel count. Rendering internally at 1440p and upscaling (Module 20) brings the G-buffer to about 88 MB and cuts the per-pixel work by the same 2.25 times.</p>
+
+<h2>Lighting and transparent objects</h2>
+
+<h3>Ambient occlusion and lights</h3>
+
+<p>With depth and normals in hand, the GPU can estimate <strong>ambient occlusion</strong> (AO), the darkening in creases and contact points where surrounding geometry blocks some of the ambient light. Pesce found Cyberpunk computing it at half resolution in each direction and then smoothing it, and Zhang saw what appears to be the same half-size pass.</p>
+
+<p>Then the lighting. A night street may have hundreds of lights, and testing every one against every pixel would be 8.3 million times hundreds. The common answer is to cut the view into a 3D grid of cells and first make a list of which lights reach each cell. A pixel then only considers the lights in its cell’s list. With a flat grid of screen tiles this is <strong>tiled</strong> lighting; with slices in depth as well it is <strong>clustered</strong> lighting. From his capture Pesce inferred cells about 32 × 32 pixels on screen with 64 depth slices. At 4K, that would be 120 × 68 × 64, about 520,000 cells, with lighting run as compute shaders on 16 × 16 pixel tiles.</p>
+
+<h3>Reflections and indirect light</h3>
+
+<p>Lights you can point at are only part of the picture. Pesce’s impression was that most of Cyberpunk’s light at launch was indirect: light stored in a 3D grid around the camera, plus <strong>reflection probes</strong> (small all-round images captured at points in the world, updated a few at a time). On top of those it used <strong>screen-space reflections</strong>, which find reflections by searching the image already on screen (Module 18). Both authors describe it reusing the previous frame’s picture.</p>
+
+<h3>Fog and transparency</h3>
+
+<p>Sky and fog come next. Both authors found the fog computed in a small 3D texture covering the view, far coarser than the screen.</p>
+
+<p>Glass, smoke, water and holograms are the awkward cases for a deferred renderer. A G-buffer has room for exactly one surface per pixel. Through a window you need at least two, the glass and whatever is behind it, and blending them requires lighting each. So engines draw opaque things the deferred way, then draw transparent things afterwards, back to front, with forward shading against the finished picture. Cyberpunk adds a special pass that blurs what is seen through frosted glass. Zhang also saw holograms and water drawn after the temporal anti-aliasing step.</p>
+
+<p><strong>MSAA</strong> (multisample anti-aliasing) fits deferred rendering badly for a related reason. It keeps several depth and color samples per pixel so that edges can be smoothed. With deferred rendering, the whole G-buffer would have to hold them: at 4 samples, the 199 MB above becomes roughly 800 MB, and the lighting pass has to handle edge pixels sample by sample. This is why most deferred games offer temporal methods (Module 20) instead.</p>
+
+<h2>Post-processing and the interface</h2>
+
+<p>Everything after the scene is lit works on finished images and is called <strong>post-processing</strong>. Its cost mostly follows resolution and hardly depends on how busy the street is.</p>
+
+<ul>
+<li><strong>Temporal anti-aliasing or upscaling</strong> blends the new frame with history, using the motion vectors, to smooth edges and noise (Module 20).</li>
+<li><strong>Bloom</strong> spreads bright areas into a glow. Zhang saw the image halved in size six times for this, which makes a wide blur cheap.</li>
+<li><strong>Depth of field, motion blur, film grain, lens flare</strong> and similar effects imitate a camera.</li>
+<li><strong>Tone mapping</strong> (Module 13) fits the wide range of scene light into what the display can show, and color grading gives the look.</li>
+<li>The <strong>interface</strong> is drawn last, so that upscaling and effects don’t distort text.</li>
+</ul>
+
+<h3>Reading the street, region by region</h3>
+
+<p>Now look back at the screenshot. A promotional image may have been captured at settings, or with ray tracing, that we can’t know, so read the technique named for each region as the likely one.</p>
+
+<ul>
+<li><strong>Bottom center, the wet road.</strong> Lights from the shop and the taillights streak downward. A rasterized build would combine screen-space reflections with probes. Where a reflected object is off screen, only the probe can supply it (inferred).</li>
+<li><strong>Top center and right, the towers.</strong> The farthest ones are paler and bluer, with soft halos around lamps. That is fog accumulating with distance (inferred).</li>
+<li><strong>Left and middle, the neon and billboards,</strong> including the TURBO sign. These are surfaces that emit light in the material data, and bloom adds the surrounding glow. A sign that visibly lights the ground around it needs a separate light or an indirect lighting system (inferred).</li>
+<li><strong>Right edge, the tree.</strong> Foliage is usually flat cards with holes cut by a transparency mask. Zhang found that trees and bushes carry their own stencil tag. Thin leaves like these are where shimmering shows up.</li>
+<li><strong>Center and right of center, the two walking figures.</strong> Characters are animated meshes (Module 12). They are drawn with motion vectors, which temporal methods need, and they need shadows at their feet to look grounded.</li>
+<li><strong>Lower left and center, the cars.</strong> Glossy paint picks up reflections, and contact darkening under the chassis comes from shadows and ambient occlusion (inferred).</li>
+</ul>
+
+<h2>Unreal, REDengine and Northlight</h2>
+
+<p>An <strong>engine</strong> is the software that provides these passes and the tools to feed them. Three that you are likely to meet:</p>
+
+<table>
+<tr><th></th><th>Unreal Engine 5</th><th>REDengine 4</th><th>Northlight</th></tr>
+<tr><th>Maker</th><td>Epic Games, licensed to other studios</td><td>CD PROJEKT RED, in-house</td><td>Remedy, in-house</td></tr>
+<tr><th>Example games</th><td>Many, from many studios</td><td><cite>Cyberpunk 2077</cite></td><td><cite>Control</cite> (2019), <cite>Alan Wake 2</cite> (2023), <cite>Control Resonant</cite> (2026)</td></tr>
+<tr><th>Documented geometry and shadow features</th><td>Nanite virtualized geometry, virtual shadow maps (Modules 17 and 18)</td><td>CPU occlusion culling; cascaded, distant and local shadow maps</td><td>GPU-driven geometry pipeline; mesh shaders since <cite>Alan Wake 2</cite></td></tr>
+<tr><th>Source code</th><td>Open to registered developers through GitHub, under Epic’s license</td><td>Not public</td><td>Not public</td></tr>
+</table>
+
+<p>Unreal is <a href="https://dev.epicgames.com/documentation/unreal-engine/downloading-source-code-in-unreal-engine">unusual in that you can read it</a>: link a GitHub account to an Epic account, accept the license, and the source is there. It uses deferred shading by default and offers a <a href="https://dev.epicgames.com/documentation/unreal-engine/forward-shading-renderer-in-unreal-engine">forward renderer</a> with MSAA, aimed especially at VR.</p>
+
+<p>CD PROJEKT RED <a href="https://www.thewitcher.com/us/en/news/42167/a-new-saga-begins">announced in March 2022</a> that it was moving from REDengine to Unreal Engine 5, starting with the next <cite>Witcher</cite> game, so knowledge about REDengine’s specific quirks applies mainly to <cite>Cyberpunk</cite>.</p>
+
+<p>Remedy <a href="https://remedygames.com/article/how-northlight-makes-alan-wake-2-shine">wrote that <cite>Alan Wake 2</cite></a> introduced a GPU-driven rendering pipeline: the GPU, not the CPU, decides which pieces of geometry to draw, using mesh shaders and occlusion culling down to single pixels. It contrasts with the CPU culling Pesce observed in Cyberpunk. Remedy’s <a href="https://www.remedygames.com/northlight">engine page</a> lists the same approach for the engine behind its newer <cite>Control</cite> games.</p>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>You turn around in a city game and frame rate drops, although the new view looks simple. Which earlier step might be doing more work than the picture suggests?</li>
+<li>A scene has one opaque wall in front of a detailed room. What does the GPU save thanks to a depth prepass, and what does the CPU save only if the engine also does occlusion culling?</li>
+<li>Compute the G-buffer memory at 1920 × 1080 using 24 bytes per pixel. How many times larger is the 4K figure, and why exactly that factor?</li>
+<li>Why can’t a deferred lighting pass light a pane of glass and the wall behind it from the G-buffer alone?</li>
+<li>A scene has thousands of small lights, each reaching only a couple of meters. Explain why clustered lighting helps, and describe a light arrangement where it would help much less.</li>
+<li>Which entries in the pass list would you expect to get cheaper when you lower render resolution, and which mostly wouldn’t?</li>
+</ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://c0de517e.blogspot.com/2020/12/hallucinations-re-rendering-of.html">Hallucinations re: the rendering of Cyberpunk 2077</a> (Angelo Pesce, 2020). A guided tour of one captured frame, with images and candid uncertainty.</li>
+<li><a href="https://zhangdoa.com/rendering-analysis-cyberpunk-2077">Rendering analysis - Cyberpunk 2077</a> (Hang Zhang, 2020). A pass-by-pass listing with buffer formats.</li>
+<li><a href="https://learnopengl.com/Advanced-Lighting/Deferred-Shading">Deferred Shading</a> (LearnOpenGL). Builds a small deferred renderer in code, including the forward pass for what doesn’t fit.</li>
+<li><a href="https://www.aortiz.me/2018/12/21/CG.html">A Primer On Efficient Rendering Algorithms &amp; Clustered Shading</a> (aortiz.me, 2018). Forward, deferred, tiled and clustered, compared with diagrams.</li>
+<li><a href="https://www.adriancourreges.com/blog/2020/12/29/graphics-studies-compilation/">Graphics Studies Compilation</a> (Adrian Courrèges). An index of frame analyses for many games.</li>
+</ul>
+<p class="search-terms">Search terms: <span>RenderDoc frame analysis</span>, <span>deferred vs forward rendering</span>, <span>clustered shading</span>, <span>occlusion culling</span></p>
+
+</main>
+</body>
+</html>

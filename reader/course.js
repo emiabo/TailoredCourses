@@ -49,7 +49,7 @@
     nav.popover = "auto";
 
     const head = el("div", { className: "nav-head" },
-      el("a", { href: "../index.html", textContent: "← More courses" }));
+      el("a", { href: "../../index.html", textContent: "← More courses" }));
     head.append(el("span", { className: "settings-slot" }));
     head.lastChild.dataset.settings = "";
 

@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en" data-course="how-3d-scenes-become-images">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reading a settings menu · How 3D Scenes Become Images</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../../reader/reader.css">
+<link rel="stylesheet" href="course.css">
+<script src="../../reader/reader.js"></script>
+<script src="course-map.js" defer></script>
+<script src="../../reader/course.js" defer></script>
+</head>
+<body data-module="settings-menu">
+<nav class="course-map" aria-label="Course progress"></nav>
+<main class="module">
+<h1><span class="num">21</span> Reading a settings menu</h1>
+
+<p>This module turns a graphics menu into a set of predictions you can test. It goes through Cyberpunk 2077’s options, gives you three questions that work on any game, suggests an order for cutting settings on a 4K screen and shows how to check whether you were right.</p>
+
+<h2>Cyberpunk’s menu, option by option</h2>
+
+<figure>
+<img src="figures/cyberpunk-street.webp" alt="A rainy night street in a dense city, with tall lit towers, neon signs, haze, parked cars, a few people and reflections on the wet road." width="1600" height="900" loading="lazy">
+<figcaption>Cyberpunk 2077, official screenshot from its Steam store page, © CD PROJEKT S.A. This is an unofficial fan work and is not approved/endorsed by CD PROJEKT RED.</figcaption>
+</figure>
+
+<p>This one street exercises most of the menu: the wet road (reflections), the haze around the towers (volumetric fog), hundreds of signs and windows (local lights), the dark undersides of cars (ambient occlusion), and people and vehicles (crowd density, level of detail). Which settings were on when this picture was taken isn’t stated, so treat it as a map of where to look.</p>
+
+<p>The option names below come from PC Gamer’s settings guide for version 2.0 (September 2023), with later additions from CD Projekt Red’s patch notes up to 2.51 (December 2026). Your menu depends on your hardware and may differ slightly in wording or layout. Official documentation says little about how each option works internally, so the “what it changes” and cost columns are partly inferred from the names and from how these techniques usually behave.</p>
+
+<p>In the cost column, <em>pixels</em> means GPU time that grows with internal resolution, <em>geometry</em> means GPU time that grows with the triangles and objects drawn, <em>memory</em> means VRAM, and <em>CPU</em> means processor time.</p>
+
+<h3>Shadows and lighting</h3>
+
+<table>
+<thead><tr><th>Setting</th><th>What it changes</th><th>Cost</th><th>Watch for</th></tr></thead>
+<tbody>
+<tr><td>Cascaded Shadows Range</td><td>How far from the camera sun shadows are drawn in cascades (<a href="18-shadows-reflections-volumetrics.html">18</a>)</td><td>Geometry, CPU</td><td>Shadows appearing as you approach</td></tr>
+<tr><td>Cascaded Shadows Resolution</td><td>Size of those shadow maps (<a href="18-shadows-reflections-volumetrics.html">18</a>)</td><td>Pixels of the shadow map, memory</td><td>Stair-stepped or shimmering shadow edges</td></tr>
+<tr><td>Distant Shadows Resolution</td><td>Shadow detail far away</td><td>Memory, some geometry</td><td>Far buildings losing shadow shape</td></tr>
+<tr><td>Local Shadow Quality</td><td>Shadow maps for lamps and signs (<a href="10-rendering.html">10</a>)</td><td>Memory, pixels</td><td>Blurry or missing shadows indoors</td></tr>
+<tr><td>Local Shadows Mesh Quality</td><td>Which objects and how much detail go into those maps</td><td>Geometry, CPU</td><td>Small objects casting no shadow</td></tr>
+<tr><td>Contact Shadows</td><td>Short screen-space rays that add small shadows the maps miss (<a href="18-shadows-reflections-volumetrics.html">18</a>)</td><td>Pixels</td><td>Small objects seeming to float when off</td></tr>
+<tr><td>Ambient Occlusion</td><td>Darkening in creases and corners (<a href="18-shadows-reflections-volumetrics.html">18</a>)</td><td>Pixels</td><td>Flat corners when low, halos around figures</td></tr>
+<tr><td>Improved Facial Lighting Geometry</td><td>Extra geometric information for lighting faces (inferred from the name)</td><td>Geometry</td><td>Differences in close conversations</td></tr>
+<tr><td>Subsurface Scattering Quality</td><td>Light spreading under skin (<a href="08-materials.html">8</a>)</td><td>Pixels</td><td>Waxy or harsh, grainy faces</td></tr>
+</tbody>
+</table>
+
+<h3>Reflections, atmosphere, detail</h3>
+
+<table>
+<thead><tr><th>Setting</th><th>What it changes</th><th>Cost</th><th>Watch for</th></tr></thead>
+<tbody>
+<tr><td>Screen Space Reflections Quality</td><td>Sampling of screen-space reflections, up to a Psycho level (<a href="18-shadows-reflections-volumetrics.html">18</a>)</td><td>Pixels</td><td>Grain on wet roads, reflections cut off at screen edges</td></tr>
+<tr><td>Volumetric Fog Resolution</td><td>Fineness of the fog’s 3D grid (<a href="18-shadows-reflections-volumetrics.html">18</a>)</td><td>Pixels, memory</td><td>Blocky or swimming light shafts</td></tr>
+<tr><td>Volumetric Cloud Quality</td><td>Detail of the sky’s clouds (<a href="18-shadows-reflections-volumetrics.html">18</a>)</td><td>Pixels</td><td>Smeared or noisy clouds</td></tr>
+<tr><td>Mirror Quality</td><td>The extra view drawn for usable mirrors (inferred: the scene is rendered again)</td><td>Geometry, pixels, only at a mirror</td><td>Soft mirror image</td></tr>
+<tr><td>Max Dynamic Decals</td><td>How many marks such as bullet holes and splashes persist</td><td>Pixels, a little memory</td><td>Marks vanishing early</td></tr>
+<tr><td>Color Precision</td><td>Likely the number of bits in intermediate color buffers (inferred)</td><td>Memory bandwidth</td><td>Banding in fog and dark gradients</td></tr>
+<tr><td>Level of Detail (LOD)</td><td>Distance at which simpler models take over (<a href="17-geometry-and-textures.html">17</a>)</td><td>Geometry, CPU, memory</td><td>Pop-in while driving</td></tr>
+<tr><td>Crowd Density (may sit outside the Graphics tab)</td><td>Number of people and vehicles simulated and drawn (<a href="15-frame-time.html">15</a>, <a href="16-a-game-frame.html">16</a>)</td><td>CPU, geometry</td><td>Empty streets</td></tr>
+<tr><td>Anisotropy</td><td>Texture samples on surfaces seen at a slant (<a href="06-textures.html">6</a>)</td><td>Memory bandwidth, usually small</td><td>Blurry road ahead</td></tr>
+</tbody>
+</table>
+
+<h3>Ray tracing</h3>
+
+<table>
+<thead><tr><th>Setting</th><th>What it changes</th><th>Cost</th><th>Watch for</th></tr></thead>
+<tbody>
+<tr><td>Ray Tracing</td><td>Master switch for the options below (<a href="19-ray-and-path-tracing.html">19</a>)</td><td>Pixels, memory, CPU</td><td></td></tr>
+<tr><td>Ray-Traced Reflections</td><td>Traced reflections in place of screen-space ones</td><td>Pixels, heavy</td><td>Softness or grain</td></tr>
+<tr><td>Ray-Traced Sun Shadows, Local Shadows</td><td>Shadow rays in place of shadow maps</td><td>Pixels</td><td>Noise in penumbras</td></tr>
+<tr><td>Ray-Traced Lighting</td><td>Traced occlusion and bounced light</td><td>Pixels, heavy</td><td>Changed mood, slow response to lights</td></tr>
+<tr><td>Path Tracing</td><td>The whole lighting pipeline (<a href="19-ray-and-path-tracing.html">19</a>)</td><td>Pixels, very heavy</td><td>Boiling, smearing, lag</td></tr>
+</tbody>
+</table>
+
+<h3>Upscaling, frames and lens effects</h3>
+
+<table>
+<thead><tr><th>Setting</th><th>What it changes</th><th>Cost</th><th>Watch for</th></tr></thead>
+<tbody>
+<tr><td>FSR (2.1 or 4), DLSS, XeSS and their quality modes; Resolution Scaling</td><td>Internal resolution and how it is rebuilt (<a href="20-anti-aliasing-and-upscaling.html">20</a>)</td><td>Saves pixel work</td><td>Fizzing, ghosting, softness</td></tr>
+<tr><td>Frame Generation</td><td>Inserts interpolated frames (<a href="20-anti-aliasing-and-upscaling.html">20</a>)</td><td>Pixels, memory, latency</td><td>Artifacts around the interface and fast objects</td></tr>
+<tr><td>FSR Anti-Lag 2, NVIDIA Reflex</td><td>Shortens the queue between input and display</td><td>Negligible</td><td>Input feel</td></tr>
+<tr><td>DLSS Ray Reconstruction</td><td>Neural denoiser, GeForce only (<a href="19-ray-and-path-tracing.html">19</a>)</td><td>Pixels</td><td></td></tr>
+<tr><td>Motion Blur, Depth of Field</td><td>Imitations of a camera (<a href="s2-lenses.html">S2</a>)</td><td>Pixels, small</td><td>Preference</td></tr>
+<tr><td>Film Grain, Chromatic Aberration, Lens Flare, Vignette</td><td>Post-processing that imitates film and lenses (<a href="16-a-game-frame.html">16</a>)</td><td>Pixels, very small</td><td>Preference; aberration softens screen edges</td></tr>
+</tbody>
+</table>
+
+<p>Launch-era reviews also mention a texture quality setting that the 2.0 list doesn’t include. In games that have one, it mostly costs memory (<a href="17-geometry-and-textures.html">Module 17</a>).</p>
+
+<h2>Three questions to ask about any setting</h2>
+
+<p>Menus in other games use other names, and three questions get you most of the way.</p>
+
+<h3>Does it scale with pixels, objects or memory?</h3>
+
+<p>Pixel work (ambient occlusion, reflections, fog, ray tracing) shrinks when you lower the internal resolution. Object work (draw distance, crowd density, shadow casters) barely does, and much of it lands on the CPU. Memory settings (textures) change frame time very little until VRAM runs out, and then they cause stutter or blur. So the first step is finding out what limits you (<a href="15-frame-time.html">Module 15</a>). Cutting a pixel setting in a CPU-bound game changes nothing.</p>
+
+<h3>What does it approximate?</h3>
+
+<p>Every option stands in for some behavior of light or of a camera. Knowing which tells you where on screen to look: reflections in water and glass, ambient occlusion where objects meet the floor, shadow resolution along edges.</p>
+
+<h3>What breaks when it’s low?</h3>
+
+<p>Some settings fail quietly, and others fail in motion: shimmer, pop-in, trails. A still screenshot hides the second kind. Compare while walking and turning.</p>
+
+<h2>A cutting order for 4K</h2>
+
+<p>This order is for a 4K screen and a card in the class of the RX 9070, assuming you are GPU-bound. It is reasoned guidance, not a measurement of every scene, and you should stop as soon as you reach the frame time you want.</p>
+
+<ol>
+<li><strong>Path tracing.</strong> The largest single cost, and the one that drags everything else to low internal resolution (<a href="19-ray-and-path-tracing.html">Module 19</a>).</li>
+<li><strong>Other ray tracing</strong>, one effect at a time. Keep whichever you actually notice.</li>
+<li><strong>Upscaling.</strong> A lever more than a cut. FSR Quality shades 44% of the pixels of 4K and Balanced 35%, which speeds up every pixel-bound setting at once. With the neural FSR available, Quality is a sensible default before giving up effects.</li>
+<li><strong>Volumetric fog and clouds.</strong> Smooth, soft effects that tolerate lower resolution well. Tom’s Hardware (December 2020, launch-era version) found dropping fog to low worth another 10 to 15% after reflections.</li>
+<li><strong>Screen-space reflections, above all Psycho.</strong> ComputerBase reported that Psycho cost about a third of the frame rate (33% on a Radeon RX 6800 XT and 31% on a GeForce RTX 3080, December 2020) with no visible improvement over Ultra in their screenshots. Later patches changed the renderer, so measure it.</li>
+<li><strong>Shadows.</strong> Lower resolution first, then range. Individual shadow options tend to be modest.</li>
+<li><strong>Ambient occlusion.</strong> Modest savings; its absence is visible.</li>
+<li><strong>Crowd density and level of detail</strong>, only if the CPU is the limit. Otherwise they buy little and empty the city.</li>
+</ol>
+
+<p>Keep textures and anisotropic filtering high while VRAM allows, since they cost little frame time and the RX 9070 has 16 GB. Turn motion blur and depth of field on or off according to taste.</p>
+
+<h2>Checking a prediction</h2>
+
+<p>A prediction is only worth something if the test could show it wrong.</p>
+
+<ol>
+<li><strong>Fix the scene.</strong> Use a built-in benchmark (in Cyberpunk, Settings, then Run Benchmark) or load the same save and hold the same view.</li>
+<li><strong>Turn off what hides the difference.</strong> Frame generation, VSync, frame caps and dynamic resolution all off.</li>
+<li><strong>Change one setting.</strong> Restart if the game asks for it.</li>
+<li><strong>Warm up.</strong> Discard the first run, while shaders compile and textures load.</li>
+<li><strong>Run three times</strong> for each configuration and take the middle value.</li>
+<li><strong>Compare milliseconds.</strong> Frame time is 1000 ÷ FPS (<a href="15-frame-time.html">Module 15</a>). A change smaller than the spread between identical runs is not a result.</li>
+<li><strong>Watch GPU use</strong> in the driver overlay. If it sits well below full, something else is the limit, and pixel settings will look free.</li>
+</ol>
+
+<p>Say you predicted that Psycho reflections cost 4 ms more than Ultra, and fog at Medium saves 2 ms. This program does the arithmetic on made-up readings:</p>
+
+<pre><code>from statistics import median
+
+# Three benchmark runs each, average FPS. Replace with your own.
+runs = {
+    "baseline":            [62.1, 61.4, 61.8],
+    "SSR Ultra -&gt; Psycho": [47.0, 46.2, 46.9],
+    "Fog Ultra -&gt; Medium": [66.8, 67.5, 66.9],
+}
+
+def ms(fps_runs):
+    return median(1000 / fps for fps in fps_runs)
+
+base = ms(runs["baseline"])
+for name, fps in runs.items():
+    spread = 1000 / min(fps) - 1000 / max(fps)
+    print(f"{name:20} {ms(fps):6.2f} ms  change {ms(fps) - base:+6.2f}  spread {spread:.2f}")</code></pre>
+
+<pre><code>baseline              16.18 ms  change  +0.00  spread 0.18
+SSR Ultra -> Psycho   21.32 ms  change  +5.14  spread 0.37
+Fog Ultra -> Medium   14.95 ms  change  -1.23  spread 0.16</code></pre>
+
+<p>In this invented example the reflection guess was close and the fog saving was smaller than predicted, though still well above the spread. Note also that 5 ms is a different number of frames per second depending on where you start: from 60 fps it takes you to about 46, and from 120 fps to 75.</p>
+
+<p>The same questions apply away from Cyberpunk, and to the desk from Part 1: its steel ring needs something to reflect, its coaster needs a shadow to sit on, and each game setting is a choice about how carefully to compute things like those.</p>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>Dropping from FSR Quality to Performance leaves your frame rate unchanged. Which settings on this page are still worth trying, and why?</li>
+<li>A game has a “contact hardening shadows” option you have never seen. Apply the three questions to it.</li>
+<li>Textures at Ultra give the same average FPS as at High but stutter when you turn quickly. What is happening?</li>
+<li>Why should frame generation be off while measuring the cost of fog?</li>
+<li>Three runs give 58, 63 and 60 FPS before a change and 61, 64 and 62 after it. Can you claim the setting saves time?</li>
+</ol>
+
+<h2>Exercises</h2>
+<ol class="exercises">
+<li><p>Choose three settings in a game you play: one you think is pixel-bound, one object-bound and one memory-bound. For each, write down before measuring how many milliseconds it will change and what you expect to see.</p></li>
+<li><p>Measure with the procedure above. Put your FPS readings into the program and run it with <code>uv run ms.py</code>.</p></li>
+<li><p>Repeat the pixel-bound test at a lower internal resolution. Predict the new saving first by scaling the old one by the ratio of pixel counts, then see how close that comes.</p></li>
+</ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://www.pcgamer.com/the-best-settings-for-cyberpunk-2077">The best settings for Cyberpunk 2077 2.0 and Phantom Liberty</a> (PC Gamer, 2023). The option list, with one set of recommendations.</li>
+<li><a href="https://www.computerbase.de/2020-12/cyberpunk-2077-benchmark-test/">Cyberpunk 2077 im Benchmark-Test</a> (ComputerBase, 2020, in German). Preset comparisons and the cost of Psycho reflections at launch.</li>
+<li><a href="https://www.tomshardware.com/news/cyberpunk-2077-pc-benchmarks-settings-performance-analysis">Cyberpunk 2077 PC Benchmarks, Settings, and Performance Analysis</a> (Tom’s Hardware, 2020). Which settings mattered at launch.</li>
+<li><a href="https://www.cyberpunk.net/en/news/52120/check-out-whats-coming-to-night-city-in-the-edgerunners-2-update-for-cyberpunk-2077">Edgerunners 2 Update preview</a> (CD Projekt Red, 2026). The patch 2.5 changes to upscaling options.</li>
+</ul>
+<p class="search-terms">Search terms: <span>Cyberpunk 2077 optimized settings</span>, <span>built-in benchmark methodology</span>, <span>frame time comparison</span>, <span>VRAM stutter</span></p>
+
+</main>
+</body>
+</html>

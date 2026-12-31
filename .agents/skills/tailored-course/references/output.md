@@ -2,7 +2,7 @@
 
 ## Layout
 
-Create `<course-slug>/` at the root of the TailoredCourses checkout containing this skill. Use lowercase letters and digits with single hyphens between words, never spaces. Keep published paths stable. Use relative links throughout so both GitHub Pages and local copies work.
+Create `courses/<course-slug>/` in the TailoredCourses checkout containing this skill. Use lowercase letters and digits with single hyphens between words, never spaces. Keep published paths stable. Use relative links throughout so both GitHub Pages and local copies work.
 
 Treat every file as public. Describe the intended reader’s starting knowledge, goals and tools in general terms. Omit private details and conversation history.
 
@@ -15,7 +15,7 @@ reader/             shared by the landing page and every course
   course.js         course map, section links, contents page, end of module
   fonts/            the wordmark and STIX Two Math, with licenses
 tools/              asset scripts, run with uv
-<course-slug>/
+courses/<course-slug>/
   index.html        title, outcome, assumptions, outline
   01-<slug>.html    one page per module, numbered in main-line order
   s1-<slug>.html    side modules
@@ -29,7 +29,7 @@ Plain HTML, CSS, and JavaScript with no build step. It must work when opened str
 
 ## Starting a course
 
-Copy `references/starter/` to the repository root as `<course-slug>/`. Replace `home-espresso` with the slug in every page’s `<html data-course>`, in the selector at the top of `course.css`, and the course name in `manifest.webmanifest`. Replace the example modules with the locked outline, then give the course its own look (see [the design guide](design.md)).
+Copy `references/starter/` to `courses/<course-slug>/`. Replace `home-espresso` with the slug in every page’s `<html data-course>`, in the selector at the top of `course.css`, and the course name in `manifest.webmanifest`. Replace the example modules with the locked outline, then give the course its own look (see [the design guide](design.md)).
 
 Every page loads these files in this order. `reader.js` runs without `defer` and after the stylesheets so saved settings apply before the page is drawn.
 
@@ -42,11 +42,11 @@ Every page loads these files in this order. `reader.js` runs without `defer` and
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="../reader/reader.css">
+<link rel="stylesheet" href="../../reader/reader.css">
 <link rel="stylesheet" href="course.css">
-<script src="../reader/reader.js"></script>
+<script src="../../reader/reader.js"></script>
 <script src="course-map.js" defer></script>
-<script src="../reader/course.js" defer></script>
+<script src="../../reader/course.js" defer></script>
 </head>
 <body data-module="<module-id>">
 <nav class="course-map" aria-label="Course"></nav>
@@ -129,7 +129,7 @@ Each course fixes its look in `course.css`. Put every rule under the course’s 
 }
 ```
 
-`reader/reader.css` derives muted text, rules, code backgrounds and the current-module highlight from these. Other tokens a course may set: `--mono`, `--heading-weight`, `--heading-tracking`, `--radius`, and any colors its figures use, such as the axis colors in `how-3d-scenes-become-images/course.css`.
+`reader/reader.css` derives muted text, rules, code backgrounds and the current-module highlight from these. Other tokens a course may set: `--mono`, `--heading-weight`, `--heading-tracking`, `--radius`, and any colors its figures use, such as the axis colors in `courses/how-3d-scenes-become-images/course.css`.
 
 **Node icon.** Style `.node-icon` to draw the map icon in `var(--block)`, the part color. It is a ring by default, filled in once completed, and holds five empty `<i>` elements, hidden until a course shapes them; the Minecraft course uses them as the faces of a cube. Size everything from `--node-size`, since side modules are smaller. For movement on hover, animate `.node-icon` under `.map-node:is(:hover, :focus-visible)` inside a `prefers-reduced-motion: no-preference` query. `reader.css` places the checkmark over completed modules.
 
@@ -146,7 +146,7 @@ Add the course to the root `index.html`: link its `course.css` in the `<head>`, 
 ```html
 <li class="book" data-course="home-espresso">
   <div class="cover">
-    <h2><a href="home-espresso/index.html">Home Espresso</a></h2>
+    <h2><a href="courses/home-espresso/index.html">Home Espresso</a></h2>
     <p>One sentence on the problem the course solves.</p>
     <div class="foot"><span class="emblem" aria-hidden="true"></span></div>
   </div>

@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en" data-course="how-3d-scenes-become-images">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modeling: meshes and topology · How 3D Scenes Become Images</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../../reader/reader.css">
+<link rel="stylesheet" href="course.css">
+<script src="../../reader/reader.js"></script>
+<script src="course-map.js" defer></script>
+<script src="../../reader/course.js" defer></script>
+</head>
+<body data-module="modeling">
+<nav class="course-map" aria-label="Course progress"></nav>
+<main class="module">
+<h1><span class="num">4</span> Modeling: meshes and topology</h1>
+
+<p>Almost every solid object in a render or a game is a mesh, a list of points joined into flat pieces. Once you can read that list, you can tell why a model shades oddly, why a “low poly” cup has a jagged outline, and what a modeling tool is doing to your data when you press a button.</p>
+
+<h2>Vertices, edges and faces</h2>
+
+<p>A <strong>vertex</strong> is a point in space (plural <strong>vertices</strong>). An <strong>edge</strong> is a straight line between two vertices. A <strong>face</strong> is a flat patch bounded by a loop of edges. A <strong>mesh</strong> is stored mainly as two arrays:</p>
+
+<ul>
+<li>the vertex positions, three numbers each;</li>
+<li>the faces, each a list of positions in the first array (indices, counting from 0).</li>
+</ul>
+
+<p>Here is a complete mesh for a square pyramid with a 2 m base and a height of 2 m, run from Blender 5.3’s Text Editor:</p>
+
+<pre><code>import bpy
+
+vertices = [(-1, -1, 0), (1, -1, 0), (1, 1, 0), (-1, 1, 0), (0, 0, 2)]
+faces = [(0, 3, 2, 1), (0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)]
+
+mesh = bpy.data.meshes.new("Pyramid")
+mesh.from_pydata(vertices, [], faces)
+mesh.update()
+bpy.context.collection.objects.link(bpy.data.objects.new("Pyramid", mesh))
+
+mesh.calc_loop_triangles()
+print(len(mesh.vertices), "vertices,", len(mesh.edges), "edges,",
+      len(mesh.polygons), "faces,", len(mesh.loop_triangles), "triangles")
+for face in mesh.polygons:
+    print(tuple(face.vertices), "normal", tuple(round(n, 2) + 0 for n in face.normal))</code></pre>
+
+<p>It prints:</p>
+
+<pre><code>5 vertices, 8 edges, 5 faces, 6 triangles
+(0, 3, 2, 1) normal (0.0, 0.0, -1.0)
+(0, 1, 4) normal (0.0, -0.89, 0.45)
+(1, 2, 4) normal (0.89, 0.0, 0.45)
+(2, 3, 4) normal (0.0, 0.89, 0.45)
+(3, 0, 4) normal (-0.89, 0.0, 0.45)</code></pre>
+
+<figure>
+<svg viewBox="-140 -135 270 185" style="display:block;width:100%;max-width:24rem;margin:auto" role="img" aria-label="A square pyramid with its vertices numbered 0 to 4 and an arrow pointing out of the front face">
+<g fill="none" stroke="var(--text)" stroke-width="1.5" stroke-linejoin="round">
+<path d="M-100 30 L20 30 L100 -30 L0 -110 Z M20 30 L0 -110"/>
+<path d="M-100 30 L-20 -30 L100 -30 M-20 -30 L0 -110" stroke-dasharray="4 4" stroke="var(--muted)"/>
+</g>
+<g stroke="var(--accent)" stroke-width="2.5" fill="var(--accent)">
+<path d="M-27 -17 L-80 -13"/><path d="M-88 -12.4 L-78 -18 L-77 -8 Z" stroke="none"/>
+</g>
+<g fill="var(--text)" font-size="13" font-family="var(--sans)">
+<circle cx="-100" cy="30" r="3.5"/><circle cx="20" cy="30" r="3.5"/><circle cx="100" cy="-30" r="3.5"/><circle cx="-20" cy="-30" r="3.5"/><circle cx="0" cy="-110" r="3.5"/>
+<text x="-113" y="46">0</text><text x="20" y="48">1</text><text x="108" y="-30">2</text><text x="-14" y="-35">3</text><text x="6" y="-116">4</text>
+<text x="-134" y="-24" fill="var(--accent)">normal</text>
+</g>
+</svg>
+<figcaption>Vertex numbers are positions in the <code>vertices</code> list. The face (0, 1, 4) is the one facing you, and its arrow is the direction Blender computed for it.</figcaption>
+</figure>
+
+<p>You never listed edges; Blender derived them from the faces. Notice too that vertex 4 is stored once and referred to four times. Move it, and all four side faces follow. Sharing vertices is what holds a mesh together as one surface.</p>
+
+<p>A closed mesh where every edge belongs to exactly two faces is <strong>manifold</strong>: it encloses a volume, with a clear inside and outside. An edge with one face (a hole) or three faces (a fin sticking out) makes it non-manifold. That causes trouble for anything that needs an inside, such as glass, physics or 3D printing. Blender finds these with <em>Select &gt; Select All by Trait &gt; Non Manifold</em> in Edit Mode.</p>
+
+<h3>Triangles are drawn, quads are edited</h3>
+
+<p>A <strong>triangle</strong> has three corners, a <strong>quad</strong> has four, and a face with more is called an <strong>n-gon</strong>. Graphics hardware and ray tracers work on triangles, so every mesh is split into them before drawing. The pyramid’s five faces become six triangles. Three points always lie in one flat plane, so a triangle can only be one shape.</p>
+
+<p>A quad can be bent. Take a 1 m square and raise one corner by 1 m. It can be split along either diagonal, and the two results differ. Along the diagonal through the raised corner, the middle of the face sits 0.5 m high. Along the other diagonal, which joins two corners that stayed down, the middle is at 0 m. Keep quads nearly flat and the choice stops mattering.</p>
+
+<p>Modelers still work in quads because quads form orderly rows and columns. You can select a whole ring of them, cut a new ring through the middle, and smooth them predictably. In a soup of triangles, those rows are lost.</p>
+
+<h2>Which way a face points</h2>
+
+<p>The arrows in the printed output are <strong>normals</strong>. A face’s normal is a vector of length 1, standing perpendicular to the face and pointing out of its front side. The renderer needs it to work out how light strikes the surface (Module 7).</p>
+
+<p>You get a normal from two edges of the face with the <strong>cross product</strong>. It takes two vectors and returns a third that is perpendicular to both:</p>
+
+<math display="block"><mi>a</mi><mo>×</mo><mi>b</mi><mo>=</mo><mrow><mo>(</mo><msub><mi>a</mi><mi>y</mi></msub><msub><mi>b</mi><mi>z</mi></msub><mo>−</mo><msub><mi>a</mi><mi>z</mi></msub><msub><mi>b</mi><mi>y</mi></msub><mo>,</mo><mspace width=".5em"/><msub><mi>a</mi><mi>z</mi></msub><msub><mi>b</mi><mi>x</mi></msub><mo>−</mo><msub><mi>a</mi><mi>x</mi></msub><msub><mi>b</mi><mi>z</mi></msub><mo>,</mo><mspace width=".5em"/><msub><mi>a</mi><mi>x</mi></msub><msub><mi>b</mi><mi>y</mi></msub><mo>−</mo><msub><mi>a</mi><mi>y</mi></msub><msub><mi>b</mi><mi>x</mi></msub><mo>)</mo></mrow></math>
+
+<p>For the front face (0, 1, 4), take the two edges that start at vertex 0:</p>
+
+<ul>
+<li><var>a</var> = vertex 1 − vertex 0 = (1, −1, 0) − (−1, −1, 0) = (2, 0, 0)</li>
+<li><var>b</var> = vertex 4 − vertex 0 = (0, 0, 2) − (−1, −1, 0) = (1, 1, 2)</li>
+</ul>
+
+<p>Then <var>a</var> × <var>b</var> = (0×2 − 0×1, 0×1 − 2×2, 2×1 − 0×1) = (0, −4, 2). Its length is √(16 + 4) ≈ 4.47, and dividing by that length gives (0, −0.89, 0.45), the normal Blender printed. It leans toward −y, the front, and upward, as a sloping front face should.</p>
+
+<h3>Winding order and inside-out faces</h3>
+
+<p>Swap the order and compute <var>b</var> × <var>a</var>, and you get (0, 4, −2), pointing into the pyramid. So the order of indices in a face carries information. Blender’s rule, shared by most tools, is that <strong>the front is the side from which the vertices run counter-clockwise</strong>. This order is the face’s <strong>winding</strong>. Curl the fingers of your right hand along it and your thumb gives the normal.</p>
+
+<p>Write that face as (0, 4, 1) instead and it is inside out. In a plain solid render you may not notice. Games often skip drawing the back side of triangles to save work, so there the face vanishes and you see into the object. Turn on <em>Face Orientation</em> in Blender’s viewport overlays to check: faces you are seeing from behind turn red. <em>Mesh &gt; Normals &gt; Recalculate Outside</em> (<kbd>Shift</kbd>+<kbd>N</kbd>) usually fixes a closed mesh, and <em>Flip</em> reverses selected faces by hand.</p>
+
+<h3>Flat and smooth shading</h3>
+
+<p>With <strong>flat shading</strong>, every point on a face uses the face’s one normal, so the whole face gets one orientation and the edges between faces show. With <strong>smooth shading</strong>, the renderer gives each vertex a normal averaged from the faces around it, then blends those vertex normals across each face. The light now changes gradually, as it would on a curve. The blending only changes the normals. The vertices stay where they were.</p>
+
+<figure>
+<div class="compare">
+<div><img src="figures/mesh-12-flat.webp" alt="Gray tumbler body with 12 flat-shaded sides and black lines along its edges; each side is a distinct band of tone" width="420" height="799" loading="lazy">12 segments, flat</div>
+<div><img src="figures/mesh-12-smooth.webp" alt="The same 12-sided tumbler with tones blending from side to side, its outline and wire lines still angular" width="420" height="799" loading="lazy">12 segments, smooth</div>
+<div><img src="figures/mesh-64-smooth.webp" alt="Tumbler with 64 narrow sides, a round-looking outline and many closely spaced vertical wire lines" width="420" height="799" loading="lazy">64 segments, smooth</div>
+</div>
+<figcaption>Smooth shading hides the facets inside the outline. The top rim of the middle model still shows a 12-sided polygon.</figcaption>
+</figure>
+
+<p>The <strong>silhouette</strong>, the outline against the background, comes from the real geometry. A 12-sided ring with the tumbler’s 49.5 mm radius dips 49.5 × (1 − cos 15°) ≈ 1.7 mm inside the true circle halfway along each side. At the size the tumbler appears in the photo, about 2.5 pixels per millimeter, that is roughly 4 pixels and visible. With 64 sides the dip is 0.06 mm, far less than a pixel.</p>
+
+<p>Smoothing should stop at corners that are meant to be sharp, such as the step between the steel ring and the lid. You can mark edges as sharp, or use <em>Shade Auto Smooth</em>, which does it for edges where neighboring faces meet at more than a chosen angle.</p>
+
+<h2>What makes topology good</h2>
+
+<p><strong>Topology</strong> means how the vertices are connected, as opposed to where they are. Two meshes can have the same shape with very different topology, and one of them will be much easier to work with. Useful habits:</p>
+
+<ul>
+<li><strong>Evenly sized quads.</strong> Long slivers and sudden changes of density tend to shade unevenly when smoothed or subdivided.</li>
+<li><strong>Edge loops where the shape changes.</strong> An <em>edge loop</em> is a connected line of edges running around the object. In the wireframes above, the horizontal loops crowd together at the shoulder and the lid, where the profile turns, and the straight upper wall has almost none. Vertices are spent where they describe something.</li>
+<li><strong>Loops that follow bending.</strong> A character’s elbow needs rings of edges around the joint so that it folds like a sleeve. A tumbler never bends, so it can be much less careful.</li>
+<li><strong>Few, well placed poles.</strong> A <strong>pole</strong> is a vertex where some number of edges other than four meet. Some are unavoidable, but they can cause pinched shading, so keep them away from curved, visible places. The center of the lid is a pole with one edge per segment, the dark fan you can see on the 64-segment model.</li>
+<li><strong>N-gons only where the surface is flat.</strong> A flat lid or base can be a single 96-sided face with no visible harm. On a curved or bending surface, the hidden split into triangles starts to show.</li>
+</ul>
+
+<p>“Good” depends on the job. A still image of a rigid object forgives almost anything that shades cleanly. Animated characters and models that will be subdivided are much stricter.</p>
+
+<h2>Spinning a profile into a tumbler</h2>
+
+<p>A tumbler, apart from its handle and straw, looks the same from every side around its vertical axis. So you only need its outline on one side, the <strong>profile</strong>, and can spin that around the axis. The course’s model of the desk uses these points, as (radius, height) pairs in meters, from the middle of the bottom up and back to the middle of the lid:</p>
+
+<pre><code>(0.0, 0.0), (0.0305, 0.0), (0.0335, 0.001), (0.0350, 0.004), (0.0375, 0.060),
+(0.0385, 0.071), (0.0415, 0.077), (0.0465, 0.083), (0.0488, 0.090), (0.0492, 0.100),
+(0.0495, 0.1945), (0.0495, 0.1950), (0.0490, 0.1953), (0.0490, 0.2070),
+(0.0503, 0.2075), (0.0506, 0.2090), (0.0506, 0.2125), (0.0498, 0.2140),
+(0.0465, 0.2140), (0.0455, 0.2125), (0.0, 0.2125)</code></pre>
+
+<p>Read it from the bottom: a slightly rounded base edge, a narrow lower section widening gently from 35 to 37.5 mm, a shoulder that flares out between 71 and 90 mm, the painted wall, the steel ring from 195 mm, and the lid. The radii are estimates from the photo.</p>
+
+<p>Blender offers two ways to spin it:</p>
+
+<ul>
+<li>The <strong>Screw modifier</strong>. A <strong>modifier</strong> is a step that generates geometry on the fly and leaves your original data editable. Set the axis to Z, the angle to 360°, the screw offset to 0, both step counts to 96, and turn on <em>Merge Vertices</em>. You can still move profile points afterward and the tumbler updates.</li>
+<li>The <strong>Spin tool</strong> in Edit Mode. It extrudes the selected profile in a circle around the 3D cursor and creates real vertices immediately. Its <em>Auto Merge</em> option joins the first and last copies on a full turn.</li>
+</ul>
+
+<p>The 21 points spun in 96 steps give 1,826 vertices and 1,920 faces (19 rings of 96, plus one point at each end of the axis). Of the faces, 1,728 are quads and 192 are triangles fanning from the two poles, so the graphics card draws 3,648 triangles.</p>
+
+<aside class="note"><p>Check the normals after spinning. With this profile drawn from bottom to top, Blender 5.3.1’s Screw modifier at default settings produced faces pointing inward. Turning on <em>Calculate Order</em> in the modifier turned them outward; <em>Flip</em> is the manual alternative.</p></aside>
+
+<h2>Bevels and subdivision</h2>
+
+<p>No real object has a perfectly sharp edge. Even a crisp wooden slat is rounded by a fraction of a millimeter, and that narrow curved strip faces many directions at once, so somewhere along it there is usually a spot angled to reflect a light into the camera. That is the thin bright line you see along real edges. A computer cube with mathematically sharp edges has no such strip and looks artificial.</p>
+
+<p>A <strong>bevel</strong> replaces a sharp edge with one or more narrow faces. Blender has a Bevel tool and a Bevel modifier; you choose a width and a number of segments. The coaster is 17 small boxes, with 102 faces in total. A 0.4 mm bevel with 3 segments on every edge raises that to 1,666 faces and 3,196 triangles. The strip is only about a pixel wide in the photo’s framing, and it still catches light.</p>
+
+<h3>Subdivision surfaces</h3>
+
+<p><strong>Subdivision</strong> splits each face into smaller ones and moves the vertices to make a smoother surface. Blender’s Subdivision Surface modifier uses the Catmull–Clark method, where each level turns every quad into four. The counts grow fast:</p>
+
+<table>
+<thead><tr><th>Level</th><th>Cube faces</th><th>Tumbler body faces</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>6</td><td>1,920</td></tr>
+<tr><td>1</td><td>24</td><td>7,488</td></tr>
+<tr><td>2</td><td>96</td><td>29,952</td></tr>
+<tr><td>3</td><td>384</td><td>119,808</td></tr>
+</tbody>
+</table>
+
+<p>(At level 1 the tumbler’s 192 pole triangles become three quads each, so it grows by a little less than four.)</p>
+
+<p>The smoothing pulls corners inward. A 2 m cube, subdivided a few times, becomes a ball-like blob with a radius of roughly 0.85 m. To keep a corner tight, add extra edge loops close beside it (<em>supporting loops</em>) or give the edge a <em>crease</em> value. You model a light “cage” mesh and let the computer produce the dense surface, which is why even quads matter so much here.</p>
+
+<h2>Where sculpting fits</h2>
+
+<p><strong>Sculpting</strong> shapes a dense mesh with brushes, something like clay, and suits faces, rocks, cloth folds and other forms with no neat profile. Since brushing stretches polygons, Blender can add detail under the brush as you go (<em>Dynamic Topology</em>), rebuild the whole mesh at an even density (<em>Remesh</em>), or sculpt on stacked subdivision levels (<em>Multiresolution</em>).</p>
+
+<p>A sculpt may have millions of faces and messy topology. The usual next step is <strong>retopology</strong>, building a light, orderly quad mesh over it, and then <strong>baking</strong> the fine detail into a normal map, an image that tells the renderer which way the surface should appear to face (Module 6). A tumbler and a pallet need none of this.</p>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>A mesh has a face listed as (2, 5, 9) and its neighbor as (5, 2, 7). Do these two triangles agree about which side is the front? Think about the direction each one travels along the shared edge.</li>
+<li>A game’s cylindrical pillar looks smoothly lit but has a visibly angular outline. Which change to the model fixes it, and why won’t a smoothing option?</li>
+<li>Compute the normal of the triangle (0, 0, 0), (0, 3, 0), (0, 0, 2). Which way does it point, and what order of vertices would reverse it?</li>
+<li>A 500-quad character gets a Subdivision Surface modifier at level 3. About how many faces is that?</li>
+<li>Where would you add edge loops to make a mug’s rim stay crisp under subdivision?</li>
+</ol>
+
+<h2>Exercises</h2>
+<ol class="exercises">
+<li><p><strong>Tumbler.</strong> Add a plane, merge its vertices into one (<kbd>M</kbd> &gt; <em>At Center</em>), and extrude a chain of points in the XZ plane at the profile coordinates above (<var>x</var> = radius, <var>z</var> = height). Add the Screw modifier with the settings from this module. Turn on Face Orientation and confirm no red is visible from outside. Then apply Shade Auto Smooth.</p></li>
+<li><p><strong>Coaster.</strong> Build the pallet from boxes, in millimeters (width × depth × height):</p>
+<ul>
+<li>five top slats, 104 × 16.2 × 4, centered at height 18 and spaced 17.6 apart in depth;</li>
+<li>nine blocks, 8 × 12 × 12, at height 10, in a 3 × 3 grid at <var>x</var> = −48, 0, 48 and <var>y</var> = −38, 0, 38;</li>
+<li>three bottom runners, 104 × 12 × 4, at height 2 and <var>y</var> = −38, 0, 38.</li>
+</ul>
+<p>Model one of each and duplicate it. Add a 0.4 mm bevel. If the bevel comes out uneven, you scaled the object; apply the scale with <kbd>Ctrl</kbd>+<kbd>A</kbd>.</p></li>
+<li><p><strong>Check your counts.</strong> This script builds both objects. Run it in an empty file from Blender’s Text Editor and compare its numbers with the Statistics overlay on your own model.</p>
+<pre><code>import bpy
+BODY = [  # (radius, height) in meters, from the bottom center up and back to the center
+    (0.0, 0.0), (0.0305, 0.0), (0.0335, 0.001), (0.0350, 0.004), (0.0375, 0.060),
+    (0.0385, 0.071), (0.0415, 0.077), (0.0465, 0.083), (0.0488, 0.090), (0.0492, 0.100),
+    (0.0495, 0.1945), (0.0495, 0.1950), (0.0490, 0.1953), (0.0490, 0.2070),
+    (0.0503, 0.2075), (0.0506, 0.2090), (0.0506, 0.2125), (0.0498, 0.2140),
+    (0.0465, 0.2140), (0.0455, 0.2125), (0.0, 0.2125),
+]
+
+def add(name, verts, edges, faces):
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(verts, edges, faces)
+    me.update()
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(ob)
+    return ob
+
+def evaluated_counts(ob):
+    graph = bpy.context.evaluated_depsgraph_get()
+    me = ob.evaluated_get(graph).to_mesh()
+    me.calc_loop_triangles()
+    return len(me.vertices), len(me.polygons), len(me.loop_triangles)
+
+# Tumbler: the profile lies in the XZ plane and a Screw modifier spins it about Z.
+profile = add("Tumbler", [(r, 0, z) for r, z in BODY],
+              [(i, i + 1) for i in range(len(BODY) - 1)], [])
+screw = profile.modifiers.new("Screw", "SCREW")
+screw.axis, screw.screw_offset = "Z", 0
+screw.steps = screw.render_steps = 96
+screw.use_merge_vertices = True
+screw.use_normal_calculate = True
+
+# Coaster: 17 boxes, each with a small bevel.
+def box(name, size, location):
+    x, y, z = (s / 2 for s in size)
+    v = [(sx * x, sy * y, sz * z) for sz in (-1, 1) for sy in (-1, 1) for sx in (-1, 1)]
+    f = [(0, 2, 3, 1), (4, 5, 7, 6), (0, 1, 5, 4), (2, 6, 7, 3), (0, 4, 6, 2), (1, 3, 7, 5)]
+    ob = add(name, v, [], f)
+    ob.location = location
+    bevel = ob.modifiers.new("Bevel", "BEVEL")
+    bevel.width, bevel.segments = 0.0004, 3
+    return ob
+
+boxes = []
+for i in range(5):    # top slats
+    boxes.append(box("Slat", (0.104, 0.0162, 0.004), (0, -0.0352 + 0.0176 * i, 0.018)))
+for x in (-0.048, 0, 0.048):
+    for y in (-0.038, 0, 0.038):    # blocks
+        boxes.append(box("Block", (0.008, 0.012, 0.012), (x, y, 0.010)))
+for y in (-0.038, 0, 0.038):    # bottom runners
+    boxes.append(box("Runner", (0.104, 0.012, 0.004), (0, y, 0.002)))
+
+print("tumbler vertices, faces, triangles:", evaluated_counts(profile))
+totals = [sum(c) for c in zip(*(evaluated_counts(b) for b in boxes))]
+print("coaster boxes:", len(boxes), "vertices, faces, triangles:", tuple(totals))</code></pre>
+<p>Run from the command line in Blender 5.3.1, it printed:</p>
+<pre><code>tumbler vertices, faces, triangles: (1826, 1920, 3648)
+coaster boxes: 17 vertices, faces, triangles: (1632, 1666, 3196)</code></pre></li>
+</ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://en.wikipedia.org/wiki/Polygon_mesh">Polygon mesh</a> (Wikipedia). The other ways of storing vertices, edges and faces, and what each makes fast.</li>
+<li><a href="https://learnopengl.com/Advanced-OpenGL/Face-culling">Face culling</a> (LearnOpenGL). How a graphics program uses winding order to skip back faces, with diagrams.</li>
+<li><a href="https://en.wikipedia.org/wiki/Catmull%E2%80%93Clark_subdivision_surface">Catmull–Clark subdivision surface</a> (Wikipedia). The exact rules for where the new vertices go.</li>
+</ul>
+<p class="search-terms">Search terms: <span>edge loop topology</span>, <span>face winding order</span>, <span>vertex normals smooth shading</span>, <span>support loops subdivision</span>, <span>retopology</span></p>
+
+</main>
+</body>
+</html>
+'''
+open(p,'w').write(t)

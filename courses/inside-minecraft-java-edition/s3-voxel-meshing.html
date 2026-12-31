@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en" data-course="inside-minecraft-java-edition">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voxel meshing and spatial partitioning · Inside Minecraft Java Edition</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../../reader/reader.css">
+<link rel="stylesheet" href="course.css">
+<script src="../../reader/reader.js"></script>
+<script src="course-map.js" defer></script>
+<script src="../../reader/course.js" defer></script>
+</head>
+<body data-module="voxel-meshing">
+<nav class="course-map" aria-label="Course progress"></nav>
+<main class="module">
+<h1><span class="num">S3</span> Voxel meshing and spatial partitioning</h1>
+
+<p>A 16×16×16 chunk section contains 4,096 blocks, and a view distance of 16 loads over a thousand chunk columns. If a game sent every face of every block to the GPU, even a mid-range graphics card would choke on millions of triangles you cannot see. This side module looks at the two families of algorithms voxel games use to turn block grids into minimal, drawable geometry: <strong>meshing</strong> (generating fewer triangles per section) and <strong>spatial partitioning with culling</strong> (skipping entire sections before drawing them).</p>
+
+<h2>From blocks to triangles: naive, culled, and greedy meshing</h2>
+
+<p>GPUs draw triangles (typically grouped into four-vertex rectangular <strong>quads</strong>, two triangles each), not cubes. Turning a 3D grid of voxels into a list of quads is called <strong>meshing</strong>. There are three classic approaches, each trading slightly more CPU work during mesh building for sharply fewer quads sent to the GPU:</p>
+
+<ul>
+<li><strong>Naive meshing:</strong> Emit all 6 faces (12 triangles) for every non-air block. A solid 16×16×16 stone cube produces <code>4,096 × 6 = 24,576</code> faces, even though almost all of them are buried inside rock.</li>
+<li><strong>Hidden-face culling:</strong> Emit a face only when the neighbor in that direction is transparent or air. In the same solid 16×16×16 cube, only the outer shell survives: <code>6 × 16 × 16 = 1,536</code> faces—a 94% reduction with almost no extra logic. Minecraft's vanilla mesher uses hidden-face culling.</li>
+<li><strong>Greedy meshing:</strong> After culling hidden faces, scan each 2D slice of visible faces and merge adjacent coplanar faces that share the same material, lighting, and texture attributes into the largest possible rectangles. On that solid 16×16×16 stone cube, greedy meshing collapses each side to 1 quad: <strong>6 quads total</strong> (12 triangles).</li>
+</ul>
+
+<p>Greedy meshing sounds strictly superior, so why do Minecraft and Sodium rarely collapse huge walls into single quads? Two practical obstacles get in the way: <strong>repeating textures</strong> (a stretched UV across a wide quad requires custom shader tiling inside a texture atlas) and <strong>per-vertex lighting</strong> (if two adjacent grass blocks have different sky light, block light, or corner shading, merging them into one quad blurs or breaks the lighting boundary). Greedy meshing shines in untextured or vertex-colored voxel engines, flat-colored distant LOD terrain, and collision boxes.</p>
+
+<figure class="widget" id="widget-meshing">
+<style>
+#widget-meshing {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+#widget-meshing .wm-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+}
+#widget-meshing .wm-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+#widget-meshing button {
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--rule);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+#widget-meshing button:hover {
+  border-color: var(--accent);
+}
+#widget-meshing button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--bg);
+  border-color: var(--accent);
+}
+#widget-meshing .wm-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(11rem, 13.5rem);
+  gap: 1rem;
+  align-items: start;
+}
+@media (max-width: 560px) {
+  #widget-meshing .wm-layout {
+    grid-template-columns: 1fr;
+  }
+}
+#widget-meshing svg {
+  width: 100%;
+  max-width: 24rem;
+  height: auto;
+  display: block;
+  margin: 0 auto;
+  border: 1px solid var(--rule);
+  background: var(--surface);
+  touch-action: manipulation;
+}
+#widget-meshing svg rect.wm-cell {
+  cursor: pointer;
+}
+#widget-meshing svg rect.wm-cell:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+#widget-meshing .wm-stats {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+#widget-meshing .wm-stats th,
+#widget-meshing .wm-stats td {
+  padding: 0.35rem 0.25rem;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+}
+#widget-meshing .wm-stats td.wm-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+#widget-meshing .wm-stats tr.wm-active td:first-child,
+#widget-meshing .wm-stats tr.wm-active td.wm-num {
+  color: var(--accent);
+}
+#widget-meshing .wm-note {
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin: 0.6rem 0 0 0;
+}
+</style>
+<div class="wm-controls">
+  <div class="wm-buttons" role="group" aria-label="Meshing mode">
+    <button type="button" data-mode="naive" aria-pressed="false">Naive</button>
+    <button type="button" data-mode="culled" aria-pressed="false">Culled</button>
+    <button type="button" data-mode="greedy" aria-pressed="true">Greedy</button>
+  </div>
+  <div class="wm-buttons">
+    <button type="button" id="wm-preset-terrain">Terrain</button>
+    <button type="button" id="wm-preset-solid">Solid box</button>
+    <button type="button" id="wm-preset-clear">Clear</button>
+  </div>
+</div>
+<div class="wm-layout">
+  <svg id="wm-svg" viewBox="0 0 288 288" role="group" aria-label="12 by 12 2D voxel slice; click or press Enter on a cell to toggle solid block"></svg>
+  <div>
+    <table class="wm-stats">
+      <thead><tr><th>Algorithm</th><th style="text-align:right;">Edges</th></tr></thead>
+      <tbody>
+        <tr data-row="naive"><td>Naive (4 / block)</td><td class="wm-num" id="wm-cnt-naive">0</td></tr>
+        <tr data-row="culled"><td>Hidden-face culled</td><td class="wm-num" id="wm-cnt-culled">0</td></tr>
+        <tr data-row="greedy"><td>Greedy merged</td><td class="wm-num" id="wm-cnt-greedy">0</td></tr>
+      </tbody>
+    </table>
+    <p class="wm-note">2D cross-section analog (12×12): each highlighted line segment represents one emitted edge (quad face in 3D), with tick marks separating merged segments. Solid blocks: <strong id="wm-cnt-blocks">0</strong>.</p>
+  </div>
+</div>
+<figcaption>Click grid cells to toggle blocks, then switch between Naive, Culled, and Greedy to compare emitted edges.</figcaption>
+</figure>
+<script>
+(() => {
+  const N = 12;
+  const CELL = 24;
+  const NS = "http://www.w3.org/2000/svg";
+  const root = document.getElementById("widget-meshing");
+  const svg = document.getElementById("wm-svg");
+  const modeBtns = Array.from(root.querySelectorAll("button[data-mode]"));
+  const cntNaive = document.getElementById("wm-cnt-naive");
+  const cntCulled = document.getElementById("wm-cnt-culled");
+  const cntGreedy = document.getElementById("wm-cnt-greedy");
+  const cntBlocks = document.getElementById("wm-cnt-blocks");
+
+  let mode = "greedy";
+  let grid = Array.from({ length: N }, () => Array(N).fill(0));
+
+  function setTerrainPreset() {
+    for (let y = 0; y < N; y++) {
+      for (let x = 0; x < N; x++) {
+        const ground = y >= 7 || (x >= 2 && x <= 5 && y >= 5) || (x >= 8 && x <= 10 && y >= 6);
+        const overhang = (x >= 3 && x <= 4 && y === 4);
+        const cave = (x >= 4 && x <= 7 && y >= 9 && y <= 10);
+        grid[y][x] = (ground || overhang) && !cave ? 1 : 0;
+      }
+    }
+  }
+
+  function setSolidPreset() {
+    for (let y = 0; y < N; y++) {
+      for (let x = 0; x < N; x++) {
+        grid[y][x] = (x >= 2 && x <= 9 && y >= 2 && y <= 9) ? 1 : 0;
+      }
+    }
+  }
+
+  function clearGrid() {
+    for (let y = 0; y < N; y++) grid[y].fill(0);
+  }
+
+  const gridLayer = document.createElementNS(NS, "g");
+  const edgeLayer = document.createElementNS(NS, "g");
+  svg.appendChild(gridLayer);
+  svg.appendChild(edgeLayer);
+
+  const cellEls = [];
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      const r = document.createElementNS(NS, "rect");
+      r.setAttribute("class", "wm-cell");
+      r.setAttribute("x", x * CELL);
+      r.setAttribute("y", y * CELL);
+      r.setAttribute("width", CELL);
+      r.setAttribute("height", CELL);
+      r.setAttribute("tabindex", "0");
+      r.setAttribute("role", "button");
+      r.setAttribute("aria-label", `Cell ${x}, ${y}`);
+      const toggle = () => {
+        grid[y][x] = grid[y][x] ? 0 : 1;
+        render();
+      };
+      r.addEventListener("click", toggle);
+      r.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          toggle();
+        }
+      });
+      gridLayer.appendChild(r);
+      cellEls.push({ x, y, el: r });
+    }
+  }
+
+  function isSolid(x, y) {
+    if (x < 0 || x >= N || y < 0 || y >= N) return false;
+    return grid[y][x] === 1;
+  }
+
+  function computeEdges() {
+    const naive = [];
+    const culled = [];
+    let blocks = 0;
+    for (let y = 0; y < N; y++) {
+      for (let x = 0; x < N; x++) {
+        if (!grid[y][x]) continue;
+        blocks++;
+        const x0 = x * CELL, y0 = y * CELL, x1 = x0 + CELL, y1 = y0 + CELL;
+        naive.push([x0, y0, x1, y0], [x0, y1, x1, y1], [x0, y0, x0, y1], [x1, y0, x1, y1]);
+        if (!isSolid(x, y - 1)) culled.push([x0, y0, x1, y0]);
+        if (!isSolid(x, y + 1)) culled.push([x0, y1, x1, y1]);
+        if (!isSolid(x - 1, y)) culled.push([x0, y0, x0, y1]);
+        if (!isSolid(x + 1, y)) culled.push([x1, y0, x1, y1]);
+      }
+    }
+
+    const greedy = [];
+    // Horizontal edges (top and bottom faces)
+    for (let y = 0; y < N; y++) {
+      // top
+      let x = 0;
+      while (x < N) {
+        if (isSolid(x, y) && !isSolid(x, y - 1)) {
+          let start = x;
+          while (x < N && isSolid(x, y) && !isSolid(x, y - 1)) x++;
+          greedy.push([start * CELL, y * CELL, x * CELL, y * CELL]);
+        } else { x++; }
+      }
+      // bottom
+      x = 0;
+      while (x < N) {
+        if (isSolid(x, y) && !isSolid(x, y + 1)) {
+          let start = x;
+          while (x < N && isSolid(x, y) && !isSolid(x, y + 1)) x++;
+          greedy.push([start * CELL, (y + 1) * CELL, x * CELL, (y + 1) * CELL]);
+        } else { x++; }
+      }
+    }
+    // Vertical edges (left and right faces)
+    for (let x = 0; x < N; x++) {
+      let y = 0;
+      while (y < N) {
+        if (isSolid(x, y) && !isSolid(x - 1, y)) {
+          let start = y;
+          while (y < N && isSolid(x, y) && !isSolid(x - 1, y)) y++;
+          greedy.push([x * CELL, start * CELL, x * CELL, y * CELL]);
+        } else { y++; }
+      }
+      y = 0;
+      while (y < N) {
+        if (isSolid(x, y) && !isSolid(x + 1, y)) {
+          let start = y;
+          while (y < N && isSolid(x, y) && !isSolid(x + 1, y)) y++;
+          greedy.push([(x + 1) * CELL, start * CELL, (x + 1) * CELL, y * CELL]);
+        } else { y++; }
+      }
+    }
+
+    return { blocks, naive, culled, greedy };
+  }
+
+  function palette() {
+    const cs = getComputedStyle(document.documentElement);
+    const get = (k, fallback) => cs.getPropertyValue(k).trim() || fallback;
+    return {
+      surface: get("--surface", "#f5f5f5"),
+      rule: get("--rule", "#cbd5e0"),
+      accent: get("--accent", "#2b6cb0"),
+      accentSoft: get("--accent-soft", "#bee3f8"),
+      warn: get("--warn", "#c05621"),
+      text: get("--text", "#1a202c"),
+    };
+  }
+
+  function render() {
+    const p = palette();
+    const data = computeEdges();
+
+    for (const c of cellEls) {
+      const solid = grid[c.y][c.x] === 1;
+      c.el.setAttribute("fill", solid ? p.accentSoft : p.surface);
+      c.el.setAttribute("stroke", p.rule);
+      c.el.setAttribute("stroke-width", "0.75");
+      c.el.setAttribute("aria-pressed", solid ? "true" : "false");
+    }
+
+    edgeLayer.innerHTML = "";
+    const edges = data[mode];
+    const edgeColor = mode === "naive" ? p.warn : p.accent;
+    for (const [x1, y1, x2, y2] of edges) {
+      const line = document.createElementNS(NS, "line");
+      line.setAttribute("x1", x1);
+      line.setAttribute("y1", y1);
+      line.setAttribute("x2", x2);
+      line.setAttribute("y2", y2);
+      line.setAttribute("stroke", edgeColor);
+      line.setAttribute("stroke-width", mode === "greedy" ? "3" : "2");
+      line.setAttribute("stroke-linecap", "square");
+      edgeLayer.appendChild(line);
+
+      // Endpoints to make merged vs unmerged segments visually distinct
+      for (const [cx, cy] of [[x1, y1], [x2, y2]]) {
+        const dot = document.createElementNS(NS, "circle");
+        dot.setAttribute("cx", cx);
+        dot.setAttribute("cy", cy);
+        dot.setAttribute("r", mode === "greedy" ? "2.4" : "1.8");
+        dot.setAttribute("fill", p.text);
+        edgeLayer.appendChild(dot);
+      }
+    }
+
+    cntBlocks.textContent = data.blocks;
+    cntNaive.textContent = data.naive.length;
+    cntCulled.textContent = data.culled.length;
+    cntGreedy.textContent = data.greedy.length;
+
+    modeBtns.forEach((b) => {
+      b.setAttribute("aria-pressed", b.dataset.mode === mode ? "true" : "false");
+    });
+    root.querySelectorAll("tr[data-row]").forEach((tr) => {
+      tr.classList.toggle("wm-active", tr.dataset.row === mode);
+    });
+  }
+
+  modeBtns.forEach((b) => {
+    b.addEventListener("click", () => {
+      mode = b.dataset.mode;
+      render();
+    });
+  });
+  document.getElementById("wm-preset-terrain").addEventListener("click", () => { setTerrainPreset(); render(); });
+  document.getElementById("wm-preset-solid").addEventListener("click", () => { setSolidPreset(); render(); });
+  document.getElementById("wm-preset-clear").addEventListener("click", () => { clearGrid(); render(); });
+  window.addEventListener("readerchange", render);
+
+  setTerrainPreset();
+  render();
+})();
+</script>
+
+<h2>Per-vertex ambient occlusion</h2>
+
+<p>Without shading inside corners, a block world looks flat and it becomes hard to tell where a step goes up or down. Minecraft's <em>Smooth Lighting</em> computes cheap <strong>per-vertex ambient occlusion (AO)</strong> directly on the CPU while building each face's four corners.</p>
+
+<p>For each vertex of a visible face, look at the three adjacent neighbor blocks in the plane just outside the face: two edge neighbors (<code>side1</code>, <code>side2</code>) and the diagonal corner neighbor (<code>corner</code>). Each is 1 if opaque, 0 if air or transparent. The classic occlusion rule (documented on the 0fps blog) assigns one of four brightness levels (0 = darkest, 3 = unoccluded):</p>
+
+<pre><code>// Simplified vertex ambient occlusion formula (0..3)
+int vertexAO(int side1, int side2, int corner) {
+    if (side1 == 1 &amp;&amp; side2 == 1) {
+        return 0; // both sides block the corner completely
+    }
+    return 3 - (side1 + side2 + corner);
+}
+</code></pre>
+
+<p>There is a subtle artifact when the GPU splits a quad into two triangles. If the two ends of one diagonal have different AO values than the other diagonal, linear interpolation across the diagonal produces an asymmetric, blocky shadow crease. The fix is <strong>anisotropy flipping</strong>: compare the AO sums along both diagonals (<code>ao[0] + ao[2]</code> vs. <code>ao[1] + ao[3]</code>) and split the quad along the diagonal that produces smoother interpolation.</p>
+
+<h2>Spatial partitioning and culling</h2>
+
+<p>Meshing shrinks each chunk section, but most sections in a loaded world should not be drawn at all. Voxel engines group blocks into a fixed 3D grid of cubic sections (16×16×16 in Minecraft) so culling decisions happen per section—thousands of blocks at a time—instead of per block.</p>
+
+<p>Before submitting a section's draw call, the renderer applies two main filters:</p>
+
+<ul>
+<li><strong>Frustum culling:</strong> The camera's view volume is a truncated pyramid (a <em>frustum</em>). Each section has an axis-aligned bounding box (AABB). If that box lies completely outside any of the frustum's six planes, the entire section is skipped on the CPU.</li>
+<li><strong>Cave (graph) occlusion culling:</strong> Frustum culling alone fails underground. Even if you stand in a closed stone room looking at a wall, hundreds of caves behind that wall sit inside your view frustum. Sending all of them wastes both CPU draw calls and GPU overdraw.</li>
+</ul>
+
+<p>Mojang solved this with Tommaso Checchi's <strong>Advanced Cave Culling Algorithm</strong> (originally built for Pocket Edition and adopted by Java Edition in 1.8). During chunk meshing, the engine checks whether air/transparent paths connect each of the 6 outer faces of a 16×16×16 section to each of the other 5 faces, storing a tiny 6×6 boolean visibility matrix (just a few bytes per section). Every frame, the renderer runs a breadth-first search (BFS) starting from the section containing the camera, propagating outward only through mutually connected faces inside the frustum—and never reversing back toward a face it already entered from.</p>
+
+<p>Because BFS visits sections roughly front-to-back, the GPU's hardware depth buffer rejects hidden fragments early too. That combination—section grids, hidden-face culling, frustum checks, and the 6×6 visibility graph—is what lets a block world made of millions of individual voxels stay playable on ordinary laptops. When a performance mod like Sodium runs (Module 17a), it replaces the implementation details with tighter memory layouts, multi-threaded builds, and faster culling checks built on these same geometric ideas.</p>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>Using the widget above, clear the grid and place a single hollow 6×6 square frame (one block thick, empty inside). Why does Hidden-face culling still emit edges along the interior cavity?</li>
+<li>A developer adds greedy meshing to a Minecraft-like clone where every block has its own smooth per-vertex light value. Flat walls suddenly show sharp dark banding and warped shadows. Why did greedy meshing cause that?</li>
+<li>Standing inside a sealed underground obsidian room, you look toward a sprawling cave system 5 chunks behind the wall. Which culling stage skips those cave sections—frustum culling or cave occlusion culling—and how does that stage know the room is sealed?</li>
+<li>If you compute vertex AO on a quad whose four corner values are <code>[3, 1, 3, 2]</code> in cyclic order around the quad, which diagonal should you split the quad along to avoid interpolation artifacts?</li>
+</ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://0fps.net/2012/06/30/meshing-in-a-minecraft-game/">Meshing in a Minecraft Game</a> (Mikola Lysenko, 0fps.net). Classic interactive walkthrough of naive, culled, and greedy voxel meshing.</li>
+<li><a href="https://0fps.net/2013/07/03/ambient-occlusion-for-minecraft-like-worlds/">Ambient Occlusion for Minecraft-like worlds</a> (Mikola Lysenko, 0fps.net). Explains the 3-neighbor AO formula and quad-diagonal flipping in detail.</li>
+<li><a href="https://tomcc.github.io/2014/08/31/visibility-1.html">The Advanced Cave Culling Algorithm™, or, making Minecraft faster</a> (Tommaso Checchi). Explains why hardware occlusion queries struggled on caves and how the 6×6 face connectivity graph works.</li>
+<li><a href="https://tomcc.github.io/2014/08/31/visibility-2.html">The Advanced Cave Culling Algorithm™ Part 2 - Traversing the graph</a> (Tommaso Checchi). Walks through the BFS traversal order, directional rules, and heuristics used to cut overdraw.</li>
+</ul>
+<p class="search-terms">Search terms: <span>voxel greedy meshing UV tiling</span>, <span>anisotropy flipping voxel ambient occlusion</span>, <span>frustum culling AABB chunk section</span>, <span>graph based occlusion culling minecraft</span></p>
+
+</main>
+</body>
+</html>

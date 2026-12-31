@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en" data-course="inside-minecraft-java-edition">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Builds and dependencies · Inside Minecraft Java Edition</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../../reader/reader.css">
+<link rel="stylesheet" href="course.css">
+<script src="../../reader/reader.js"></script>
+<script src="course-map.js" defer></script>
+<script src="../../reader/course.js" defer></script>
+</head>
+<body data-module="builds">
+<nav class="course-map" aria-label="Course progress"></nav>
+<main class="module">
+<h1><span class="num">5</span> Builds and dependencies</h1>
+
+<p>When you open a mod's GitHub repository, you're looking at a Gradle project—not a ready-to-drop <code>.jar</code>. Knowing how Gradle turns source files into a mod jar, how Java version mismatches break launches, and what sits inside a jar lets you read mod repos, diagnose <code>UnsupportedClassVersionError</code> crashes, and inspect any mod in your <code>mods/</code> folder.</p>
+
+<h2>What a build tool does for Java</h2>
+
+<p>In a JavaScript project, you can often run a script straight from source; in Java, every source file must be compiled to bytecode and packaged with its metadata and assets before the game can load it. A build tool—for nearly all modern Minecraft mods, <strong>Gradle</strong>—automates five steps:</p>
+
+<ol>
+<li><strong>Resolve dependencies:</strong> download Minecraft, loader APIs, and third-party libraries from remote repositories into a shared local cache (not a per-project <code>node_modules/</code> folder).</li>
+<li><strong>Compile:</strong> run <code>javac</code> with the right JDK version and dependency jars on the classpath.</li>
+<li><strong>Process resources:</strong> copy assets, data files, and mod metadata, substituting version placeholders.</li>
+<li><strong>Package:</strong> zip compiled <code>.class</code> files and resources into a <code>.jar</code> archive.</li>
+<li><strong>Run:</strong> launch a test client or server directly from your project (<code>runClient</code>, <code>runServer</code>).</li>
+</ol>
+
+<h2><code>package.json</code> mapped to Gradle</h2>
+
+<p>Gradle splits configuration across a few small files instead of putting everything in one <code>package.json</code>:</p>
+
+<table>
+<thead><tr><th>Node / JavaScript</th><th>Gradle (Minecraft mods)</th><th>Role</th></tr></thead>
+<tbody>
+<tr><td><code>package.json</code> (dependencies, scripts)</td><td><code>build.gradle</code> or <code>build.gradle.kts</code></td><td>Plugins, repositories, dependencies, Java toolchain, and build tasks. (<code>.kts</code> uses Kotlin syntax instead of Groovy.)</td></tr>
+<tr><td>Workspace root / package name</td><td><code>settings.gradle</code> or <code>settings.gradle.kts</code></td><td>Project name, subprojects, and where Gradle fetches plugins themselves.</td></tr>
+<tr><td><code>.env</code> / config constants</td><td><code>gradle.properties</code></td><td>Simple <code>key=value</code> pins (Minecraft version, loader version, mod version, JVM memory for Gradle).</td></tr>
+<tr><td><code>package-lock.json</code></td><td><code>gradle.lockfile</code> (optional; many mod repos omit it)</td><td>Pins resolved dependency versions for reproducible builds.</td></tr>
+<tr><td><code>npm run build</code></td><td><code>./gradlew build</code></td><td>Runs the <code>build</code> task through the project's pinned Gradle wrapper.</td></tr>
+<tr><td><code>node_modules/</code></td><td><code>~/.gradle/caches/</code></td><td>Shared machine-wide cache so every mod project doesn't redownload Minecraft.</td></tr>
+</tbody>
+</table>
+
+<h2>Maven coordinates and repositories</h2>
+
+<p>Java packages are identified by <strong>Maven coordinates</strong>, written as three colon-separated strings: <code>group:artifact:version</code>.</p>
+
+<pre><code>// Example dependency line inside build.gradle
+dependencies {
+    implementation "com.example:some-library:2.4.1"
+}</code></pre>
+
+<ul>
+<li><strong><code>group</code></strong> (<code>groupId</code>): reversed domain namespace, like a Java package (<code>net.fabricmc</code>, <code>net.neoforged</code>).</li>
+<li><strong><code>artifact</code></strong> (<code>artifactId</code>): the library or jar name (<code>fabric-api</code>, <code>sodium</code>).</li>
+<li><strong><code>version</code></strong>: the specific release (<code>2.4.1</code>).</li>
+</ul>
+
+<p>Instead of a single central registry like npm, Gradle pulls coordinates from whatever <strong>repositories</strong> are listed in <code>repositories { ... }</code>—commonly <strong>Maven Central</strong> for general Java libraries, plus mod-specific servers such as Fabric's Maven, NeoForge's Maven, or Modrinth/CurseForge Maven proxies.</p>
+
+<p>Dependencies are <strong>transitive</strong>: if mod A depends on library B, and B depends on library C, Gradle resolves and downloads C automatically. If two dependencies ask for different versions of C, Gradle selects one (by default the newest version) rather than nesting duplicate copies the way older npm setups did.</p>
+
+<h2>Core Gradle concepts</h2>
+
+<ul>
+<li><strong>Tasks:</strong> named units of work such as <code>compileJava</code>, <code>processResources</code>, <code>jar</code>, <code>build</code>, and <code>clean</code>. Tasks declare dependencies on one another so running <code>build</code> compiles and packages in the right order—and skips steps whose inputs haven't changed.</li>
+<li><strong>Plugins:</strong> extensions that add tasks and conventions. The built-in <code>java</code> plugin adds compilation and jar packaging; loader plugins add Minecraft itself.</li>
+<li><strong>The wrapper (<code>./gradlew</code>):</strong> a tiny script committed to the repository alongside <code>gradle/wrapper/gradle-wrapper.properties</code>. Running <code>./gradlew</code> downloads and uses the exact Gradle version the project expects, so you don't need to install Gradle globally. On Windows the wrapper is <code>gradlew.bat</code>; in PowerShell, run it as <code>.\gradlew build</code>.</li>
+<li><strong>The Gradle daemon:</strong> a background JVM process Gradle keeps alive between commands so repeated builds avoid paying JVM startup and JIT warm-up every time.</li>
+</ul>
+
+<h2>JDK versions, toolchains, and <code>UnsupportedClassVersionError</code></h2>
+
+<p>A Gradle <strong>Java toolchain</strong> declares which JDK version the project compiles against and runs with (for example, <code>languageVersion = JavaLanguageVersion.of(25)</code>). Gradle can locate a matching JDK installed on your Mac or download one automatically if configured with a toolchain resolver.</p>
+
+<p>Each Minecraft era requires a specific minimum Java version:</p>
+
+<ul>
+<li><strong>Minecraft 26.x (Fabric 26.3):</strong> Java 25</li>
+<li><strong>Minecraft 1.21.1 (NeoForge 1.21.1):</strong> Java 21</li>
+</ul>
+
+<p>Every compiled <code>.class</code> file embeds a numeric <strong>class file major version</strong> following the rule <code>Java version = major version &minus; 44</code>:</p>
+
+<table>
+<thead><tr><th>Class file major version</th><th>Java version</th><th>Minecraft target</th></tr></thead>
+<tbody>
+<tr><td><code>61</code></td><td>Java 17</td><td>Older 1.18–1.20.4 releases</td></tr>
+<tr><td><code>65</code></td><td>Java 21</td><td>Minecraft 1.21.1 (NeoForge)</td></tr>
+<tr><td><code>69</code></td><td>Java 25</td><td>Minecraft 26.3 (Fabric)</td></tr>
+</tbody>
+</table>
+
+<p>If your launcher runs an instance with an older JVM than a mod or Minecraft itself was compiled for, the crash says:</p>
+
+<pre><code>java.lang.UnsupportedClassVersionError: net/minecraft/client/main/Main has been compiled by a more recent version of the Java Runtime (class file version 69.0), this version of the Java Runtime only recognizes class file versions up to 65.0</code></pre>
+
+<p>Translate the numbers immediately: <code>69 - 44 = 25</code>, <code>65 - 44 = 21</code>. The launcher is launching Minecraft 26.x with Java 21 instead of Java 25. Point that instance at a Java 25 runtime (in Prism Launcher, the instance's <strong>Settings → Java</strong> tab) (the opposite direction—running older 1.21.1 bytecode on a newer JDK—usually passes the version check, though modded Minecraft still prefers the exact supported LTS version because internal JVM flags and libraries shift).</p>
+
+<h2>Inside a mod jar</h2>
+
+<p>A <code>.jar</code> file is just a standard <code>.zip</code> archive with a few conventional paths. Opening any mod jar reveals its structure:</p>
+
+<pre><code>examplemod-1.0.0.jar
+├── META-INF/
+│   ├── MANIFEST.MF              # jar metadata (manifest)
+│   ├── neoforge.mods.toml       # NeoForge mod metadata (on NeoForge)
+│   ├── accesstransformer.cfg    # optional NeoForge visibility changes
+│   └── jarjar/                  # optional nested dependency jars (NeoForge)
+├── fabric.mod.json              # Fabric mod metadata (on Fabric)
+├── examplemod.mixins.json       # Mixin configuration (if the mod uses Mixin)
+├── examplemod.accesswidener     # optional Fabric visibility changes
+├── assets/&lt;modid&gt;/              # client textures, models, lang, sounds
+├── data/&lt;modid&gt;/                # recipes, loot tables, tags, worldgen
+└── com/example/examplemod/      # compiled .class files matching the package</code></pre>
+
+<p>Notice <strong>jar-in-jar</strong> (nested dependencies): because players drop individual jars into <code>mods/</code> instead of running an installer, loaders let mod authors embed small required library jars inside the mod's own jar (under <code>META-INF/jars/</code> on Fabric or <code>META-INF/jarjar/</code> on NeoForge). If two mods embed different versions of the same library, the loader resolves the highest compatible version at startup—you will sometimes see nested jar IDs listed in crash reports and dependency logs.</p>
+
+<h2>Preview: loader Gradle plugins</h2>
+
+<p>Plain Gradle knows how to build ordinary Java libraries, not how to download Minecraft, wire up assets, or apply mappings. Both mod ecosystems ship dedicated Gradle plugins that plug into <code>build.gradle</code>:</p>
+
+<ul>
+<li><strong>Fabric Loom (<code>net.fabricmc.fabric-loom</code>):</strong> on Minecraft 26.1+ (unobfuscated releases), Loom sets up the Minecraft dependency directly with Mojang's official names and no remapping step. Modules 13 and 14a cover its tasks (including <code>genSources</code> and <code>runClient</code>).</li>
+<li><strong>ModDevGradle (<code>net.neoforged.moddev</code>):</strong> NeoForge's Gradle plugin for 1.21.1 and newer, configuring NeoForge's patched Minecraft environment, access transformers, and run tasks. Module 14b covers it in detail.</li>
+</ul>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>A crash log reads <code>UnsupportedClassVersionError: ... compiled by a more recent version of the Java Runtime (class file version 69.0), this version of the Java Runtime only recognizes class file versions up to 61.0</code>. Which Java version compiled the class, and which Java version is currently running the instance?</li>
+<li>Why do mod repositories commit <code>./gradlew</code> instead of telling contributors "install Gradle with Homebrew and run <code>gradle build</code>"?</li>
+<li>You open a mod's <code>build.gradle</code> and see <code>implementation "com.example:widget-api:1.2.0"</code>, even though you never see a <code>widget-api</code> jar in the player's <code>mods/</code> folder. Name two mechanisms that can supply that dependency at runtime.</li>
+<li>If you unzip a jar from your Fabulously Optimized 26.3 <code>mods/</code> folder, which file tells you the mod's ID, dependencies, entrypoints, and Mixin config filename? Which file fills that role inside a Create jar for NeoForge 1.21.1?</li>
+</ol>
+
+<h2>Exercises</h2>
+<ol class="exercises">
+<li><p>In a terminal, list the contents of two jars: <code>unzip -l path/to/mod.jar</code> on macOS or Linux, or <code>tar -tf path\to\mod.jar</code> in PowerShell on Windows (Windows 11 ships a <code>tar</code> that reads zip archives). Pick the two jars from your instance folders: one mod (such as Sodium) inside your Fabulously Optimized 26.3 <code>mods/</code> folder, and the Create jar inside your NeoForge 1.21.1 <code>mods/</code> folder. Identify each jar's metadata file (<code>fabric.mod.json</code> vs. <code>META-INF/neoforge.mods.toml</code>), any <code>.mixins.json</code> files, any nested jars inside <code>META-INF/jars/</code> or <code>META-INF/jarjar/</code>, and the top-level Java package folder.</p></li>
+<li><p>Read the metadata file straight out of one jar without extracting the whole archive: run <code>unzip -p path/to/mod.jar fabric.mod.json</code> on macOS, or <code>tar -xOf path\to\mod.jar fabric.mod.json</code> on Windows (or <code>META-INF/neoforge.mods.toml</code> for Create). Compare what you see with the mod list in <code>-- System Details --</code> from module 4's debug crash.</p></li>
+<li><p><em>Optional:</em> clone an official Fabric or NeoForge template mod repository into a temporary folder and run <code>./gradlew build</code> (<code>.\gradlew build</code> on Windows). Look inside <code>build/libs/</code> to see the produced jar, and list its contents the same way.</p></li>
+</ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://docs.gradle.org/current/userguide/gradle_wrapper.html">The Gradle Wrapper</a> (Gradle User Manual). Explains how <code>./gradlew</code> pins Gradle versions and works across machines.</li>
+<li><a href="https://docs.gradle.org/current/userguide/toolchains.html">Toolchains for JVM Projects</a> (Gradle User Manual). How Gradle discovers and configures JDK 21 and JDK 25 toolchains.</li>
+<li><a href="https://docs.fabricmc.net/develop/loader/fabric-mod-json">fabric.mod.json</a> (Fabric Documentation). Field-by-field reference for Fabric mod metadata, entrypoints, and dependency rules.</li>
+<li><a href="https://docs.fabricmc.net/develop/loom/">Fabric Loom</a> (Fabric Documentation). Overview of the Fabric Gradle plugin and its tasks.</li>
+<li><a href="https://maven.apache.org/guides/mini/guide-naming-conventions.html">Guide to Naming Conventions</a> (Apache Maven). Short rulebook for <code>groupId</code>, <code>artifactId</code>, and <code>version</code> coordinates.</li>
+</ul>
+<p class="search-terms">Search terms: <span>java class file major version table</span>, <span>UnsupportedClassVersionError 65 69</span>, <span>gradle transitive dependencies version resolution</span>, <span>neoforge.mods.toml specification</span></p>
+
+</main>
+</body>
+</html>

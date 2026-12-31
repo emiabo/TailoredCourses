@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en" data-course="where-quantum-speedups-come-from">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>States as vectors · Where Quantum Speedups Come From</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../../reader/reader.css">
+<link rel="stylesheet" href="course.css">
+<script src="../../reader/reader.js"></script>
+<script src="course-map.js" defer></script>
+<script src="../../reader/course.js" defer></script>
+</head>
+<body data-module="states-as-vectors">
+<nav class="course-map" aria-label="Course progress"></nav>
+<main class="module">
+<h1><span class="num">2</span> States as vectors</h1>
+
+<p>Everything a quantum computer does is arithmetic on lists of numbers called state vectors. This module shows how a single qubit’s state is written down, why circuit tools show a value like 0.71 where you might expect 0.5, and what the |0⟩ notation means. With those three things, you can read most of the diagrams in this course.</p>
+
+<h2>Vectors as lists of numbers</h2>
+
+<p>A <strong>vector</strong> is an ordered list of numbers. In code it’s close to a fixed-length array of floats. The numbers are its <strong>components</strong>, and their order matters: (3, 4) and (4, 3) are different vectors.</p>
+
+<p>Mathematicians usually write vectors as a column:</p>
+
+<math display="block"><mi>v</mi><mo>=</mo><mrow><mo>[</mo><mtable><mtr><mtd><mn>3</mn></mtd></mtr><mtr><mtd><mn>4</mn></mtd></mtr></mtable><mo>]</mo></mrow></math>
+
+<p>A vector with two components can also be drawn as an arrow on a grid, starting at the origin (0, 0) and ending at the point (3, 4). Both pictures describe the same thing, and switching between them is useful. The list is what a program stores. The arrow helps you see length and direction.</p>
+
+<p>Two operations on vectors matter for this course. Both work component by component, unlike Python lists, where <code>+</code> concatenates and <code>*</code> repeats.</p>
+
+<ul>
+<li><strong>Addition:</strong> (3, 4) + (1, −2) = (4, 2). As arrows, place the second one at the tip of the first.</li>
+<li><strong>Scaling</strong> by a number: 2 × (3, 4) = (6, 8). The arrow keeps its direction and doubles in length. Scaling by a negative number flips it to point the opposite way.</li>
+</ul>
+
+<p>Combining the two, you get expressions like <var>a</var> × <var>u</var> + <var>b</var> × <var>w</var>, a <strong>weighted sum</strong> of vectors. Weighted sums are how every quantum state in this course gets built.</p>
+
+<h2>Length and the Pythagorean theorem</h2>
+
+<p>The arrow from (0, 0) to (3, 4) is the long side of a right triangle whose other sides are 3 and 4. By the Pythagorean theorem its length is √(3² + 4²) = √25 = 5. The length of a vector is written with double bars:</p>
+
+<math display="block"><mrow><mo>‖</mo><mi>v</mi><mo>‖</mo></mrow><mo>=</mo><msqrt><msubsup><mi>v</mi><mn>1</mn><mn>2</mn></msubsup><mo>+</mo><msubsup><mi>v</mi><mn>2</mn><mn>2</mn></msubsup></msqrt></math>
+
+<p>For a vector with more components, keep adding squares under the root. The rule is the same with 4, 8 or 2<sup>50</sup> components, even though you can no longer draw the arrow.</p>
+
+<p>For example, the arrow to (0.6, 0.8) has length √(0.36 + 0.64) = √1 = 1.</p>
+
+<h2>Unit vectors and basis vectors</h2>
+
+<p>A vector of length 1 is a <strong>unit vector</strong>. The tips of all two-component unit vectors trace out a circle of radius 1 around the origin, the <strong>unit circle</strong>. You may remember from trigonometry that the point at angle θ on that circle is (cos θ, sin θ). Its length is 1 because cos²θ + sin²θ = 1.</p>
+
+<p>Two unit vectors are special because every other two-component vector can be built from them:</p>
+
+<math display="block"><mrow><mo>[</mo><mtable><mtr><mtd><mn>1</mn></mtd></mtr><mtr><mtd><mn>0</mn></mtd></mtr></mtable><mo>]</mo></mrow><mspace width="1em"/><mtext>and</mtext><mspace width="1em"/><mrow><mo>[</mo><mtable><mtr><mtd><mn>0</mn></mtd></mtr><mtr><mtd><mn>1</mn></mtd></mtr></mtable><mo>]</mo></mrow></math>
+
+<p>Any vector (<var>a</var>, <var>b</var>) is <var>a</var> copies of the first plus <var>b</var> copies of the second. A set of vectors that can build every other vector this way, with no redundancy, is called a <strong>basis</strong>, and its members are <strong>basis vectors</strong>. In software terms, the basis is the coordinate system, and the components say how much of each basis vector you need.</p>
+
+<h2>Ket notation</h2>
+
+<p>A classical bit is 0 or 1. A qubit’s state is a two-component unit vector, and the two basis vectors above stand for the two classical values. Physicists give them special names:</p>
+
+<math display="block"><mrow><mo stretchy="false">|</mo><mn>0</mn><mo stretchy="false">⟩</mo></mrow><mo>=</mo><mrow><mo>[</mo><mtable><mtr><mtd><mn>1</mn></mtd></mtr><mtr><mtd><mn>0</mn></mtd></mtr></mtable><mo>]</mo></mrow><mspace width="2em"/><mrow><mo stretchy="false">|</mo><mn>1</mn><mo stretchy="false">⟩</mo></mrow><mo>=</mo><mrow><mo>[</mo><mtable><mtr><mtd><mn>0</mn></mtd></mtr><mtr><mtd><mn>1</mn></mtd></mtr></mtable><mo>]</mo></mrow></math>
+
+<p>The <code>|  ⟩</code> wrapper is called a <strong>ket</strong>. It comes from the physicist Paul Dirac, who introduced the notation in 1939. He took the word “bracket” and split it in half. The left half, ⟨ |, is a <strong>bra</strong>, and the right half, | ⟩, is a ket. Put a bra and a ket together and you get a bracket ⟨ | ⟩, which is a calculation you’ll meet at the end of this module.</p>
+
+<p>Whatever sits inside the ket is only a name. |0⟩ means “the state vector called 0”, and here that vector happens to be (1, 0). The brackets play the same role as quotes around a string literal: they tell you what kind of thing the label refers to. Two consequences catch people out:</p>
+
+<ul>
+<li>|0⟩ is not the zero vector. It has length 1, and its first component is 1.</li>
+<li>Labels can be anything. You will see |+⟩, |−⟩ and |ψ⟩ (psi, the usual name for “some state”) alongside |0⟩ and |1⟩.</li>
+</ul>
+
+<p>Two of those named states come up constantly:</p>
+
+<math display="block"><mrow><mo stretchy="false">|</mo><mo form="prefix">+</mo><mo stretchy="false">⟩</mo></mrow><mo>=</mo><mfrac><mn>1</mn><msqrt><mn>2</mn></msqrt></mfrac><mrow><mo>(</mo><mrow><mo stretchy="false">|</mo><mn>0</mn><mo stretchy="false">⟩</mo></mrow><mo>+</mo><mrow><mo stretchy="false">|</mo><mn>1</mn><mo stretchy="false">⟩</mo></mrow><mo>)</mo></mrow><mo>=</mo><mrow><mo>[</mo><mtable><mtr><mtd><mfrac><mn>1</mn><msqrt><mn>2</mn></msqrt></mfrac></mtd></mtr><mtr><mtd><mfrac><mn>1</mn><msqrt><mn>2</mn></msqrt></mfrac></mtd></mtr></mtable><mo>]</mo></mrow><mspace width="2em"/><mrow><mo stretchy="false">|</mo><mo form="prefix">−</mo><mo stretchy="false">⟩</mo></mrow><mo>=</mo><mfrac><mn>1</mn><msqrt><mn>2</mn></msqrt></mfrac><mrow><mo>(</mo><mrow><mo stretchy="false">|</mo><mn>0</mn><mo stretchy="false">⟩</mo></mrow><mo>−</mo><mrow><mo stretchy="false">|</mo><mn>1</mn><mo stretchy="false">⟩</mo></mrow><mo>)</mo></mrow><mo>=</mo><mrow><mo>[</mo><mtable><mtr><mtd><mfrac><mn>1</mn><msqrt><mn>2</mn></msqrt></mfrac></mtd></mtr><mtr><mtd><mo>−</mo><mfrac><mn>1</mn><msqrt><mn>2</mn></msqrt></mfrac></mtd></mtr></mtable><mo>]</mo></mrow></math>
+
+<p>A state like |+⟩ that is a weighted sum of |0⟩ and |1⟩, with both weights nonzero, is called a <strong>superposition</strong>. The word has a lot of mystique around it, but here it means exactly the weighted sum you just read.</p>
+
+<h2>Amplitudes and probabilities</h2>
+
+<p>A general qubit state has the form</p>
+
+<math display="block"><mrow><mo stretchy="false">|</mo><mi>ψ</mi><mo stretchy="false">⟩</mo></mrow><mo>=</mo><mi>α</mi><mrow><mo stretchy="false">|</mo><mn>0</mn><mo stretchy="false">⟩</mo></mrow><mo>+</mo><mi>β</mi><mrow><mo stretchy="false">|</mo><mn>1</mn><mo stretchy="false">⟩</mo></mrow><mo>=</mo><mrow><mo>[</mo><mtable><mtr><mtd><mi>α</mi></mtd></mtr><mtr><mtd><mi>β</mi></mtd></mtr></mtable><mo>]</mo></mrow></math>
+
+<p>The weights α (alpha) and β (beta) are called <strong>amplitudes</strong>. In this part of the course they are ordinary real numbers, positive or negative. Module 12 extends them to complex numbers.</p>
+
+<p>You can’t read amplitudes directly. The only way to get information out of a qubit is to <strong>measure</strong> it, and a measurement returns one classical bit:</p>
+
+<ul>
+<li>0, with probability α²</li>
+<li>1, with probability β²</li>
+</ul>
+
+<p>This is called the <strong>Born rule</strong>. After the measurement, the qubit is left in |0⟩ or |1⟩, whichever you saw, and the original amplitudes are gone. One measurement gives you one bit, however many digits α and β had.</p>
+
+<h3>A short probability refresher</h3>
+
+<p>A <strong>probability distribution</strong> over some outcomes is a list of numbers, one per outcome, each between 0 and 1, that add up to exactly 1. If outcome 0 has probability 0.36, then over 1,000 independent repetitions you expect about 360 zeros. Expect around 360, not exactly 360. Repeating a quantum circuit many times to estimate a distribution like this is called taking <strong>shots</strong>, and you’ll see real shot counts wobble from run to run in Module 6.</p>
+
+<p>The Born rule says α² and β² must form a distribution, so α² + β² = 1. That is the Pythagorean theorem again: it says the state vector has length 1. So every qubit state is a unit vector, and the tip of its arrow sits somewhere on the unit circle.</p>
+
+<h3>Why 0.71 and not 0.5</h3>
+
+<p>Now apply the rule to |+⟩. Both amplitudes are 1/√2 ≈ 0.7071, and squaring gives</p>
+
+<math display="block"><msup><mrow><mo>(</mo><mfrac><mn>1</mn><msqrt><mn>2</mn></msqrt></mfrac><mo>)</mo></mrow><mn>2</mn></msup><mo>=</mo><mfrac><mn>1</mn><mn>2</mn></mfrac></math>
+
+<p>So an even split between 0 and 1 has amplitudes of about 0.71 each. Tools that show amplitudes, including circuit puzzle games such as Quantum Odyssey and the statevector output in Qiskit, show 0.71. Tools that show probabilities show 0.5. The vector (0.5, 0.5) isn’t a valid state at all: its length is √0.5 ≈ 0.71, not 1.</p>
+
+<h3>Why bother with amplitudes</h3>
+
+<p>If measurement only ever reveals α² and β², why not describe a qubit with probabilities and skip the square roots? Because amplitudes carry a sign, and probabilities can’t.</p>
+
+<p>Compare |+⟩ and |−⟩. Their amplitudes are (0.71, 0.71) and (0.71, −0.71). Measure either one and you get 0 or 1 with probability ½ each, so no single measurement can tell them apart. They are still different states. The next module applies the same operation to both and gets |0⟩ from one and |1⟩ from the other.</p>
+
+<p>The sign matters when amplitudes are added. Probabilities only ever pile up: ½ + ½ can never make 0. Amplitudes can cancel: 0.71 + (−0.71) = 0. That cancellation is called <strong>interference</strong>, and every quantum speedup in this course comes from arranging for the amplitudes of wrong answers to cancel while the right answer’s amplitudes add up. Module 6 shows it happening.</p>
+
+<p>Use the diagram below to move a state around the unit circle. The amplitudes are the arrow’s coordinates, colored by sign. The probabilities are their squares, and they always add up to 1.</p>
+
+<figure class="widget" id="widget-unit">
+<style>
+#widget-unit .wu-layout { display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); gap: 1rem 1.5rem; align-items: center; }
+@media (max-width: 34rem) { #widget-unit .wu-layout { grid-template-columns: 1fr; } }
+#widget-unit svg { width: 100%; height: auto; display: block; touch-action: none; }
+#widget-unit .wu-grid { stroke: var(--rule); stroke-width: 1; }
+#widget-unit .wu-circle { fill: none; stroke: var(--muted); stroke-width: 1.25; }
+#widget-unit .wu-arrow { stroke: var(--text); stroke-width: 2.5; }
+#widget-unit .wu-handle { fill: var(--accent); stroke: var(--bg); stroke-width: 2; cursor: grab; }
+#widget-unit .wu-proj { stroke-width: 3; }
+#widget-unit .wu-lbl { fill: var(--muted); font: 12px var(--sans); }
+#widget-unit .wu-rows { display: grid; grid-template-columns: auto 1fr; gap: .35rem .75rem; align-items: center; font-variant-numeric: tabular-nums; }
+#widget-unit .wu-bar { position: relative; height: .9rem; background: color-mix(in srgb, var(--text) 8%, transparent); border-radius: 2px; }
+#widget-unit .wu-bar i { position: absolute; top: 0; bottom: 0; border-radius: 2px; }
+#widget-unit .wu-bar.signed::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--muted); }
+#widget-unit .wu-presets { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .75rem; }
+#widget-unit .wu-presets button { padding: .2rem .6rem; border: 1px solid var(--rule); border-radius: 4px; background: var(--bg); color: var(--text); cursor: pointer; }
+#widget-unit .wu-presets button:hover { border-color: var(--accent); }
+#widget-unit .wu-angle { display: flex; align-items: center; gap: .5rem; margin-top: .5rem; }
+#widget-unit .wu-angle input { flex: 1; min-width: 0; }
+</style>
+<div class="wu-layout">
+<svg viewBox="-130 -130 260 260" role="img" aria-label="A state vector on the unit circle">
+<line class="wu-grid" x1="-120" y1="0" x2="120" y2="0"/>
+<line class="wu-grid" x1="0" y1="-120" x2="0" y2="120"/>
+<circle class="wu-circle" r="100"/>
+<text class="wu-lbl" x="104" y="-6">|0⟩</text>
+<text class="wu-lbl" x="6" y="-106">|1⟩</text>
+<line class="wu-proj" id="wu-px" x1="0" y1="0" x2="0" y2="0"/>
+<line class="wu-proj" id="wu-py" x1="0" y1="0" x2="0" y2="0"/>
+<line class="wu-arrow" id="wu-arrow" x1="0" y1="0" x2="100" y2="0"/>
+<circle class="wu-handle" id="wu-handle" r="9" cx="100" cy="0"/>
+</svg>
+<div>
+<div class="wu-rows">
+<span>α = <b id="wu-a"></b></span><span class="wu-bar signed"><i id="wu-abar"></i></span>
+<span>β = <b id="wu-b"></b></span><span class="wu-bar signed"><i id="wu-bbar"></i></span>
+<span>P(0) = α² = <b id="wu-pa"></b></span><span class="wu-bar"><i id="wu-pabar"></i></span>
+<span>P(1) = β² = <b id="wu-pb"></b></span><span class="wu-bar"><i id="wu-pbbar"></i></span>
+<span>α² + β²</span><b id="wu-sum"></b>
+</div>
+<label class="wu-angle">Angle θ <input type="range" id="wu-theta" min="0" max="359" value="45"> <output id="wu-deg"></output></label>
+<div class="wu-presets">
+<button type="button" data-deg="0">|0⟩</button>
+<button type="button" data-deg="90">|1⟩</button>
+<button type="button" data-deg="45">|+⟩</button>
+<button type="button" data-deg="315">|−⟩</button>
+<button type="button" data-deg="53.13">(0.6, 0.8)</button>
+</div>
+</div>
+</div>
+<figcaption>Drag the dot or use the slider. Blue amplitudes are positive and red ones negative. The probability bars never change color: squaring removes the sign.</figcaption>
+</figure>
+
+<h2>Dot products</h2>
+
+<p>One more operation on vectors finishes the toolkit. The <strong>dot product</strong> of two vectors multiplies matching components and adds the results:</p>
+
+<math display="block"><mi>u</mi><mo>·</mo><mi>w</mi><mo>=</mo><msub><mi>u</mi><mn>1</mn></msub><msub><mi>w</mi><mn>1</mn></msub><mo>+</mo><msub><mi>u</mi><mn>2</mn></msub><msub><mi>w</mi><mn>2</mn></msub></math>
+
+<p>The answer is a single number, not a vector. Three facts about it get used throughout the course:</p>
+
+<ul>
+<li><strong>A vector dotted with itself gives its length squared.</strong> (0.6, 0.8) · (0.6, 0.8) = 0.36 + 0.64 = 1.</li>
+<li><strong>A dot product of 0 means the vectors are perpendicular</strong>, which is called <strong>orthogonal</strong>. |0⟩ · |1⟩ = 1×0 + 0×1 = 0, and |+⟩ · |−⟩ = ½ − ½ = 0. Orthogonal states are the ones a measurement can tell apart perfectly.</li>
+<li><strong>Dotting a state with a unit basis vector picks out that component.</strong> |0⟩ · (α, β) = α. Squaring it gives the probability of measuring 0.</li>
+</ul>
+
+<p>In Dirac’s notation, the dot product of φ (phi) and ψ is written as a bracket, a bra followed by a ket:</p>
+
+<math display="block"><mrow><mo stretchy="false">⟨</mo><mi>φ</mi><mo stretchy="false">|</mo><mi>ψ</mi><mo stretchy="false">⟩</mo></mrow><mspace width="1em"/><mtext>so that</mtext><mspace width="1em"/><mrow><mo stretchy="false">⟨</mo><mn>0</mn><mo stretchy="false">|</mo><mi>ψ</mi><mo stretchy="false">⟩</mo></mrow><mo>=</mo><mi>α</mi><mtext>,  </mtext><mrow><mo stretchy="false">⟨</mo><mn>1</mn><mo stretchy="false">|</mo><mi>ψ</mi><mo stretchy="false">⟩</mo></mrow><mo>=</mo><mi>β</mi></math>
+
+<p>The bra ⟨φ| is the same vector as |φ⟩ but written as a row instead of a column, laid on its side so it can multiply a column. (With complex amplitudes there is one extra step, covered in Module 12.) That gives you the general rule for measurement: the probability of finding state |ψ⟩ in basis state |<var>k</var>⟩ is ⟨<var>k</var>|ψ⟩².</p>
+
+<p>The same operation appears well outside quantum computing. Search engines and machine-learning models compare items by turning them into vectors and taking dot products, so it’s worth getting comfortable with it here.</p>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>Is (0.8, −0.6) a valid qubit state? If so, what are the probabilities of measuring 0 and 1?</li>
+<li>A circuit tool shows a qubit with amplitudes 0.5 and 0.87 (rounded). Roughly how many 1s would you expect in 400 shots? Why does the tool not show 0.25 and 0.75?</li>
+<li>Find two different states that both give 0 with probability 0.9. How many such states are there on the unit circle?</li>
+<li>Someone writes |0⟩ + |1⟩ and calls it a qubit state. What’s wrong, and how would you fix it?</li>
+<li>Compute ⟨+|ψ⟩ for |ψ⟩ = |0⟩. What does squaring the result tell you, if you think of |+⟩ and |−⟩ as a basis of their own?</li>
+<li>Two different states give identical probabilities for 0 and 1. What must be true of their amplitudes?</li>
+</ol>
+
+<h2>Exercises</h2>
+<ol class="exercises">
+<li><p>Write a short Python program, with no libraries beyond the standard library, that stores a state as a list of amplitudes, checks that its length is 1, and simulates measurements by sampling with the Born rule:</p>
+<pre><code>import math
+import random
+from collections import Counter
+
+def length(state):
+    return math.sqrt(sum(a * a for a in state))
+
+def measure(state):
+    probabilities = [a * a for a in state]
+    return random.choices(range(len(state)), weights=probabilities)[0]
+
+state = [0.6, 0.8]
+print("length:", length(state))
+print(Counter(measure(state) for _ in range(1000)))</code></pre>
+<p>One run printed <code>length: 1.0</code> and <code>Counter({1: 636, 0: 364})</code>. Your counts will differ slightly, but stay near 640 and 360. Run it a few times and watch how much they wobble.</p></li>
+<li><p>Measure [0.6, −0.8] instead and confirm the counts look the same. Then try [0.5, 0.5] and see that <code>length</code> catches it as an invalid state.</p></li>
+<li><p>Extend <code>measure</code> to states with four amplitudes, labelled 0 to 3, and test it with [0.5, 0.5, 0.5, 0.5]. Module 5 explains where four-amplitude states come from.</p></li>
+</ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://www.3blue1brown.com/lessons/vectors">Vectors</a> and <a href="https://www.3blue1brown.com/lessons/dot-products">Dot products and duality</a> (3Blue1Brown, <cite>Essence of Linear Algebra</cite>). Short animated lessons that build the arrow picture of vectors. The rest of the series is a good companion to this course and to later study of machine learning.</li>
+<li><a href="https://quantum.country/qcvc">Quantum computing for the very curious</a> (Andy Matuschak and Michael Nielsen). An essay covering the same ground as Modules 2–3 for readers without linear algebra, with built-in spaced-repetition review.</li>
+<li><a href="https://quantum.cloud.ibm.com/learning/en/courses/basics-of-quantum-information/single-systems/introduction">Single systems</a> (John Watrous, IBM Quantum Learning). The first lesson of a more rigorous free course, which develops classical and quantum states side by side.</li>
+<li><a href="https://en.wikipedia.org/wiki/Bra%E2%80%93ket_notation">Bra–ket notation</a> (Wikipedia). A reference for the notation, including the conventions this course defers to Module 12. Dirac’s original two-page paper, <a href="https://doi.org/10.1017/S0305004100021162">“A new notation for quantum mechanics”</a> (1939), is on Cambridge Core, though behind a paywall.</li>
+</ul>
+<p class="search-terms">Search terms: <span>unit vector</span>, <span>Born rule</span>, <span>Dirac notation qubit</span>, <span>probability amplitude</span>, <span>dot product intuition</span></p>
+
+</main>
+<script>
+(() => {
+  const root = document.getElementById("widget-unit");
+  const svg = root.querySelector("svg");
+  const slider = root.querySelector("#wu-theta");
+  const $ = id => root.querySelector("#" + id);
+  const R = 100;
+  let theta = Math.PI / 4;
+
+  function signedBar(bar, v) {
+    const w = Math.abs(v) * 50;
+    bar.style.left = (v >= 0 ? 50 : 50 - w) + "%";
+    bar.style.width = w + "%";
+    bar.style.background = v >= 0 ? "var(--pos)" : "var(--neg)";
+  }
+  function probBar(bar, p) {
+    bar.style.left = "0";
+    bar.style.width = p * 100 + "%";
+    bar.style.background = "var(--accent)";
+  }
+  const fmt = v => (Math.abs(v) < 0.005 ? 0 : v).toFixed(2).replace("-", "−");
+
+  function render() {
+    const a = Math.cos(theta), b = Math.sin(theta);
+    const x = a * R, y = -b * R;
+    $("wu-arrow").setAttribute("x2", x);
+    $("wu-arrow").setAttribute("y2", y);
+    $("wu-handle").setAttribute("cx", x);
+    $("wu-handle").setAttribute("cy", y);
+    const px = $("wu-px"), py = $("wu-py");
+    px.setAttribute("x2", x);
+    px.setAttribute("stroke", a >= 0 ? "var(--pos)" : "var(--neg)");
+    py.setAttribute("y2", y);
+    py.setAttribute("stroke", b >= 0 ? "var(--pos)" : "var(--neg)");
+    $("wu-a").textContent = fmt(a);
+    $("wu-b").textContent = fmt(b);
+    $("wu-pa").textContent = fmt(a * a);
+    $("wu-pb").textContent = fmt(b * b);
+    $("wu-sum").textContent = fmt(a * a + b * b);
+    signedBar($("wu-abar"), a);
+    signedBar($("wu-bbar"), b);
+    probBar($("wu-pabar"), a * a);
+    probBar($("wu-pbbar"), b * b);
+    const deg = ((theta * 180 / Math.PI) % 360 + 360) % 360;
+    $("wu-deg").textContent = Math.round(deg) % 360 + "°";
+    slider.value = Math.round(deg) % 360;
+  }
+
+  slider.addEventListener("input", () => { theta = slider.value * Math.PI / 180; render(); });
+  root.querySelectorAll("[data-deg]").forEach(btn =>
+    btn.addEventListener("click", () => { theta = btn.dataset.deg * Math.PI / 180; render(); }));
+
+  function fromPointer(e) {
+    const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+    if (Math.hypot(pt.x, pt.y) < 1) return;
+    theta = Math.atan2(-pt.y, pt.x);
+    render();
+  }
+  let dragging = false;
+  svg.addEventListener("pointerdown", e => { dragging = true; svg.setPointerCapture(e.pointerId); fromPointer(e); });
+  svg.addEventListener("pointermove", e => { if (dragging) fromPointer(e); });
+  svg.addEventListener("pointerup", () => { dragging = false; });
+  svg.addEventListener("pointercancel", () => { dragging = false; });
+  render();
+})();
+</script>
+</body>
+</html>

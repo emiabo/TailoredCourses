@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en" data-course="where-quantum-speedups-come-from">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Classical logic, made reversible · Where Quantum Speedups Come From</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../../reader/reader.css">
+<link rel="stylesheet" href="course.css">
+<script src="../../reader/reader.js"></script>
+<script src="course-map.js" defer></script>
+<script src="../../reader/course.js" defer></script>
+</head>
+<body data-module="reversible-logic">
+<nav class="course-map" aria-label="Course progress"></nav>
+<main class="module">
+<h1><span class="num">4</span> Classical logic, made reversible</h1>
+
+<p>Every algorithm in Part 3 has to ask an ordinary classical question about its input, such as “is this the item I’m searching for?” or “what is f(x)?” A quantum circuit can only ask that question in reversible form, using gates that never destroy information. This module shows why AND can’t be a quantum gate, and how any classical function can still be computed inside a quantum circuit.</p>
+
+<h2>Truth tables as matrices</h2>
+
+<p>Module 3 described a gate as a matrix and showed that multiplying a matrix by a vector produces a new vector. When the vector is a basis vector such as |0⟩ = (1, 0) or |1⟩ = (0, 1), the multiplication simply picks out one column of the matrix. That gives a direct way to turn a truth table into a matrix: <strong>column j holds the output vector for input j</strong>.</p>
+
+<p>NOT sends 0 to 1 and 1 to 0. Its first column is the vector for 1, and its second column is the vector for 0:</p>
+
+<math display="block">
+  <mrow>
+    <mi>X</mi><mo>=</mo>
+    <mrow><mo>[</mo><mtable>
+      <mtr><mtd><mn>0</mn></mtd><mtd><mn>1</mn></mtd></mtr>
+      <mtr><mtd><mn>1</mn></mtd><mtd><mn>0</mn></mtd></mtr>
+    </mtable><mo>]</mo></mrow>
+  </mrow>
+</math>
+
+<p>That is the X gate from Module 3. The quantum NOT gate is the classical NOT gate written as a matrix.</p>
+
+<p>Gates with two input bits need a way to write a two-bit value as a vector. Two bits have four possible values, 00, 01, 10 and 11. Represent each one as a vector of length 4 with a single 1 in that value’s position. If you’ve seen one-hot encoding in data processing, this is the same idea:</p>
+
+<math display="block">
+  <mrow>
+    <mo>|</mo><mn>00</mn><mo>⟩</mo><mo>=</mo>
+    <mrow><mo>[</mo><mtable><mtr><mtd><mn>1</mn></mtd></mtr><mtr><mtd><mn>0</mn></mtd></mtr><mtr><mtd><mn>0</mn></mtd></mtr><mtr><mtd><mn>0</mn></mtd></mtr></mtable><mo>]</mo></mrow>
+    <mo>,</mo><mspace width="0.6em"/>
+    <mo>|</mo><mn>01</mn><mo>⟩</mo><mo>=</mo>
+    <mrow><mo>[</mo><mtable><mtr><mtd><mn>0</mn></mtd></mtr><mtr><mtd><mn>1</mn></mtd></mtr><mtr><mtd><mn>0</mn></mtd></mtr><mtr><mtd><mn>0</mn></mtd></mtr></mtable><mo>]</mo></mrow>
+    <mo>,</mo><mspace width="0.6em"/>
+    <mo>|</mo><mn>10</mn><mo>⟩</mo><mo>=</mo>
+    <mrow><mo>[</mo><mtable><mtr><mtd><mn>0</mn></mtd></mtr><mtr><mtd><mn>0</mn></mtd></mtr><mtr><mtd><mn>1</mn></mtd></mtr><mtr><mtd><mn>0</mn></mtd></mtr></mtable><mo>]</mo></mrow>
+    <mo>,</mo><mspace width="0.6em"/>
+    <mo>|</mo><mn>11</mn><mo>⟩</mo><mo>=</mo>
+    <mrow><mo>[</mo><mtable><mtr><mtd><mn>0</mn></mtd></mtr><mtr><mtd><mn>0</mn></mtd></mtr><mtr><mtd><mn>0</mn></mtd></mtr><mtr><mtd><mn>1</mn></mtd></mtr></mtable><mo>]</mo></mrow>
+  </mrow>
+</math>
+
+<p>In this module the left bit is bit 0 and the right bit is bit 1, so |01⟩ means bit 0 is 0 and bit 1 is 1. Three bits work the same way with vectors of length 8, ordered 000, 001, …, 111. Module 5 shows how these longer vectors relate to separate qubits, and why Qiskit prints the bits in the opposite order.</p>
+
+<p>A gate that always gives the same output for the same input has exactly one 1 in each column. When it also has exactly one 1 in each <em>row</em>, every output comes from exactly one input. Such a matrix is called a <strong>permutation matrix</strong>, because all it does is shuffle the basis vectors. A permutation only reorders the entries of a vector, so it never changes the vector’s length. In Module 3’s terms, every permutation matrix is unitary.</p>
+
+<h2>Why AND throws information away</h2>
+
+<p>AND takes two bits in and puts one bit out, so its matrix has four columns (one per input) and two rows (one per output):</p>
+
+<table>
+<thead><tr><th></th><th>in 00</th><th>in 01</th><th>in 10</th><th>in 11</th></tr></thead>
+<tbody>
+<tr><th>out 0</th><td>1</td><td>1</td><td>1</td><td>0</td></tr>
+<tr><th>out 1</th><td>0</td><td>0</td><td>0</td><td>1</td></tr>
+</tbody>
+</table>
+
+<p>Three columns are identical. If AND outputs 0, you can’t tell whether the input was 00, 01 or 10: the gate has erased that information, and nothing can run it backwards. OR, NAND and XOR on their own have the same problem, since each squeezes four possible inputs into two possible outputs.</p>
+
+<p>The matrix also breaks the rule from Module 3 that a quantum gate must keep a state’s length at 1. Feed it the state with amplitude 1/√2 on 00 and 1/√2 on 01, a valid state of length 1:</p>
+
+<math display="block">
+  <mrow>
+    <mrow><mo>[</mo><mtable>
+      <mtr><mtd><mn>1</mn></mtd><mtd><mn>1</mn></mtd><mtd><mn>1</mn></mtd><mtd><mn>0</mn></mtd></mtr>
+      <mtr><mtd><mn>0</mn></mtd><mtd><mn>0</mn></mtd><mtd><mn>0</mn></mtd><mtd><mn>1</mn></mtd></mtr>
+    </mtable><mo>]</mo></mrow>
+    <mrow><mo>[</mo><mtable>
+      <mtr><mtd><mn>1</mn><mo lspace="0" rspace="0">/</mo><msqrt><mn>2</mn></msqrt></mtd></mtr>
+      <mtr><mtd><mn>1</mn><mo lspace="0" rspace="0">/</mo><msqrt><mn>2</mn></msqrt></mtd></mtr>
+      <mtr><mtd><mn>0</mn></mtd></mtr>
+      <mtr><mtd><mn>0</mn></mtd></mtr>
+    </mtable><mo>]</mo></mrow>
+    <mo>=</mo>
+    <mrow><mo>[</mo><mtable>
+      <mtr><mtd><msqrt><mn>2</mn></msqrt></mtd></mtr>
+      <mtr><mtd><mn>0</mn></mtd></mtr>
+    </mtable><mo>]</mo></mrow>
+  </mrow>
+</math>
+
+<p>The result has length √2 ≈ 1.41. Its “probabilities” would add up to 2, which means nothing. Two amplitudes that started on different inputs have been piled onto the same output.</p>
+
+<p>The fix is to keep the inputs. A gate is <strong>reversible</strong> when it has as many output bits as input bits and different inputs always produce different outputs. Its matrix is then square and a permutation, so a quantum computer can run it.</p>
+
+<aside class="note">
+<p>Reversible computing predates quantum computing. In 1961 Rolf Landauer argued that erasing a bit must release a minimum amount of heat, and in 1973 Charles Bennett showed that any computation can be done without erasing anything. Quantum circuits need reversibility for a different reason: every gate has to preserve length.</p>
+</aside>
+
+<h2>CNOT is a reversible XOR</h2>
+
+<p>XOR loses information because it outputs only a ⊕ b. If you also keep a copy of a, you can recover b, since b = a ⊕ (a ⊕ b). The <strong>controlled-NOT</strong> gate, or CNOT, does exactly that. It takes a <em>control</em> bit c and a <em>target</em> bit t, leaves the control alone, and replaces the target with t ⊕ c. Put another way, it flips the target when the control is 1.</p>
+
+<table>
+<thead><tr><th>Input c t</th><th>Output c, t ⊕ c</th></tr></thead>
+<tbody>
+<tr><td>00</td><td>00</td></tr>
+<tr><td>01</td><td>01</td></tr>
+<tr><td>10</td><td>11</td></tr>
+<tr><td>11</td><td>10</td></tr>
+</tbody>
+</table>
+
+<p>With bit 0 as the control and bit 1 as the target, the matrix swaps the last two basis vectors and leaves the first two in place:</p>
+
+<math display="block">
+  <mrow>
+    <mtext>CNOT</mtext><mo>=</mo>
+    <mrow><mo>[</mo><mtable>
+      <mtr><mtd><mn>1</mn></mtd><mtd><mn>0</mn></mtd><mtd><mn>0</mn></mtd><mtd><mn>0</mn></mtd></mtr>
+      <mtr><mtd><mn>0</mn></mtd><mtd><mn>1</mn></mtd><mtd><mn>0</mn></mtd><mtd><mn>0</mn></mtd></mtr>
+      <mtr><mtd><mn>0</mn></mtd><mtd><mn>0</mn></mtd><mtd><mn>0</mn></mtd><mtd><mn>1</mn></mtd></mtr>
+      <mtr><mtd><mn>0</mn></mtd><mtd><mn>0</mn></mtd><mtd><mn>1</mn></mtd><mtd><mn>0</mn></mtd></mtr>
+    </mtable><mo>]</mo></mrow>
+  </mrow>
+</math>
+
+<p>In code, CNOT is the statement <code>t ^= c</code>. Running it twice gives t ⊕ c ⊕ c = t, so CNOT undoes itself. Three CNOTs with the roles alternating swap two bits. That’s the XOR-swap trick from programming puzzles, and Check your understanding asks you to prove it.</p>
+
+<p>When the target starts at 0, CNOT writes a copy of the control into it: (c, 0) becomes (c, c). Classical circuits use this to copy a bit. Module 7 shows that the same gate applied to a qubit in superposition doesn’t produce a copy. It produces an entangled pair.</p>
+
+<figure>
+<svg viewBox="0 0 330 130" role="img" aria-label="Circuit symbols. Left: CNOT, a filled dot on the control wire joined by a vertical line to a circle with a plus on the target wire. Right: Toffoli, two filled dots on the control wires joined to a circled plus on the target wire." style="width:100%;max-width:30rem;color:var(--text)">
+  <g fill="none" stroke="currentColor" stroke-width="1.6">
+    <path d="M28 45H128M28 95H128"/>
+    <path d="M78 45V107"/>
+    <circle cx="78" cy="95" r="12"/>
+    <path d="M66 95H90"/>
+    <path d="M198 30H298M198 65H298M198 100H298"/>
+    <path d="M248 30V112"/>
+    <circle cx="248" cy="100" r="12"/>
+    <path d="M236 100H260"/>
+  </g>
+  <g fill="currentColor">
+    <circle cx="78" cy="45" r="5"/>
+    <circle cx="248" cy="30" r="5"/>
+    <circle cx="248" cy="65" r="5"/>
+  </g>
+  <g fill="currentColor" font-size="14" font-family="var(--sans)">
+    <text x="20" y="50" text-anchor="end">c</text>
+    <text x="20" y="100" text-anchor="end">t</text>
+    <text x="134" y="50">c</text>
+    <text x="134" y="100">t⊕c</text>
+    <text x="190" y="35" text-anchor="end">a</text>
+    <text x="190" y="70" text-anchor="end">b</text>
+    <text x="190" y="105" text-anchor="end">t</text>
+    <text x="304" y="35">a</text>
+    <text x="304" y="70">b</text>
+    <text x="304" y="105">t⊕ab</text>
+  </g>
+</svg>
+<figcaption>Circuit symbols for CNOT (left) and Toffoli (right). Time runs left to right, and each horizontal line carries one bit. A filled dot marks a control, and ⊕ marks the target that gets flipped.</figcaption>
+</figure>
+
+<h2>The Toffoli gate</h2>
+
+<p>The <strong>Toffoli gate</strong> (also called controlled-controlled-NOT, or CCX) has two controls a and b and one target t. It flips the target only when both controls are 1: (a, b, t) becomes (a, b, t ⊕ ab), where ab means a AND b. In code, that’s <code>t ^= a &amp; b</code>.</p>
+
+<table>
+<thead><tr><th>Input a b t</th><th>Output</th></tr></thead>
+<tbody>
+<tr><td>000</td><td>000</td></tr>
+<tr><td>001</td><td>001</td></tr>
+<tr><td>010</td><td>010</td></tr>
+<tr><td>011</td><td>011</td></tr>
+<tr><td>100</td><td>100</td></tr>
+<tr><td>101</td><td>101</td></tr>
+<tr><td>110</td><td>111</td></tr>
+<tr><td>111</td><td>110</td></tr>
+</tbody>
+</table>
+
+<p>Its 8 × 8 matrix is the identity with the last two columns swapped. Like CNOT, it undoes itself.</p>
+
+<p>Setting the target to 0 gives (a, b, a AND b). The inputs survive, so this is a reversible AND. Setting the target to 1 gives 1 ⊕ ab, which is NAND. Any classical circuit can be built from NAND gates alone, so any classical circuit can be rebuilt from Toffoli gates plus some spare bits set to 0 or 1. The cost grows only in proportion to the size of the original circuit. In Module 1’s terms, reversibility doesn’t change an algorithm’s big O.</p>
+
+<h2>Writing f(x) into a spare bit</h2>
+
+<p>The pattern behind CNOT and Toffoli works for any function. Take a function f that maps an n-bit input x to one output bit. Its reversible version keeps x and XORs the answer into an extra bit y:</p>
+
+<math display="block">
+  <mrow>
+    <msub><mi>U</mi><mi>f</mi></msub><mo>:</mo><mspace width="0.4em"/>
+    <mo>|</mo><mi>x</mi><mo>⟩</mo><mo>|</mo><mi>y</mi><mo>⟩</mo>
+    <mo>↦</mo>
+    <mo>|</mo><mi>x</mi><mo>⟩</mo><mo>|</mo><mi>y</mi><mo>⊕</mo><mi>f</mi><mo>(</mo><mi>x</mi><mo>)</mo><mo>⟩</mo>
+  </mrow>
+</math>
+
+<p>The notation |x⟩|y⟩ means the input bits followed by the extra bit. In code, U<sub>f</sub> is <code>y ^= f(x)</code>, not <code>y = f(x)</code>. Plain assignment destroys the old value of y. XOR-assignment can always be undone by doing it again, whatever f is. Start y at 0 and it ends up holding f(x). Part 3 calls U<sub>f</sub> an <strong>oracle</strong>: a reversible black box for f that a quantum algorithm can query.</p>
+
+<p>As an example, take f(x<sub>0</sub>, x<sub>1</sub>) = x<sub>0</sub> AND (NOT x<sub>1</sub>). Toffoli computes an AND of its two controls, so flip x<sub>1</sub> first, apply the Toffoli, then flip x<sub>1</sub> back:</p>
+
+<ol>
+<li>X on x<sub>1</sub></li>
+<li>Toffoli with controls x<sub>0</sub>, x<sub>1</sub> and target y</li>
+<li>X on x<sub>1</sub></li>
+</ol>
+
+<p>The last X restores x<sub>1</sub>, so the inputs come out unchanged and only y has moved. Surrounding a control with X gates like this is a common way to make a gate fire on 0 instead of 1. Module 8 reads an exported circuit that uses it twice, so that a Toffoli fires only when both controls are 0.</p>
+
+<p>Functions with several output bits work the same way, with one extra bit per output. A <strong>half adder</strong> adds two bits and produces a sum (a ⊕ b) and a carry (a AND b). Reversibly, with a spare bit c starting at 0:</p>
+
+<ol>
+<li>Toffoli with controls a, b and target c: c becomes ab</li>
+<li>CNOT with control a and target b: b becomes a ⊕ b</li>
+</ol>
+
+<p>The result is (a, a ⊕ b, ab): the sum sits where b was and the carry sits in the spare bit. Overwriting b is safe because a is still there, so b can be recovered.</p>
+
+<h2>Cleaning up afterwards</h2>
+
+<p>Larger functions need intermediate results. Consider f(x) = x<sub>0</sub> AND x<sub>1</sub> AND x<sub>2</sub>. A Toffoli only has two controls, so it takes two steps and one scratch bit s:</p>
+
+<ol>
+<li>Toffoli(x<sub>0</sub>, x<sub>1</sub> → s): s holds x<sub>0</sub>x<sub>1</sub></li>
+<li>Toffoli(s, x<sub>2</sub> → y): y holds x<sub>0</sub>x<sub>1</sub>x<sub>2</sub></li>
+</ol>
+
+<p>The answer is in y, but s is left holding x<sub>0</sub>x<sub>1</sub>, which depends on the input. Leftover values like this are called <strong>garbage</strong>. To remove it, repeat step 1: Toffoli undoes itself, so s returns to 0.</p>
+
+<ol start="3">
+<li>Toffoli(x<sub>0</sub>, x<sub>1</sub> → s): s is 0 again</li>
+</ol>
+
+<p>The general recipe is Bennett’s, from 1973: compute the result with whatever scratch bits you need, copy the answer into a fresh bit with CNOT, then run the computation backwards to return every scratch bit to 0. This is called <strong>uncomputation</strong>. It roughly doubles the number of gates, a constant factor that doesn’t affect big O.</p>
+
+<p>On a classical computer garbage only wastes memory. In a quantum circuit it does real damage. A scratch bit whose value depends on x keeps a record of which input went through the computation, and that record blocks the interference that every algorithm in Part 3 relies on. Module 6 shows the effect on a single qubit, and Module 9 explains it in general. Every oracle in this course leaves its scratch bits at 0.</p>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>Write the 2 × 4 matrix for OR. Which columns are identical? Then, using only X and Toffoli gates, design a reversible circuit that writes a OR b into a spare bit and leaves a and b unchanged.</li>
+<li>A two-bit gate sends 00 → 01, 01 → 00, 10 → 10 and 11 → 10. Is it reversible? Could it be a quantum gate? Use its matrix to explain.</li>
+<li>Show that three CNOTs swap two bits: control a and target b, then control b and target a, then control a and target b. Track a general input (a, b) through each step.</li>
+<li>Explain why <code>y ^= f(x)</code> can always be undone, whatever f is, while <code>y = f(x)</code> can never be undone if x and y are kept as separate bits. Which two inputs (x, y) does <code>y = f(x)</code> send to the same output?</li>
+<li>Design a reversible circuit for x<sub>0</sub> AND x<sub>1</sub> AND x<sub>2</sub> AND x<sub>3</sub> using Toffoli gates and scratch bits that all end at 0. How many Toffoli gates does it use? How does the count grow for n inputs?</li>
+</ol>
+
+<h2>Exercises</h2>
+<ol class="exercises">
+<li><p>In the <code>quantum-lab</code> project from Module 3, write a helper that builds a gate’s matrix from a Python function on bit tuples, following the rule that column j is the output for input j. Use it to build NOT, CNOT and Toffoli, and check that each is its own inverse:</p>
+<pre><code>import itertools
+import numpy as np
+
+def gate_matrix(f, n):
+    """Matrix of a function on n-bit tuples. Bit 0 is the leftmost bit."""
+    size = 2 ** n
+    m = np.zeros((size, size), dtype=int)
+    for col, bits in enumerate(itertools.product([0, 1], repeat=n)):
+        out = f(*bits)
+        row = int("".join(map(str, out)), 2)
+        m[row, col] = 1
+    return m
+
+NOT = gate_matrix(lambda a: (1 - a,), 1)
+CNOT = gate_matrix(lambda c, t: (c, t ^ c), 2)
+TOFFOLI = gate_matrix(lambda a, b, t: (a, b, t ^ (a &amp; b)), 3)
+
+print(CNOT)
+for name, m in [("NOT", NOT), ("CNOT", CNOT), ("Toffoli", TOFFOLI)]:
+    print(name, np.array_equal(m @ m, np.eye(len(m), dtype=int)))</code></pre>
+<p>You should see the CNOT matrix from this page, followed by <code>True</code> three times.</p></li>
+<li><p>Write a function <code>is_permutation(m)</code> that checks every row and every column contains exactly one 1. Build the half adder’s 8 × 8 matrix from the function (a, b, c) → (a, a ⊕ b, c ⊕ ab) and confirm it’s a permutation. Multiply it by the basis vector for 110 and check that the 1 lands at position 5 (binary 101), meaning 1 + 1 gives sum 0 and carry 1.</p></li>
+<li><p>Build the matrix for the swap (a, b) → (b, a) and the two CNOTs with opposite control and target. Confirm that their product in the order from question 3 equals the swap. Then try an “AND gate” that outputs (a, b, ab) with no XOR: <code>gate_matrix(lambda a, b, t: (a, b, a &amp; b), 3)</code>. Run <code>is_permutation</code> on it and explain the result.</p></li>
+</ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://quantum.cloud.ibm.com/learning/en/courses/fundamentals-of-quantum-algorithms/quantum-algorithmic-foundations/introduction">Quantum algorithmic foundations</a> (John Watrous, IBM Quantum Learning). A careful treatment of running classical computations on quantum computers, including garbage and uncomputation.</li>
+<li><a href="https://arxiv.org/abs/1907.09415">Quantum Computing: Lecture Notes</a> (Ronald de Wolf, arXiv). Free lecture notes whose circuit-model chapter covers reversible classical circuits and how they become quantum oracles.</li>
+<li><a href="https://en.wikipedia.org/wiki/Toffoli_gate">Toffoli gate</a> (Wikipedia). Truth table, matrix and the proof that it is universal for reversible computing.</li>
+<li><a href="https://en.wikipedia.org/wiki/Reversible_computing">Reversible computing</a> (Wikipedia). The history from Landauer and Bennett, and the energy argument.</li>
+</ul>
+<p class="search-terms">Search terms: <span>reversible logic gates</span>, <span>Bennett uncomputation</span>, <span>Landauer principle</span>, <span>quantum oracle bit flip</span>, <span>Fredkin gate</span></p>
+
+</main>
+</body>
+</html>

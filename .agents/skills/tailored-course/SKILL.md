@@ -42,7 +42,7 @@ Turn the tree into a linear sequence (every module after its prerequisites), gro
 - Mark optional **side modules** that branch off the main line (historical context, an alternative method, a deeper dive). A side module can end where it is, or lead into a particular main-line module. When the outcome genuinely splits into alternatives (two competing tools or schools), model them as parallel branches that rejoin, and say whether the learner needs one or both.
 - Propose a short course title derived from the outcome. Use a lowercase, hyphen-separated version for the course folder, such as `home-espresso/`. Keep the title readable in the page itself.
 - Before asking for the lock, ask every question that would otherwise block writing (for example, which language or software version exercises should target).
-- Present the outline, revise on request, and ask the learner to lock it. Once it's locked, create the course folder beside the repository’s root index by copying `references/starter/`, and save its `course-map.js` (see `references/output.md`) before writing anything else.
+- Present the outline, revise on request, and ask the learner to lock it. Once it's locked, create the course folder in the repository’s `courses/` folder by copying `references/starter/`, and save its `course-map.js` (see `references/output.md`) before writing anything else.
 
 ## Phase 4: Write the whole course
 
