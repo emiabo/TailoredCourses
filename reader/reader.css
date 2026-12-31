@@ -436,7 +436,7 @@ mtd { padding: .1em .45em; }
 /* End of a module */
 
 .complete-row { margin: 3.5rem 0 1.5rem; padding-top: 1.75rem; border-top: 1px solid var(--rule); }
-.mark-complete {
+.mark-complete, .button {
   display: inline-flex;
   align-items: center;
   gap: .5em;
@@ -446,8 +446,10 @@ mtd { padding: .1em .45em; }
   background: none;
   color: var(--link);
   font: 600 var(--ui-size)/1.2 var(--sans);
+  text-decoration: none;
   cursor: pointer;
 }
+.button:hover { background: var(--accent-soft); }
 .mark-complete[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
 .mark-complete[aria-pressed="true"]::before { content: "✓"; }
 
@@ -525,6 +527,8 @@ mtd { padding: .1em .45em; }
     margin: .4rem 0;
     max-height: calc(100dvh - 5rem);
   }
+  /* The landing page's button sits at the right edge of the content. */
+  :root:not([data-course]) .settings[popover] { position-area: bottom span-left; }
 }
 /* On wide course pages the button scrolls away with the map; keep the open panel in view. */
 @media (min-width: 64rem) {

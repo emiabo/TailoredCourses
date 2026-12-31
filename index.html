@@ -20,8 +20,11 @@
   }
   @media (min-width: 100rem) { body { max-width: 84rem; } }
   header { display: flex; align-items: start; justify-content: space-between; gap: 1rem; margin-bottom: clamp(2rem, 6vh, 3.5rem); }
-  h1 { margin: 0 0 .75rem; font-size: clamp(2.6rem, 1.5rem + 4vw, 4.5rem); line-height: 1.1; }
-  .about { font: 1.05rem/1.4 var(--sans); }
+  header { --title-size: clamp(2.6rem, 1.5rem + 4vw, 4.5rem); }
+  h1 { margin: 0 0 .6rem; font-size: var(--title-size); line-height: 1.1; }
+  /* Lines up with the stem of the title's T; its crossbar overhangs to the left. */
+  .about { margin-left: calc(var(--title-size) * .3); font: 1.35rem/1.4 var(--body-font); text-decoration: none; }
+  .about:hover { text-decoration: underline; }
 
   .shelf {
     display: grid;
@@ -95,16 +98,7 @@
     .book .emblem { width: 3.25rem; }
   }
 
-  footer {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: .5rem 1.75rem;
-    margin-top: clamp(4rem, 10vh, 6rem);
-    padding-top: 1.25rem;
-    border-top: 1px solid var(--rule);
-    font: var(--ui-size)/1.4 var(--sans);
-  }
+  footer { margin-top: clamp(4rem, 10vh, 6rem); }
 </style>
 </head>
 <body>
@@ -141,7 +135,7 @@
   </ul>
 </main>
 <footer>
-  <a href="https://github.com/emiabo/TailoredCourses/archive/refs/heads/main.zip">Download all courses (ZIP)</a>
+  <a class="button" href="https://github.com/emiabo/TailoredCourses/archive/refs/heads/main.zip">Download all courses (ZIP)</a>
 </footer>
 <script>
   const stored = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
