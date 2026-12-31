@@ -25,60 +25,6 @@
   const partTitle = (title, i) => (/^[^:]{1,24}:\s/.test(title) ? title : `Part ${i + 1}: ${title}`);
   const label = (m) => `${m.num} · ${m.title}`;
 
-  // Reading order
-  //
-  // Neighboring parts that don't build on one another are parallel series, which can be read in
-  // any order. Every part is in one group, and a group of several parts holds parallel series.
-
-  const mainLine = C.order.map((id) => byId[id]);
-  const inPart = (part) => mainLine.filter((m) => m.part === part);
-  const buildsOn = (m, part) => m.after.some((id) => byId[id].part === part || buildsOn(byId[id], part));
-  const groups = [];
-  C.parts.forEach((_, part) => {
-    const modules = inPart(part);
-    if (!modules.length) return;
-    const parallel = groups.at(-1)?.every((other) => !modules.some((m) => buildsOn(m, other)));
-    if (parallel) groups.at(-1).push(part);
-    else groups.push([part]);
-  });
-
-  // The main-line module that a side module, or a chain of them, branches from.
-  const trunk = (m) => (m.side ? trunk(byId[m.after[0]]) : m);
-  const partOf = (m) => trunk(m).part;
-  const groupOf = (m) => groups.find((group) => group.includes(partOf(m)));
-
-  // The last module opened in each part, latest first.
-  const last = JSON.parse(read(lastKey) ?? "null");
-  const recent = (last?.recent ?? [last?.id]).map((id) => byId[id]).filter(Boolean);
-
-  // What follows a module in its part. A side module leads along its own branch or back to the main line.
-  function following(m) {
-    const onward = m.side && (C.modules.find((x) => x.side && x.after[0] === m.id) ?? byId[m.rejoins]);
-    const part = inPart(partOf(m));
-    return onward || part[part.indexOf(trunk(m)) + 1];
-  }
-
-  // Where to pick a series up: the last module opened there, or the next one if that is complete.
-  // Nothing once its main-line modules are all complete.
-  function resume(part) {
-    const modules = inPart(part);
-    const unread = modules.find((m) => !isDone(m.id));
-    if (!unread) return null;
-    const opened = recent.find((m) => partOf(m) === part);
-    let module = opened ?? unread;
-    while (module && isDone(module.id)) module = following(module);
-    if (!module || partOf(module) !== part) module = unread;
-    return { module, part, verb: opened || modules.some((m) => isDone(m.id)) ? "Continue" : "Start" };
-  }
-
-  // The ways into a group: its first module, or each parallel series with something left to read.
-  function waysInto(group) {
-    if (!group) return [];
-    if (group.length === 1) return [{ module: inPart(group[0])[0], verb: "Start" }];
-    const ways = group.map(resume).filter(Boolean);
-    return ways.length ? ways : waysInto(groups[groups.indexOf(group) + 1]);
-  }
-
   const el = (tag, props = {}, ...children) => {
     const node = Object.assign(document.createElement(tag), props);
     node.append(...children);
@@ -247,13 +193,13 @@
     const outline = document.getElementById("outline");
     if (!outline) return;
 
-    // Parallel series get a button each.
-    const group = groupOf(recent[0] ?? mainLine[0]);
-    let starts = group.length > 1 || !recent.length ? waysInto(group) : [];
-    if (!starts.length) starts = [{ module: recent[0], verb: "Continue" }];
-    const buttons = starts.map(({ module, part, verb }) => {
-      const a = el("a", { className: "start", href: module.file }, `${verb} with ${label(module)}`);
-      if (part != null) a.prepend(el("small", { textContent: partTitle(C.parts[part], part) }), " ");
+    const last = JSON.parse(read(lastKey) ?? "null");
+    const resume = last && byId[last.id];
+    // Parallel series each begin with a module that builds on nothing, so a new reader can pick one.
+    const firsts = C.order.map((id) => byId[id]).filter((m, i) => !i || !m.after.length);
+    const buttons = (resume ? [resume] : firsts).map((m) => {
+      const a = el("a", { className: "start", href: m.file }, `${resume ? "Continue" : "Start"} with ${label(m)}`);
+      if (!resume && firsts.length > 1) a.prepend(el("small", { textContent: partTitle(C.parts[m.part], m.part) }), " ");
       return a;
     });
     const firstHeading = main.querySelector(":scope > h2");
@@ -293,43 +239,9 @@
 
   // End of a module: completion toggle and where to go next
 
-  function previousModules() {
-    if (current.side) return [byId[current.after[0]]];
-    const part = inPart(current.part);
-    const i = part.indexOf(current);
-    if (i) return [part[i - 1]];
-    return (groups[groups.indexOf(groupOf(current)) - 1] ?? []).map((before) => inPart(before).at(-1));
-  }
-
-  // Within a series, the next module comes first and then the other series. At its end, the other
-  // series come first and then the module that follows them all.
-  function nextLinks() {
-    const group = groupOf(current);
-    const next = following(current);
-    const word = current.side && !next?.side ? "Main line" : "Next";
-    const others = group.filter((part) => part !== partOf(current)).map(resume).filter(Boolean);
-    const name = ({ part }) => partTitle(C.parts[part], part);
-
-    if (next && group.includes(partOf(next))) {
-      return [{ word, module: next },
-        ...others.map((way) => ({ word: `Or ${way.verb.toLowerCase()} ${name(way)}`, module: way.module }))];
-    }
-    const beyond = next ? [{ module: next }] : waysInto(groups[groups.indexOf(group) + 1]);
-    const after = group.length === 2 ? "After both parts" : `After all ${group.length} parts`;
-    return [
-      ...others.map((way) => ({ word: `${way.verb} ${name(way)}`, module: way.module })),
-      ...beyond.map((way) => ({
-        word: others.length ? after : way.part != null ? `${way.verb} ${name(way)}` : word,
-        module: way.module,
-      })),
-    ];
-  }
-
   function moduleFooter() {
     if (!current || !main.classList.contains("module")) return;
-    const elsewhere = recent.filter((m) => partOf(m) !== partOf(current));
-    write(lastKey, JSON.stringify({ id: current.id, file: current.file, label: label(current),
-      recent: [current, ...elsewhere].map((m) => m.id) }));
+    write(lastKey, JSON.stringify({ id: current.id, file: current.file, label: label(current) }));
 
     const button = el("button", { type: "button", className: "mark-complete" });
     const render = () => {
@@ -342,12 +254,26 @@
     render();
     main.append(el("div", { className: "complete-row" }, button));
 
+    // Side modules lead back to where they branched off, or on through their own branch.
+    let prev, next, nextWord = "Next";
+    if (current.side) {
+      prev = byId[current.after[0]];
+      next = C.modules.find((m) => m.side && m.after[0] === current.id);
+      if (!next) {
+        let base = prev;
+        while (base?.side) base = byId[base.after[0]];
+        next = byId[current.rejoins] ?? byId[C.order[C.order.indexOf(base?.id) + 1]];
+        nextWord = "Main line";
+      }
+    } else {
+      const i = C.order.indexOf(current.id);
+      prev = byId[C.order[i - 1]];
+      next = byId[C.order[i + 1]];
+    }
     const pager = el("nav", { className: "pager" });
     pager.setAttribute("aria-label", "Modules");
-    const link = (className, word, m) =>
-      pager.append(el("a", { className, href: m.file }, el("small", { textContent: word }), label(m)));
-    for (const m of previousModules()) link("prev", "Previous", m);
-    for (const { word, module } of nextLinks()) link("next", word, module);
+    if (prev) pager.append(el("a", { className: "prev", href: prev.file }, el("small", { textContent: "Previous" }), label(prev)));
+    if (next) pager.append(el("a", { className: "next", href: next.file }, el("small", { textContent: nextWord }), label(next)));
     main.append(pager);
   }
 

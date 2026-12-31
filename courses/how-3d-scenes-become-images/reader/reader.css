@@ -445,7 +445,7 @@ mtd { padding: .1em .45em; }
 .mark-complete[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
 .mark-complete[aria-pressed="true"]::before { content: "✓"; }
 
-.pager { display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: dense; gap: 1rem; font-family: var(--sans); font-size: var(--ui-size); }
+.pager { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; font-family: var(--sans); font-size: var(--ui-size); }
 .pager a {
   display: block;
   padding: .8rem 1rem;
@@ -457,7 +457,6 @@ mtd { padding: .1em .45em; }
 }
 .pager a:hover { border-color: var(--link); }
 .pager small { display: block; margin-bottom: .2rem; color: var(--muted); font-size: .88em; }
-.pager .prev { grid-column: 1; }
 .pager .next { grid-column: 2; text-align: right; }
 @media (max-width: 36rem) {
   .pager { grid-template-columns: 1fr; }
