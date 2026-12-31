@@ -74,4 +74,4 @@ The learner will come back citing a page and what needs changing. Read `toc.js` 
 
 ## Other formats
 
-On request, `scripts/export.py` turns a course into an EPUB, a printable page for saving as a PDF, or Markdown, with each widget replaced by its caption. See `references/output.md`.
+On request, `scripts/export.py` turns a course into an EPUB, a printable page for saving as a PDF, or Markdown, with each widget replaced by its written description. See `references/output.md`.

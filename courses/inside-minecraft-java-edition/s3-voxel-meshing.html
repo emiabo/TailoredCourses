@@ -32,7 +32,7 @@
 
 <p>Greedy meshing sounds strictly superior, so why do Minecraft and Sodium rarely collapse huge walls into single quads? Two practical obstacles get in the way: <strong>repeating textures</strong> (a stretched UV across a wide quad requires custom shader tiling inside a texture atlas) and <strong>per-vertex lighting</strong> (if two adjacent grass blocks have different sky light, block light, or corner shading, merging them into one quad blurs or breaks the lighting boundary). Greedy meshing shines in untextured or vertex-colored voxel engines, flat-colored distant LOD terrain, and collision boxes.</p>
 
-<figure class="widget" id="widget-meshing">
+<figure class="widget" id="widget-meshing" data-alt="A 12 by 12 slice of terrain with 65 solid blocks, outlined by three meshing methods. Naive meshing draws 4 edges for every block, 260 in all. Culling the faces hidden between solid blocks leaves 54. Greedy meshing joins the remaining edges into longer runs and needs 20.">
 <style>
 #widget-meshing {
   display: flex;

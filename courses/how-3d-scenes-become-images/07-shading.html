@@ -117,7 +117,7 @@ void main() {
 
 <p>Drag the light below. The surface normal stays put, so you can see the dot product track the light’s height above the surface.</p>
 
-<figure class="widget" id="widget-dot">
+<figure class="widget" id="widget-dot" data-alt="A light above a flat surface, with the normal n pointing straight up and the vector l pointing at the light. With the light 40° from the normal, l is (0.64, 0.77), n · l is 0.77 and a beam covers 1.31 times its own width. At 60°, n · l is 0.50 and the beam covers twice its width, so the surface looks darker. Past 90° the light is behind the surface, n · l is negative and the result is clamped to 0.">
 <style>
 #widget-dot svg { display: block; width: 100%; max-width: 30rem; margin: 0 auto .5rem; height: auto; touch-action: none; font: 13px var(--sans); }
 #widget-dot .angle { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
@@ -149,7 +149,7 @@ void main() {
 <span>l</span><b class="vl"></b>
 <span>n · l</span><b class="calc"></b>
 <span>max(0, n · l)</span><b class="clamped"></b>
-<span>beam covers</span><b class="cover"></b>
+<span>beam covers</span><b class="spread"></b>
 </div>
 <div class="swatch" role="img" aria-label="Brightness of the surface"></div>
 <figcaption>A two-dimensional slice: x runs along the surface and the second component points up. The swatch is a pink matte surface under a white light at this angle. The shaded band is a beam of light, and the thick bar under the line is the stretch of surface it lands on. Drag the dot or use the slider.</figcaption>
@@ -325,7 +325,7 @@ dark side  n·l = -0.59  distance = 3.68  linear = [0. 0. 0.]  stored = [0 0 0]<
     q(".vl").textContent = `(${fmt(lx)}, ${fmt(ly)})`;
     q(".calc").textContent = `0 × ${fmt(lx)} + 1 × ${fmt(ly)} = ${fmt(dot)}`;
     q(".clamped").textContent = fmt(lit);
-    q(".cover").textContent = lit > 0.005 ? (1 / lit).toFixed(2) + " × its width" : "nothing, the light is grazing or behind";
+    q(".spread").textContent = lit > 0.005 ? (1 / lit).toFixed(2) + " × its width" : "nothing, the light is grazing or behind";
     const rgb = [0.56, 0.30, 0.28].map(a => Math.round(255 * srgb(a * lit)));
     q(".swatch").style.background = `rgb(${rgb.join(",")})`;
   }

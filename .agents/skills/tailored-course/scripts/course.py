@@ -68,9 +68,31 @@ def toc_problems(toc):
         for before in m["after"]:
             if m["id"] in order and before in order and order.index(before) >= order.index(m["id"]):
                 problems.append(f"{m['id']} comes before {before} in \"order\" but builds on it")
+        if m.get("side") and not m["after"]:
+            problems.append(f"{m['id']}: a side module needs the module it branches from in \"after\"")
+    if not problems:
+        lanes = lambda part: {m["row"] for m in modules if m["part"] == part and not m.get("side")}
+        problems += [f"{' and '.join(toc['parts'][p] for p in group)} are parallel, so give their modules different rows"
+                     for group in parallel_series(toc) if len(set().union(*map(lanes, group))) < sum(len(lanes(p)) for p in group)]
     for known in toc.get("edges", {}).get("known", []):
         problems += [f"an assumption points to the unknown module {i!r}" for i in known["modules"] if i not in ids]
     return problems
+
+
+def parallel_series(toc):
+    """Groups of neighboring parts that don't build on one another, as in reader/course.js."""
+    by_id = {m["id"]: m for m in toc["modules"]}
+    builds_on = lambda m, part: any(by_id[i]["part"] == part or builds_on(by_id[i], part) for i in m["after"])
+    groups = []
+    for part in range(len(toc["parts"])):
+        modules = [by_id[i] for i in toc["order"] if by_id[i]["part"] == part]
+        if not modules:
+            continue
+        if groups and not any(builds_on(m, other) for m in modules for other in groups[-1]):
+            groups[-1].append(part)
+        else:
+            groups.append([part])
+    return [g for g in groups if len(g) > 1]
 
 
 # ---- Pages
@@ -327,7 +349,9 @@ def page_problems(main, module):
             yield f"{e.get('src')} has no alt text"
     for w in widgets:
         if w.find(".//figcaption") is None:
-            yield f"widget {w.get('id', '')} has no <figcaption>, which exports use in its place"
+            yield f"widget {w.get('id', '')} has no <figcaption>"
+        if not w.get("data-alt", "").strip():
+            yield f"widget {w.get('id', '')} has no data-alt, the description that replaces it in exports"
 
 
 def check(folder):
@@ -384,6 +408,8 @@ def check(folder):
         if not is_current(source, copy):
             report(copy.relative_to(folder), ("differs from the skill's copy" if copy.exists() else "missing") + "; run sync")
 
+    for group in parallel_series(toc):
+        print("Can be read in any order:", ", ".join(toc["parts"][p] for p in group))
     if problems:
         print("\n".join(problems))
         sys.exit(f"{len(problems)} problem{'s' * (len(problems) > 1)} in {folder}")

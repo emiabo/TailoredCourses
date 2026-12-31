@@ -198,7 +198,7 @@ for n in (1, 4, 16, 64, 256, 1024):
 
 <p>Below, the same process runs on a small strip of pixels crossing the soft edge of a shadow. Each sample either sees the lamp or doesn’t.</p>
 
-<figure class="widget" id="widget-noise">
+<figure class="widget" id="widget-noise" data-alt="An estimate of a soft shadow edge beside the exact answer. With 1 sample per pixel the edge is heavy grain, with a typical error of about 0.36. The error halves each time the samples quadruple: about 0.09 at 16 samples and 0.011 at 1,024. A graph below follows one half-lit pixel’s running average as it settles toward its true value of 0.5.">
 <style>
 #widget-noise canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; border-radius: 3px; }
 #widget-noise .wn-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); gap: .75rem; margin-bottom: .75rem; }

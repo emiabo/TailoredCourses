@@ -90,7 +90,7 @@
 
 <p>Notice the quadratic growth: doubling simulation distance from 8 to 16 does not double the number of active chunks; it roughly quadruples it (from <code>17² = 289</code> to <code>33² = 1,089</code> chunks). When you troubleshoot high MSPT around a base, lowering simulation distance usually helps far more than lowering render distance, while lowering render distance primarily relieves FPS, memory, and GPU bandwidth.</p>
 
-<figure class="widget" id="widget-chunks">
+<figure class="widget" id="widget-chunks" data-alt="A top-down grid of chunks around one player, in nested squares. At simulation distance 5 and view distance 8, the inner 121 chunks tick entities, a ring of 48 ticks blocks only, a ring of 56 is loaded as a border, and the outer 64 are only rendered. Raising simulation distance to 10 takes the entity-ticking area from 121 to 441 chunks, nearly four times as many.">
 <style>
 #widget-chunks {
   display: flex;

@@ -6,7 +6,7 @@
     python3 export.py path/to/course md       Markdown, with images linked from the course folder
 
 Files are written to the current folder unless --out names another. Each widget is
-replaced by its number and caption.
+replaced by its number and the description in its data-alt.
 """
 import argparse
 import base64
@@ -135,15 +135,16 @@ class Book:
         widgets = [f for f in main.iter("figure") if has_class(f, "widget")]
         self.widgets += len(widgets)
         for i, figure in enumerate(widgets, 1):
-            caption = figure.find(".//figcaption")
-            tail = figure.tail
+            caption, alt, tail = figure.find(".//figcaption"), figure.get("data-alt", "").strip(), figure.tail
             keep = {k: v for k, v in figure.attrib.items() if k in ("id", "class")}
             figure.clear()
             figure.attrib.update(keep)
             figure.tail = tail
             number = f"Widget {module['num']}.{i}"
             figure.append(el("p", None, el("strong", number), el("span", " (interactive in the web version)")))
-            if caption is not None:
+            if alt:
+                figure.append(el("p", alt))
+            elif caption is not None:
                 caption.tail = None
                 figure.append(caption)
 
@@ -469,7 +470,7 @@ if __name__ == "__main__":
     args.out.mkdir(parents=True, exist_ok=True)
     out = args.out / (args.folder.resolve().name + suffix)
     write(book, out)
-    print(f"{out}: {len(book.chapters) - 1} modules; widgets replaced by their captions: {book.widgets}")
+    print(f"{out}: {len(book.chapters) - 1} modules; widgets replaced by their descriptions: {book.widgets}")
     if book.dropped:
         print("These links lead outside the course, so only their text was kept:")
         print("\n".join(f"  {link}" for link in dict.fromkeys(book.dropped)))

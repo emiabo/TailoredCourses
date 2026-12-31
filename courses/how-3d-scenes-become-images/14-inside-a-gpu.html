@@ -69,7 +69,7 @@
 
 <p>This is called <strong>branch divergence</strong>. If all 32 lanes agree, the wave can skip the unused branch entirely and nothing is wasted. Below, step through a small shader and change how many lanes take the <code>if</code> side. Try 0, then 1, then 16.</p>
 
-<figure class="widget" id="widget-wave">
+<figure class="widget" id="widget-wave" data-alt="A wave of 32 lanes stepping through a shader with an if and an else. With all lanes on one side, the other branch is skipped and no lane sits idle: 6 steps if every pixel is metal, 8 if none are. Any mix runs both branches with the unused lanes masked, which takes 11 steps. One metal lane among 32 is enough to cause that. At 12 metal lanes, 66% of the lane-steps do useful work, and at 16, 64%.">
 <style>
 #widget-wave .wv-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem 1.5rem; margin: .5rem 0 .75rem; }
 @media (max-width: 34rem) { #widget-wave .wv-layout { grid-template-columns: minmax(0, 1fr); } }

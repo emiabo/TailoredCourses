@@ -445,7 +445,7 @@ mtd { padding: .1em .45em; }
 .mark-complete[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
 .mark-complete[aria-pressed="true"]::before { content: "✓"; }
 
-.pager { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; font-family: var(--sans); font-size: var(--ui-size); }
+.pager { display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: dense; gap: 1rem; font-family: var(--sans); font-size: var(--ui-size); }
 .pager a {
   display: block;
   padding: .8rem 1rem;
@@ -457,6 +457,7 @@ mtd { padding: .1em .45em; }
 }
 .pager a:hover { border-color: var(--link); }
 .pager small { display: block; margin-bottom: .2rem; color: var(--muted); font-size: .88em; }
+.pager .prev { grid-column: 1; }
 .pager .next { grid-column: 2; text-align: right; }
 @media (max-width: 36rem) {
   .pager { grid-template-columns: 1fr; }
@@ -466,9 +467,8 @@ mtd { padding: .1em .45em; }
 /* Contents page */
 
 .outcome { font-size: 1.15em; line-height: 1.5; }
+.starts { display: flex; flex-wrap: wrap; gap: .75rem; margin: .5rem 0 1rem; }
 .start {
-  display: inline-block;
-  margin: .5rem 0 1rem;
   padding: .7rem 1.15rem;
   border-radius: .45rem;
   background: var(--accent);
@@ -476,6 +476,8 @@ mtd { padding: .1em .45em; }
   font: 600 var(--ui-size)/1.3 var(--sans);
   text-decoration: none;
 }
+.start:not(:only-child) { flex: 1 1 15rem; }
+.start small { display: block; margin-bottom: .15rem; font-weight: 400; font-size: .88em; }
 .start:hover { background: color-mix(in oklab, var(--accent) 85%, var(--text)); }
 
 #assumptions { padding-left: 1.25rem; }

@@ -55,7 +55,7 @@
 
 <p>Use the sliders to set each side’s time, then add a limit.</p>
 
-<figure class="widget" id="widget-frame">
+<figure class="widget" id="widget-frame" data-alt="A timeline of CPU and GPU work over several frames, with gaps where one waits. With 7 ms of CPU and 12 ms of GPU work, the GPU sets the pace at 83 FPS and the CPU waits 5 ms per frame. At 20 ms of CPU work the CPU sets the pace at 50 FPS and the GPU waits 8 ms. Capping the original frame at 60 FPS leaves both waiting. VSync at 120 Hz without VRR also gives 60 FPS, because a 12 ms frame misses one refresh and is held for two.">
 <style>
 #widget-frame .wf-controls { display: grid; grid-template-columns: auto minmax(0, 1fr) 4.5rem; gap: .5rem .75rem; align-items: center; margin-bottom: .75rem; }
 #widget-frame .wf-controls input, #widget-frame .wf-controls select { width: 100%; min-width: 0; }

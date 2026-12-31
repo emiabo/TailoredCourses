@@ -92,7 +92,7 @@
 
 <p>The interactive diagram below is an illustrative sample of a <code>Server thread</code> flame graph from a lagging modded world (not a recording from your machine). Width represents total time spent in that method and everything it called; vertical position shows the call stack, with callers above callees (an icicle orientation, matching the call-tree direction). Click any frame to zoom in and see its share of the selected subtree.</p>
 
-<figure class="widget" id="widget-flame">
+<figure class="widget" id="widget-flame" data-alt="An illustrative flame graph of a server thread, with the root MinecraftServer.tickServer across the top and each call’s callees below it. ServerLevel.tick takes 89% of the time. Inside it, EntityTickList.forEach takes 51%, ServerChunkCache.tick 23% and Level.tickBlockEntities 13.5%. The entity branch splits further down into Mob.serverAiStep at 28% and the Create mod’s AbstractContraptionEntity.tick at 14%, most of which is ContraptionCollider.collideEntities at 11.5%.">
 <style>
 #widget-flame {
   background: var(--surface);

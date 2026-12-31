@@ -103,7 +103,9 @@ window.COURSE = {
 
 Modules appear on the map in the order they are listed. Give branches that overlap different rows, or their lines will too.
 
-**Parallel series.** When two series can be read in either order and a later module needs both, give each series its own part, labeled so the reader can tell ("Part 1a: Video", "Part 1b: Networks"), and its own row. List one whole series and then the other. The first module of each has an empty `after`, and the module where they meet names the last module of both. Say on the contents page that either can come first.
+**Parallel series.** When two series can be read in either order and a later module needs both, give each series its own part, labeled so the reader can tell ("Part 1a: Video", "Part 1b: Networks"), and its own row. List one whole series and then the other. The first module of each names no module from the other series in `after`, and the module where they meet names the last module of both. Side modules can branch from any of them, in a row beyond their series’ own. Say on the contents page that either can come first.
+
+Neighboring parts are treated as parallel whenever neither builds on the other through `after`, and `check` prints any it finds. If it lists parts that must be read in order, a link is missing from `after`.
 
 ## Writing a page
 
@@ -141,7 +143,7 @@ Keep the lesson's text in the HTML, in reading order, so it still reads correctl
 **Widgets.** Keep a widget's markup, styles and script together in its module:
 
 ```html
-<figure class="widget" id="widget-ratio">
+<figure class="widget" id="widget-ratio" data-alt="A slider sets the weight of an espresso made from an 18 g dose. 36 g is a ratio of 1:2 and 54 g is 1:3, which is weaker and more extracted.">
 <style>#widget-ratio output { font-variant-numeric: tabular-nums; }</style>
 <label>Yield <input type="range" min="20" max="60" value="36"> <output></output></label>
 <figcaption>With an 18 g dose, a higher yield gives a weaker drink that extracts more.</figcaption>
@@ -157,7 +159,9 @@ Keep the lesson's text in the HTML, in reading order, so it still reads correctl
 </figure>
 ```
 
-Scope its styles and lookups to its `id`. Use the course's CSS variables for color. A widget that draws to a canvas should redraw on the window's `readerchange` event, which fires when the reader changes colors or mode. Every widget needs a `<figcaption>`: it is all that remains in an EPUB or PDF, so say what the widget shows as well as how to use it. Captions are numbered automatically, such as "Widget 8.2" for the second in module 8.
+Scope its styles and lookups to its `id`. Use the course's CSS variables for color. A widget that draws to a canvas should redraw on the window's `readerchange` event, which fires when the reader changes colors or mode. Give every widget a `<figcaption>` that says how to read and use it. Captions are numbered automatically, such as "Widget 8.2" for the second in module 8.
+
+Also give it a `data-alt`, in plain text. Exports print this in place of the widget and its caption, so write it for someone who can’t operate the widget: what it shows, results at a few settings, and what changes between them. Take the numbers from the running widget.
 
 ## Course theme
 
@@ -200,7 +204,8 @@ The contents page shows an "Assumptions" list drawn from `edges.known`. State ea
 - The course map at the left edge of the window (a drawer on small screens): parts in order, one node per module, side modules and parallel branches in their own lanes.
 - "On this page" links from the page's `h2` and `h3` headings, beside the text on wide screens and in a menu above it otherwise. Existing heading IDs are kept.
 - A "Mark complete" toggle and previous and next links at the end of each module. Completion is stored in `localStorage` under `tailored-course:<key>:<id>`.
-- A "Start" or "Continue" link on the contents page. The last module opened is stored under `tailored-courses:last:<folder>`.
+- A "Start" or "Continue" link on the contents page. The last module opened, overall and in each part, is stored under `tailored-courses:last:<folder>`.
+- For parallel series, a "Start" or "Continue" link for each on the contents page. Each module in a series also links to where the reader left off in the others, until those are complete, and the last one links to the module that follows them all.
 
 Every module must be accessible directly from the contents regardless of progress.
 
