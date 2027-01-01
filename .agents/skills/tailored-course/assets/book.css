@@ -1,0 +1,114 @@
+/* The printed book, used by scripts/export.py for PDFs. Loads after reader.css and the
+   course's course.css, and takes its colors, heading font and emblem from them.
+
+   export.py adds one @page rule per module for the footers. Nothing may reach past the
+   page's margins: Chromium shrinks the whole book to fit it. Pages that need color up
+   to the edge use the "plate" page, which has no margins. */
+
+@page {
+  size: 7in 10in;
+  margin: .85in .85in .95in;
+  @bottom-right { content: counter(page); font: 600 9pt system-ui, sans-serif; color: #333; }
+}
+@page plate {
+  margin: 0;
+  @bottom-left { content: none; }
+  @bottom-right { content: none; }
+}
+
+:root[data-course] {
+  --bg: #fff;
+  --book-font: Charter, "Bitstream Charter", "Sitka Text", Cambria, "Noto Serif", serif;
+  font-size: 9pt;  /* rem sizes come from the screen design; this scales them to the page */
+}
+:root[data-course] body {
+  display: block;
+  padding: 0;
+  background: none;
+  font: 10.25pt/1.5 var(--book-font);
+  print-color-adjust: exact;
+  orphans: 3;
+  widows: 3;
+}
+:root[data-course] main { width: 5.3in; max-width: none; margin: 0; padding: 0; break-before: page; }
+
+/* Cover and part pages */
+
+.plate {
+  page: plate;
+  display: flex;
+  flex-direction: column;
+  height: 10in;
+  padding: 1.1in .95in .95in;
+  break-after: page;
+  background: var(--plate);
+  color: var(--on-plate);
+}
+.plate a { color: inherit; text-decoration: none; }
+.book-cover {
+  --plate: linear-gradient(to right, rgb(0 0 0 / .22) .28in, rgb(255 255 255 / .1) .28in .3in, #0000 .3in), var(--cover);
+  --on-plate: var(--on-cover);
+  padding-left: 1.2in;
+  padding-right: .7in;
+}
+.book-cover h1 { margin: 0; font-size: 36pt; line-height: 1.16; }
+.book-cover img { width: 2.1in; margin-top: auto; }
+.part-page {
+  --plate: color-mix(in oklab, var(--block), black 38%);
+  --on-plate: #fff;
+}
+.part-page h1 { margin: 1.1in 0 .55in; font-size: 30pt; line-height: 1.2; }
+.part-page ol { margin: 0; padding: 0; list-style: none; }
+.part-page li { display: grid; grid-template-columns: .5in 1fr .4in; margin: 0; padding: .085in 0; border-top: .5pt solid rgb(255 255 255 / .35); font: 10.5pt/1.35 var(--sans); }
+
+.page-number { font-variant-numeric: tabular-nums lining-nums; text-align: right; }
+
+/* Contents */
+
+.contents h1, .about h1 { margin: 0 0 .4in; font-size: 26pt; }
+.contents h2 { margin: .28in 0 .08in; color: var(--block); font-size: 12.5pt; }
+.contents ol { margin: 0; padding: 0; list-style: none; }
+.contents li { margin: 0; break-inside: avoid; }
+.contents li a { display: grid; grid-template-columns: .42in auto 1fr .35in; align-items: baseline; padding: .02in 0; color: inherit; text-decoration: none; }
+.contents .num { color: var(--muted); font-variant-numeric: lining-nums; }
+.contents .leader { height: .6em; margin-left: .08in; border-bottom: .8pt dotted color-mix(in oklab, var(--text) 45%, white); }
+.contents .title { max-width: 4.1in; }
+
+/* Module openings */
+
+.opening { margin-bottom: .42in; padding-bottom: .26in; border-bottom: 2pt solid var(--block); }
+:root[data-course] .opening h1 { margin: 0; font-size: 25pt; line-height: 1.2; }
+.opening h1 .num { display: block; margin: 0 0 .12in; color: var(--block); font-size: 50pt; font-weight: var(--heading-weight); line-height: 1; }
+.opening .goal { margin: .16in 0 0; color: var(--muted); font-size: 12pt; line-height: 1.45; }
+.opening ul { margin: .24in 0 0; padding: 0; list-style: none; font: 9pt/1.4 var(--sans); }
+.opening li { margin: 0; }
+.opening li a { display: flex; justify-content: space-between; gap: .2in; padding: .022in 0; color: inherit; text-decoration: none; }
+
+/* Text */
+
+main h2 { margin: 2em 0 .5em; font-size: 15pt; }
+main h3 { margin: 1.5em 0 .35em; font-size: 11.5pt; }
+h1, h2, h3, h4 { break-after: avoid; }
+main h2:is(.review, .practice, .further) { padding-top: .5em; border-top: 1pt solid var(--block); }
+a { text-decoration-thickness: .5pt; }
+.ref { color: var(--muted); font: .78em var(--sans); white-space: nowrap; }
+.reading .url { display: block; color: var(--muted); text-decoration: none; font: 7.5pt/1.4 var(--sans); overflow-wrap: anywhere; }
+.reading li { break-inside: avoid; }
+.search-terms { break-before: avoid; }
+
+.whole { break-inside: avoid; }
+pre { box-decoration-break: clone; padding: .1in .13in; border-left: 2pt solid color-mix(in oklab, var(--block) 55%, white); white-space: pre-wrap; font-size: 8.1pt; line-height: 1.45; }
+:not(pre) > code { padding: 0 .2em; }
+
+table { display: table; overflow-wrap: break-word; font-size: 8.5pt; }
+thead { display: table-header-group; }
+tr, aside.note { break-inside: avoid; }
+th { border-bottom: 1pt solid var(--block); color: var(--text); vertical-align: bottom; }
+
+figure { break-inside: avoid; margin: .2in 0; }
+:root[data-course] figure > img { width: auto; max-height: 4.75in; margin: 0 auto; }
+figcaption { font-size: 8.5pt; }
+figure.widget { padding: .13in .16in; border: .75pt solid var(--rule); background: none; font-size: 9pt; line-height: 1.5; }
+figure.widget p { margin: 0 0 .3em; }
+figure.widget p:last-child { margin: 0; }
+math[display="block"] { overflow: visible; break-inside: avoid; }

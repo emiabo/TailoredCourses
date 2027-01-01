@@ -22,13 +22,14 @@ Courses often get shared or published. Describe the intended reader's starting k
 
 ## Scripts
 
-Run these from this skill's folder. They need Python 3.9 or later and no packages. Where `python3` is missing, use `python`, `py` or `uv run`.
+Run these from this skill's folder. Apart from PDF export, they need Python 3.9 or later and no packages. Where `python3` is missing, use `python`, `py` or `uv run`.
 
 | Command | What it does |
 |---|---|
 | `python3 scripts/course.py sync <course>` | Creates whatever `toc.js` calls for and the folder lacks, then refreshes every page's header and `reader/`. |
 | `python3 scripts/course.py check <course>` | Reports broken links, unfinished or unlisted pages, unclosed tags, remote assets, and pages that disagree with `toc.js`. |
-| `python3 scripts/export.py <course> epub` | Writes one file for another reader: `epub`, `print` or `md`. |
+| `python3 scripts/export.py <course> epub` | Writes one file for another reader: `epub` or `md`. |
+| `uv run scripts/export.py <course> pdf` | Typesets the course as a PDF book. Needs [uv](https://docs.astral.sh/uv/) and Chrome, Edge or another Chromium browser. |
 
 To start a course, save `toc.js` in an empty folder and run `sync`. Each new page arrives with its header, title, planned section headings and closing sections, so write the lesson between them. Run `sync` again after any change to `toc.js`. It leaves existing lessons, `course.css`, icons and the manifest alone, and it never deletes or renames a page.
 
@@ -214,8 +215,8 @@ A page listing several courses is optional and has no template. Point each cours
 
 ## Exports
 
-`export.py` writes to the current folder, or to the one given with `--out`. Links that leave the course keep only their text, and it lists them.
+`export.py` writes to `exports/` in the current folder, or to the folder given with `--out`. Exports don’t update when a page changes, so make them again after a revision. In a Git repository, ignore `exports/`, since every change to a page would otherwise need new copies of each file. Links that leave the course keep only their text, and it lists them.
 
 - **EPUB** goes straight to most e-readers and apps. For older Kindle formats, convert it with calibre's `ebook-convert book.epub book.azw3` if calibre is installed. On macOS the command is inside the app, at `/Applications/calibre.app/Contents/MacOS/ebook-convert`.
-- **PDF**: export `print`, open the page in a browser and print to PDF.
+- **PDF** is a 7 × 10 inch book with a cover, a contents page, part and module openings, page numbers on links between modules, and bookmarks. `assets/book.css` is its template, and it takes the cover, emblem, part colors and heading font from `course.css`. Put print rules for a course’s own markup in `course.css` under `@media print`. Look through the finished book for awkward page breaks. If the browser it picks fails, give another one with `--browser`.
 - **Markdown** links to images in the course folder, so keep the two together. Equations and diagrams stay as MathML and SVG.

@@ -37,6 +37,7 @@
 
   & figure > img { display: block; width: 100%; height: auto; border-radius: calc(var(--radius) / 2); }
   & .compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); gap: .75rem; }
+  @media print { & .compare:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, 1fr); } }
   & .compare > div { font: .84em/1.4 var(--sans); }
   & .compare img { display: block; width: 100%; height: auto; margin-bottom: .35rem; border-radius: calc(var(--radius) / 2); }
 }

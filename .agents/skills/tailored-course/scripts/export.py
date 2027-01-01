@@ -1,21 +1,31 @@
 #!/usr/bin/env python3
-"""Turn a course into one file for other readers. Needs Python 3.9 or later and nothing else.
+# /// script
+# requires-python = ">=3.9"
+# dependencies = ["pypdf>=5"]
+# ///
+"""Turn a course into one file for other readers.
 
     python3 export.py path/to/course epub     an e-reader book
-    python3 export.py path/to/course print    one HTML page; open it and print to save a PDF
     python3 export.py path/to/course md       Markdown, with images linked from the course folder
+    uv run export.py path/to/course pdf       a typeset book
 
-Files are written to the current folder unless --out names another. Each widget is
-replaced by its number and the description in its data-alt.
+EPUB and Markdown need only Python 3.9 or later. PDF also needs pypdf, which uv supplies,
+and Chrome, Edge or another Chromium browser of version 131 or later.
+
+Files are written to exports/ in the current folder unless --out names another. Each
+widget is replaced by its number and the description in its data-alt.
 """
 import argparse
-import base64
 import copy
 import datetime
 import html
+import logging
 import os
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 import uuid
 import xml.etree.ElementTree as ET
 import zipfile
@@ -266,34 +276,114 @@ def epub(book, out):
             z.write(path, f"book/{source}")
 
 
-# ---- One printable page
+# ---- PDF. Laid out by assets/book.css and printed by a Chromium browser.
 
-PRINT_CSS = """
-:root[data-course] body { display: block; padding: 0; }
-:root[data-course] main { max-width: calc(var(--measure) + 2.5rem); margin: 0 auto; padding: 1.75rem 1.25rem 3rem; }
-main + main { break-before: page; }
-h2, h3 { break-after: avoid; }
-figure, tr, math { break-inside: avoid; }
-@media print {
-  :root { --bg: #fff; --reading-size: 11pt; }
-  :root[data-course] main { max-width: none; padding: 0; }
-  pre { white-space: pre-wrap; }
+BROWSERS = {
+    "darwin": [f"/Applications/{n}.app/Contents/MacOS/{n}" for n in
+               ("Google Chrome", "Chromium", "Microsoft Edge", "Brave Browser", "Vivaldi", "Helium")],
+    "win32": [os.path.join(os.environ.get(root, ""), path) for root in ("ProgramFiles", "ProgramFiles(x86)", "LocalAppData") for path in
+              (r"Google\Chrome\Application\chrome.exe", r"Microsoft\Edge\Application\msedge.exe",
+               r"BraveSoftware\Brave-Browser\Application\brave.exe", r"Chromium\Application\chrome.exe")],
 }
-"""
+COMMANDS = ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "microsoft-edge", "brave-browser")
+# A wide equation or table would make Chromium shrink every page, so shrink only that element.
+FIT_WIDTH = """for (const e of document.querySelectorAll('main :is(math[display="block"], table, svg)')) {
+  const room = e.closest("figure, li, main").getBoundingClientRect().right - e.getBoundingClientRect().left;
+  const width = Math.max(e.scrollWidth || 0, e.getBoundingClientRect().width);
+  if (width > room + 1) e.style.zoom = (room - 3) / width;
+}"""
+CLOSING = {"Check your understanding": "review", "Exercises": "practice", "Further reading": "further"}
+PRINT_SECONDS = 120
 
 
-def data_uri(path):
-    return f"data:{IMAGE_TYPES[path.suffix.lower()]};base64,{base64.b64encode(path.read_bytes()).decode()}"
+def find_browser(chosen):
+    if chosen:
+        return shutil.which(chosen) or sys.exit(f"{chosen} isn't a program.")
+    for path in [p for p in BROWSERS.get(sys.platform, []) if os.path.isfile(p)] + [shutil.which(c) for c in COMMANDS]:
+        if path:
+            return path
+    sys.exit("A PDF needs Chrome, Edge or another Chromium browser. If one is installed, give the path to its program with --browser.")
 
 
-def print_page(book, out):
-    has_math = False
-    place = lambda stem, anchor: f"#{stem}--{anchor}" if anchor else f"#{stem}"
-    embedded = {source: data_uri(path) for source, path in book.images()}
-    mains = []
-    for stem, module, main in book.chapters:
-        book.link(main, book.file_of(module), place)
-        for e in main.iter():  # every page shares one document now, so ids need the page's name
+def run_browser(browser, page, out, *options):
+    out.unlink(missing_ok=True)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
+        command = [browser, "--headless", "--no-first-run", "--use-mock-keychain", "--allow-file-access-from-files",
+                   f"--user-data-dir={profile}", *options, page.as_uri()]
+        try:
+            result = subprocess.run(command, capture_output=True, timeout=PRINT_SECONDS)
+        except subprocess.TimeoutExpired:
+            sys.exit(f"{browser} didn't finish within {PRINT_SECONDS} seconds. Try another one with --browser.")
+    if not out.exists():
+        sys.exit(f"{browser} didn't make {out.name}:\n{result.stderr.decode(errors='replace')[-800:]}")
+
+
+class Layout:
+    """The whole book as one HTML page. Printing it once shows where everything landed, and
+    number() fills in those page numbers for the next printing."""
+
+    def __init__(self, book):
+        self.book, self.numbers, self.sections = book, [], {}
+        toc = book.toc
+        mains = {stem: self.chapter(stem, module, main) for stem, module, main in book.chapters}
+        body = el("body", None, self.cover(), self.contents(), mains["contents"])
+        for i, title in enumerate(toc["parts"]):
+            modules = [m for m in toc["modules"] if m["part"] == i]
+            if len(toc["parts"]) > 1:
+                body.append(self.part(i, title, modules))
+            body.extend(mains[book.stems[m["file"]]] for m in modules)
+        self.body = body
+
+    def number(self, target, **attrs):
+        """An element that shows the page its target is on."""
+        e = el("span", "", **attrs)
+        self.numbers.append((e, target))
+        return e
+
+    def cover(self):
+        return el("section", None, el("h1", self.book.toc["title"]), el("img", src="emblem.png", alt=""), class_="plate book-cover")
+
+    def draw_emblem(self, browser, folder):
+        """Emblems are CSS masks, which Preview and other PDF readers draw wrongly, so the cover uses a picture of one."""
+        page = folder / "emblem.html"
+        page.write_text(self.head("<style>html, body { background: none !important; } body { display: grid; place-items: end start; width: 600px; height: 600px; }"
+                                  " .emblem { width: min(600px, 600px * var(--emblem-ratio, 1)); }</style>")
+                        + '<body><span class="emblem"></span></body></html>', encoding="utf-8")
+        out = folder / "emblem.png"
+        run_browser(browser, page, out, "--default-background-color=00000000", "--hide-scrollbars", "--force-device-scale-factor=2",
+                    "--window-size=600,600", f"--screenshot={out}")
+
+    def contents(self):
+        toc, rows = self.book.toc, [el("h1", "Contents")]
+        row = lambda num, title, stem: el("li", None, el(
+            "a", None, el("span", num, class_="num"), el("span", title, class_="title"), el("span", None, class_="leader"),
+            self.number(stem, class_="page-number"), href=f"#{stem}"))
+        rows.append(el("ol", None, row("", "About this course", "contents")))
+        for i, part in enumerate(toc["parts"]):
+            modules = [m for m in toc["modules"] if m["part"] == i]
+            rows.append(el("h2", part_title(part, i), style=f"--block: var(--part-{i})"))
+            rows.append(el("ol", None, *(row(m["num"], self.title(m), self.book.stems[m["file"]]) for m in modules)))
+        return el("main", None, *rows, class_="contents")
+
+    @staticmethod
+    def title(module):
+        return module["title"] + (" (optional)" if module.get("side") else "")
+
+    def part(self, i, title, modules):
+        rows = []
+        for m in modules:
+            stem = self.book.stems[m["file"]]
+            rows.append(el("li", None, el("span", m["num"]), el("a", self.title(m), href=f"#{stem}"), self.number(stem, class_="page-number")))
+        return el("section", None, el("h1", part_title(title, i)), el("ol", None, *rows),
+                  class_="plate part-page", id=f"part-{i}", style=f"--block: var(--part-{i})")
+
+    def chapter(self, stem, module, main):
+        """Fit one page of the course into the book, where all of them share one document and its ids."""
+        for parent in list(main.iter()):
+            for outline in [c for c in parent if c.get("id") == "outline"]:
+                remove(parent, outline)
+        self.book.link(main, self.book.file_of(module), lambda s, anchor: f"#{s}--{anchor}" if anchor else f"#{s}")
+        for e in list(main.iter()):
             if e.get("id"):
                 e.set("id", f"{stem}--{e.get('id')}")
             for k, v in e.attrib.items():
@@ -301,35 +391,121 @@ def print_page(book, out):
                     e.set(k, v.replace("url(#", f"url(#{stem}--"))
             if e.tag == "use" and e.get("href", "").startswith("#"):
                 e.set("href", f"#{stem}--{e.get('href')[1:]}")
-        for img in main.iter("img"):
-            img.set("src", embedded.get(unquote(img.get("src")), img.get("src")))
-            img.attrib.pop("loading", None)
+            if e.tag == "img":
+                e.attrib.pop("loading", None)
+                if not is_remote(e.get("src")):
+                    e.set("src", (self.book.folder / unquote(e.get("src"))).resolve().as_uri())
+            # Long listings and tables may cross pages; short ones shouldn't.
+            if e.tag == "pre" and "".join(e.itertext()).strip().count("\n") < 20 or e.tag == "table" and len(list(e.iter("tr"))) <= 12:
+                e.set("class", f"{e.get('class', '')} whole".strip())
+            if e.tag == "a" and e.text and not is_remote(e.get("href", "")):
+                e.text = re.sub(r"\b(Module) (?=\w+$)", "\\1\N{NO-BREAK SPACE}", e.text)
+            if has_class(e, "reading"):
+                for li in e.findall("li"):  # a printed page needs the addresses spelled out
+                    li.extend([el("a", re.sub(r"^https?://(www\.)?|/$", "", a.get("href")), href=a.get("href"), class_="url")
+                               for a in li.iter("a") if is_remote(a.get("href", ""))])
+        for parent in list(main.iter()):
+            for a in [c for c in parent if c.tag == "a" and c.get("href", "").startswith("#")]:
+                target = a.get("href")[1:]
+                if target.partition("--")[0] != stem:
+                    ref = self.number(target, class_="ref")
+                    ref.tail, a.tail = a.tail, None
+                    parent.insert(list(parent).index(a) + 1, ref)
         main.set("id", stem)
-        has_math = has_math or main.find(".//math") is not None
-        mains.append(ET.tostring(main, encoding="unicode", method="html"))
+        h1 = main.find("h1")
+        if module is None:
+            main.set("class", "about")
+            h1.text = "About this course"
+            return main
 
-    def embed(match, base):
-        path = base / match[1]
-        if is_remote(match[1]) or not path.exists():
-            return match[0]
-        return f'url("{data_uri(path)}")' if has_math or path.suffix != ".woff2" else 'url("")'
-    css = ""
-    for path in (ASSETS / "reader" / "reader.css", book.folder / "course.css"):
-        css += re.sub(r'url\("([^"]+)"\)', lambda m: embed(m, path.parent), path.read_text(encoding="utf-8"))
-    title = html.escape(book.toc["title"], quote=False)
-    out.write_text(f"""<!DOCTYPE html>
-<html lang="{book.toc.get('lang', 'en')}" data-course="{book.folder.resolve().name}" data-mode="light">
+        main.set("style", f"--block: var(--part-{module['part']}); page: {self.page_name(stem)}")
+        sections = []
+        for h2 in main.findall("h2"):
+            if text_of(h2) in CLOSING:
+                h2.set("class", CLOSING[text_of(h2)])
+            else:
+                sections.append((text_of(h2), h2.get("id")))
+        self.sections[stem] = sections
+        opening = el("header", None, h1, el("p", ("Optional. " if module.get("side") else "") + module["goal"], class_="goal"), class_="opening")
+        if sections:
+            opening.append(el("ul", None, *(
+                el("li", None, el("a", title, self.number(target, class_="page-number"), href=f"#{target}")) for title, target in sections)))
+        main.remove(h1)
+        h1.tail = None
+        main.insert(0, opening)
+        return main
+
+    @staticmethod
+    def page_name(stem):
+        return "module-" + re.sub(r"[^\w-]", "-", stem)
+
+    def write(self, path, pages):
+        for e, target in self.numbers:
+            number = str(pages.get(target, "000"))
+            e.text = f"\N{NO-BREAK SPACE}p.\N{NO-BREAK SPACE}{number}" if has_class(e, "ref") else number
+        footers = ""
+        for stem, module, _ in self.book.chapters:
+            if module:
+                text = re.sub(r'(["\\])', r"\\\1", f"{module['num']}\u2002{module['title']}")
+                footers += f'@page {self.page_name(stem)} {{ @bottom-left {{ content: "{text}"; font: 8.5pt system-ui, sans-serif; color: #555; width: 85%; }} }}\n'
+        body = ET.tostring(self.body, encoding="unicode", method="html")
+        path.write_text(f"{self.head(f'<style>{footers}</style>')}{body}\n<script>{FIT_WIDTH}</script>\n</html>\n", encoding="utf-8")
+
+    def head(self, extra):
+        toc, folder = self.book.toc, self.book.folder.resolve()
+        styles = [ASSETS / "reader" / "reader.css", folder / "course.css", ASSETS / "book.css"]
+        return f"""<!DOCTYPE html>
+<html lang="{toc.get('lang', 'en')}" data-course="{folder.name}" data-mode="light">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{title}</title>
-<style>{css}{PRINT_CSS}</style>
+<title>{html.escape(toc["title"], quote=False)}</title>
+{"".join(f'<link rel="stylesheet" href="{s.resolve().as_uri()}">' for s in styles)}
+{extra}
 </head>
-<body>
-{chr(10).join(mains)}
-</body>
-</html>
-""", encoding="utf-8")
+"""
+
+
+def pdf(book, out, browser=None):
+    try:
+        from pypdf import PdfReader, PdfWriter
+    except ImportError:
+        sys.exit("PDF export needs pypdf. Use uv run instead of python3, or install pypdf.")
+    logging.getLogger("pypdf").setLevel(logging.ERROR)  # it warns about, and repairs, a count some browsers write wrong
+    browser, layout, pages = find_browser(browser), Layout(book), {}
+    with tempfile.TemporaryDirectory() as folder:
+        source, printed = Path(folder) / "book.html", Path(folder) / "book.pdf"
+        layout.draw_emblem(browser, Path(folder))
+        for _ in range(5):  # filling in numbers can move text, which changes the numbers
+            layout.write(source, pages)
+            run_browser(browser, source, printed, "--no-pdf-header-footer", f"--print-to-pdf={printed}")
+            reader = PdfReader(printed)
+            before, pages = pages, {unquote(name.lstrip("/")): reader.get_destination_page_number(place) + 1
+                                    for name, place in reader.named_destinations.items()}
+            if pages == before:
+                break
+        else:
+            sys.exit("The page numbers never settled, so no PDF was written.")
+        lost = sorted({target for _, target in layout.numbers if target not in pages})
+        if lost:
+            sys.exit(f"No page was found for {', '.join(lost)}.")
+
+        writer = PdfWriter(clone_from=reader)
+        bookmark = lambda title, page, parent=None: writer.add_outline_item(title=title, page_number=page - 1, parent=parent, is_open=False)
+        bookmark("Contents", 2)
+        bookmark("About this course", pages["contents"])
+        for i, title in enumerate(book.toc["parts"]):
+            modules = [m for m in book.toc["modules"] if m["part"] == i]
+            if not modules:
+                continue
+            first = pages[book.stems[modules[0]["file"]]]
+            parent = bookmark(part_title(title, i), first - 1) if len(book.toc["parts"]) > 1 else None
+            for m in modules:
+                stem = book.stems[m["file"]]
+                chapter = bookmark(f"{m['num']} {m['title']}", pages[stem], parent)
+                for section, target in layout.sections[stem]:
+                    bookmark(section, pages[target], chapter)
+        writer.page_mode = "/UseOutlines"
+        writer.write(out)
 
 
 # ---- Markdown
@@ -455,21 +631,22 @@ def markdown(book, out):
     out.write_text("\n\n".join(text) + "\n", encoding="utf-8")
 
 
-FORMATS = {"epub": (epub, ".epub"), "print": (print_page, ".html"), "md": (markdown, ".md")}
+FORMATS = {"epub": epub, "pdf": pdf, "md": markdown}
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("folder", type=Path)
     parser.add_argument("format", choices=FORMATS)
-    parser.add_argument("--out", type=Path, default=Path("."), help="folder to write to")
+    parser.add_argument("--out", type=Path, default=Path("exports"), help="folder to write to (default: exports)")
+    parser.add_argument("--browser", help="Chromium browser to print a PDF with")
     args = parser.parse_args()
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
-    write, suffix = FORMATS[args.format]
     book = Book(args.folder)
     args.out.mkdir(parents=True, exist_ok=True)
-    out = args.out / (args.folder.resolve().name + suffix)
-    write(book, out)
+    out = args.out / f"{args.folder.resolve().name}.{args.format}"
+    options = {"browser": args.browser} if args.format == "pdf" else {}
+    FORMATS[args.format](book, out, **options)
     print(f"{out}: {len(book.chapters) - 1} modules; widgets replaced by their descriptions: {book.widgets}")
     if book.dropped:
         print("These links lead outside the course, so only their text was kept:")
