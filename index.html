@@ -39,7 +39,7 @@
     padding: 0 12px 0 0;
     list-style: none;
   }
-  .book { margin: 0; }
+  .book { display: flex; flex-direction: column; margin: 0; }
 
   /* A clothbound book seen from just above: a hinge beside the spine, then page
      edges and the back board stacked up as offset shadows. */
@@ -49,7 +49,7 @@
     position: relative;
     display: flex;
     flex-direction: column;
-    height: 100%;
+    flex: 1;
     min-height: 31rem;
     padding: 2.1rem 1.75rem 1.75rem 3rem;
     border-radius: 3px 7px 7px 3px;
@@ -91,6 +91,9 @@
   .book h2 a:focus-visible { outline: 0; }
   .book .continue:focus-visible { outline-color: var(--on-cover); }
 
+  .book .downloads { display: flex; gap: 1.5rem; margin: 1.6rem 0 0 3rem; font: 600 var(--ui-size)/1.35 var(--sans); }
+  .book .downloads a { padding: .35rem 0; }
+
   /* The course map in miniature: one dot per module, filled in once completed. */
   .book .progress { margin: auto 0 1.75rem; color: var(--on-cover); font: var(--ui-size)/1.3 var(--sans); font-variant-numeric: tabular-nums; }
   .book .progress svg { display: block; max-width: 100%; height: auto; margin-bottom: .7rem; overflow: visible; }
@@ -101,6 +104,7 @@
   @media (max-width: 40rem) {
     .book .cover { min-height: 24rem; padding: 1.75rem 1.4rem 1.4rem 2.6rem; }
     .book .emblem { width: 3.25rem; }
+    .book .downloads { margin-left: 2.6rem; }
   }
 
   footer { margin-top: clamp(4rem, 10vh, 6rem); }
@@ -122,12 +126,20 @@
         <p>Trace a crash back to a mod, find out why a world lags, and follow the Java code behind both problems.</p>
         <div class="foot"><span class="emblem" aria-hidden="true"></span></div>
       </div>
+      <div class="downloads">
+        <a href="https://github.com/emiabo/TailoredCourses/releases/download/exports/inside-minecraft-java-edition.pdf" aria-label="Download Inside Minecraft Java Edition as a PDF">PDF</a>
+        <a href="https://github.com/emiabo/TailoredCourses/releases/download/exports/inside-minecraft-java-edition.epub" aria-label="Download Inside Minecraft Java Edition as an EPUB">EPUB</a>
+      </div>
     </li>
     <li class="book" data-course="where-quantum-speedups-come-from">
       <div class="cover">
         <h2><a href="courses/where-quantum-speedups-come-from/index.html">Where Quantum Speedups Come From</a></h2>
         <p>Learn the math behind quantum circuits from high school algebra up, and find out which problems a quantum computer can actually solve faster.</p>
         <div class="foot"><span class="emblem" aria-hidden="true"></span></div>
+      </div>
+      <div class="downloads">
+        <a href="https://github.com/emiabo/TailoredCourses/releases/download/exports/where-quantum-speedups-come-from.pdf" aria-label="Download Where Quantum Speedups Come From as a PDF">PDF</a>
+        <a href="https://github.com/emiabo/TailoredCourses/releases/download/exports/where-quantum-speedups-come-from.epub" aria-label="Download Where Quantum Speedups Come From as an EPUB">EPUB</a>
       </div>
     </li>
     <li class="book" data-course="how-3d-scenes-become-images">
@@ -136,12 +148,20 @@
         <p>Follow a photographed desk through modeling, materials and light to a finished Blender render, then work out what each graphics setting in a modern game costs and changes.</p>
         <div class="foot"><span class="emblem" aria-hidden="true"></span></div>
       </div>
+      <div class="downloads">
+        <a href="https://github.com/emiabo/TailoredCourses/releases/download/exports/how-3d-scenes-become-images.pdf" aria-label="Download How 3D Scenes Become Images as a PDF">PDF</a>
+        <a href="https://github.com/emiabo/TailoredCourses/releases/download/exports/how-3d-scenes-become-images.epub" aria-label="Download How 3D Scenes Become Images as an EPUB">EPUB</a>
+      </div>
     </li>
     <li class="book" data-course="how-computers-prove-things-true">
       <div class="cover">
         <h2><a href="courses/how-computers-prove-things-true/index.html">How computers prove things true</a></h2>
         <p>See how Rust prevents a memory error, step through a proof in Lean and judge which language features help AI agents write correct code.</p>
         <div class="foot"><span class="emblem" aria-hidden="true"></span></div>
+      </div>
+      <div class="downloads">
+        <a href="https://github.com/emiabo/TailoredCourses/releases/download/exports/how-computers-prove-things-true.pdf" aria-label="Download How computers prove things true as a PDF">PDF</a>
+        <a href="https://github.com/emiabo/TailoredCourses/releases/download/exports/how-computers-prove-things-true.epub" aria-label="Download How computers prove things true as an EPUB">EPUB</a>
       </div>
     </li>
   </ul>
