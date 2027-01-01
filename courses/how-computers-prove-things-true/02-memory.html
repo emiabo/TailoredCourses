@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en" data-course="how-computers-prove-things-true">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Managing memory · How computers prove things true</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="reader/reader.css">
+<link rel="stylesheet" href="course.css">
+<script src="reader/reader.js"></script>
+<script src="toc.js" defer></script>
+<script src="reader/course.js" defer></script>
+</head>
+<body data-module="memory">
+<nav class="course-map" aria-label="Course"></nav>
+<main class="module">
+<h1><span class="num">2</span> Managing memory</h1>
+<p>Two reports can share one order. If you close the first report, what keeps the second one from reading memory that now belongs to someone else?</p>
+<h2>Where variables and objects live</h2>
+<p>Consider a JavaScript function that returns the first paid order. When the function returns, its local variables can disappear. The caller still needs the order.</p>
+<pre><code>function firstPaid(rows) {
+  const match = rows.find(row =&gt; row.paid);
+  return match;
+}
+const selected = firstPaid(orders);</code></pre>
+<p>A useful model gives each running call a frame with room for local values. Calls nest, so frames can be stacked and removed in reverse order. This is the <em>stack</em>. Objects whose lives can extend beyond one call often occupy a separate pool called the <em>heap</em>. Engines can optimize away either storage location. The important distinction here is that losing the name <code>match</code> leaves the object accessible through <code>selected</code>.</p>
+<h2>References, addresses and pointers</h2>
+<p>In Java and JavaScript a variable can hold a <em>reference</em> to an object. Assigning that value to another variable creates a second route to the same object, called an <em>alias</em>. You saw this when the filtered list shared order A.</p>
+<p>A memory address identifies a location in a program’s address space. In C a <em>pointer</em> can hold the address of an object. Here’s how to read the punctuation in a small C fragment.</p>
+<pre><code>int cents = 500;
+int *p = &amp;cents;
+int *q = p;
+*q = 700;</code></pre>
+<p>In a declaration, <code>int *p</code> means p holds a pointer to an integer. <code>&amp;cents</code> takes its address. In the last line, <code>*q</code> follows the pointer to the integer, an operation called <em>dereferencing</em>. Now <code>cents</code> is 700. Pointers can refer to stack locals too.</p>
+<h2>Allocating and releasing memory</h2>
+<p>To <em>allocate</em> storage is to reserve it. In C, <code>malloc</code> requests a block and returns a pointer on success. You must initialize the contents before relying on them. Calling <code>free</code> on that allocation releases the block for reuse. It doesn’t visit every variable that held its address.</p>
+<p>A <em>null</em> pointer deliberately points to no object. A <em>dangling</em> pointer once led to an object whose lifetime has ended. Neither may be dereferenced. Checking for null alone cannot establish that an object is alive.</p>
+<figure class="widget" id="widget-slot" data-alt="Allocate A at address 40 and copy p to q. Free A and clear p. Now p is null and q dangles. Allocating B at 40 gives p a new target. The old q still cannot be used to read B.">
+<style>#widget-slot button{margin:.2em;padding:.4em}#widget-slot output{display:block;white-space:pre-line;min-height:6em;font-variant-numeric:tabular-nums}</style>
+<output></output>
+<button>Allocate A</button><button>Copy p to q</button><button>Free A and clear p</button><button>Reuse for B</button><button>Reset</button>
+<figcaption>Follow the enabled actions. Predict what happens to q when p is cleared. Address 40 is illustrative. The display tracks pointer history without reading an invalid pointer.</figcaption>
+<script>
+(() => {
+  const root = document.getElementById("widget-slot");
+  const buttons = root.querySelectorAll("button");
+  const states = [
+    ["Available","null","null"],
+    ["A · 500 cents","A at 40","null"],
+    ["A · 500 cents","A at 40","A at 40"],
+    ["Available","null","Dangling · A ended"],
+    ["B · 900 cents","B at 40","Dangling · A ended"]
+  ];
+  function show(i) {
+    const [slot,p,q] = states[i];
+    root.querySelector("output").value = "Address 40 · " + slot + "\np · " + p + "\nq · " + q;
+    buttons.forEach((button,j) => button.disabled = j !== i && j !== 4);
+  }
+  buttons.forEach((button,j) => button.onclick = () => {
+    show((j + 1) % 5);
+    buttons[(j + 1) % 5].focus();
+  });
+  show(0);
+})();
+</script>
+</figure>
+<h2>What goes wrong in C and C++</h2>
+<p>Reading through q after release is a <em>use after free</em>. In C this has undefined behavior, meaning the language gives you no promised result. Seeing the old 500 in a test is possible. So is a crash. Releasing the same allocation twice also gives undefined behavior. Forgetting to release it after losing every route to it leaks memory.</p>
+<p>Modern C++ lets you assign cleanup to an object. This pattern is called <em>Resource Acquisition Is Initialization</em> (RAII). Construction establishes ownership and the object’s destructor runs cleanup when its lifetime ends. In C++14 or later, with <code>&lt;memory&gt;</code> included, consider this block.</p>
+<pre><code>{
+  auto owner = std::make_unique&lt;int&gt;(500);
+  int *view = owner.get();
+  *view += 200;
+}</code></pre>
+<p>The unique pointer owns the integer. The raw pointer returned by <code>get()</code> can access it without owning it. On normal exit or when an exception unwinds this block, the owner destroys the integer and releases its storage. A copy of <code>view</code> saved outside would dangle. A plain local integer would suffice here. The same cleanup pattern earns its keep with a file or lock and several early returns.</p>
+<h2>Garbage collection and its costs</h2>
+<p>A tracing garbage collector starts from places the program can still use, such as active local variables and globals. It follows references and marks reachable objects. Unreachable objects become eligible for collection, even when they point to each other. As long as the second report can still access A, the collector keeps A alive.</p>
+<p>Tracing takes processor time and some collectors pause the application for part of the work. Reclamation may lag behind the last use. A global cache that still points to every past report keeps them reachable indefinitely. And if another process needs a file now, close it explicitly, for example with Java’s <code>try</code> with resources.</p>
+<h2>Why different languages make different compromises</h2>
+<p>For a graph of orders, customers and refunds with many paths between them, tracing saves you from choosing a single owner for each object. For a short operation holding a lock, release at scope exit gives a predictable handoff. C++ also offers <code>shared_ptr</code>, which counts owning handles and destroys the object when the last one disappears. A cycle of strong owners can keep itself alive. A nonowning <code>weak_ptr</code> can break that cycle.</p>
+<p>These choices leave a separate question for the compiler. Could it catch the escaped <code>view</code> before anyone runs the report?</p>
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>What happens if a C function returns the address of its local integer and the caller reads through it?</li>
+<li>Why might removing A from the main list fail to reduce memory use in JavaScript?</li>
+<li>Two C++ objects each own the other through a shared pointer. What happens when the screen drops its last handle?</li>
+</ol>
+<h2>Exercises</h2>
+<ol class="exercises"><li>In a browser console run <code>let a = {cents: 500}, b = a;</code> then <code>a = null;</code>. Inspect <code>b.cents</code>. Expect 500. Compare that with the step where the widget frees A. Which operation did JavaScript skip?</li></ol>
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Memory_management">Memory management</a> (MDN) illustrates reachability with object graphs and cycles.</li>
+<li><a href="https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines">C++ Core Guidelines</a> explains automatic cleanup in R.1 and breaking ownership cycles in R.24.</li>
+</ul>
+<p class="search-terms">Search terms: <span>object lifetime</span>, <span>tracing garbage collection</span>, <span>RAII</span></p>
+</main>
+</body>
+</html>

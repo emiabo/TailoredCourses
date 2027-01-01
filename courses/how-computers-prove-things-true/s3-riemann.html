@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en" data-course="how-computers-prove-things-true">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Riemann hypothesis · How computers prove things true</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="reader/reader.css">
+<link rel="stylesheet" href="course.css">
+<script src="reader/reader.js"></script>
+<script src="toc.js" defer></script>
+<script src="reader/course.js" defer></script>
+</head>
+<body data-module="riemann">
+<nav class="course-map" aria-label="Course"></nav>
+<main class="module">
+<h1><span class="num">S3</span> The Riemann hypothesis</h1>
+<p>The Riemann hypothesis connects the uneven spacing of primes to a remarkably precise claim about points on a line. The December 2026 proofs give us a chance to separate the mathematical discovery from the work of checking it.</p>
+<h2>The surprisingly irregular distribution of prime numbers</h2>
+<p>A prime is a whole number greater than one whose only positive divisors are one and itself. From 11 to 13 the gap is two. From 23 to 29 it’s six. One way to see a pattern is to stop predicting the next prime and count how many we've passed.</p>
+<p>Write π(<var>x</var>) for the number of primes up to and including <var>x</var>. Here π names a function. The <strong>prime number theorem</strong> says the ratio of that count to <var>x</var> / ln(<var>x</var>) approaches one as <var>x</var> grows. The natural logarithm ln asks what power of about 2.718 gives the input. For instance, ln(100) is about 4.605.</p>
+<figure class="widget" id="prime-plot" data-alt="The staircase counts primes through x. At 10 it reaches 4 versus an estimate of 4.3. At 100 the count is 25 versus 21.7. At 200 it is 46 versus 37.7. The staircase stays flat from 23 through 28.">
+<style>#prime-plot svg{display:block;width:100%}#prime-plot output{display:block;font-variant-numeric:tabular-nums}</style>
+<label>Upper limit <input type="range" min="3" max="200" value="100"></label>
+<svg viewBox="0 0 360 180" role="img" aria-label="Prime count staircase and dashed estimate from 3 to 200 with a vertical cursor">
+<path d="M24 5V154H344" fill="none" stroke="currentColor"/>
+<g font-size="11" fill="currentColor"><text x="4" y="17">46</text><text x="10" y="155">0</text><text x="24" y="170">3</text><text x="174" y="170">100</text><text x="325" y="170">200</text></g>
+<path class="actual" fill="none" stroke="var(--accent)" stroke-width="2"/>
+<path class="estimate" fill="none" stroke="currentColor" stroke-dasharray="4 3"/>
+<line y1="6" y2="154" stroke="currentColor" opacity=".6"/>
+<circle r="4" fill="var(--accent)"/>
+</svg>
+<output></output>
+<figcaption>Slide across the solid staircase. Each jump adds one prime. Compare its height with the dashed estimate, especially between 23 and 29.</figcaption>
+<script>
+(()=>{
+ const root=document.getElementById('prime-plot'), get=s=>root.querySelector(s);
+ const counts=[0,0], x=n=>24+(n-3)*320/197, y=n=>154-3*n;
+ let actual='', estimate='';
+ for(let n=2;n<=200;n++){
+   let prime=true;
+   for(let d=2;d*d<=n;d++) if(n%d===0){prime=false;break}
+   counts[n]=counts[n-1]+Number(prime);
+   if(n<3) continue;
+   actual+=n===3?'M24 '+y(counts[n]):'H'+x(n)+'V'+y(counts[n]);
+   estimate+=(n===3?'M':'L')+x(n)+' '+y(n/Math.log(n));
+ }
+ get('.actual').setAttribute('d',actual); get('.estimate').setAttribute('d',estimate);
+ function draw(){
+   const n=Number(get('input').value);
+   for(const attr of ['x1','x2']) get('line').setAttribute(attr,x(n));
+   get('circle').setAttribute('cx',x(n)); get('circle').setAttribute('cy',y(counts[n]));
+   get('output').value='Through '+n+' · count '+counts[n]+' · estimate '+(n/Math.log(n)).toFixed(1);
+ }
+ get('input').oninput=draw; draw();
+})();
+</script>
+</figure>
+<p>A shrinking percentage error can coexist with a growing numerical gap. To describe finer fluctuations, mathematicians use a smoother estimate called the logarithmic integral, built by adding up tiny widths weighted by 1 / ln(<var>x</var>). The hypothesis controls the error around that refined estimate. The gap in the widget uses the coarser one.</p>
+<h2>Complex numbers and the zeta function</h2>
+<p>Picture a point (3, 2). A <strong>complex number</strong> writes the same coordinates as 3 + 2<var>i</var>, where <var>i</var> × <var>i</var> = −1. The horizontal coordinate is the real part and the vertical coordinate is the imaginary part. Multiplying by <var>i</var> rotates a point a quarter turn counterclockwise. Twice gives a half turn, explaining the minus sign.</p>
+<p>The <strong>zeta function</strong> ζ takes a complex number <var>s</var> and returns another. Start at an ordinary input, 2. Add 1 + 1/4 + 1/9 + 1/16 + …, the reciprocals of the squares. The sum approaches about 1.645. Where the real part of <var>s</var> exceeds one, the same recipe works with powers <var>n</var><sup><var>s</var></sup> in place of squares.</p>
+<p>Where are the primes? Multiply (1 + 1/2² + 1/4² + …) by (1 + 1/3² + 1/9² + …). Taking 1/4² from the first factor and 1/3² from the second gives 1/12². Include a factor for every prime and every denominator appears exactly once, because every positive integer factors uniquely into prime powers. This is Euler’s product.</p>
+<p>The original sum fails in the region we need. A technique called <strong>analytic continuation</strong> extends the function by fitting overlapping local formulas that agree where they meet. The rules for complex differentiation make that extension unique. At 1 the function blows up.</p>
+<h2>What the Riemann hypothesis actually claims</h2>
+<p>A <strong>zero</strong> is an input where the output is zero. Some are easy to locate, at −2, −4, −6 and so on. The remaining zeros are in the vertical strip between real parts 0 and 1. Riemann proposed that <strong>every one of these remaining zeros has real part exactly ½</strong>.</p>
+<figure class="widget" id="zero-map" data-alt="Four known zeros have real part 0.5 and heights about 14.135, 21.022, 25.011 and 30.425. Hypothetical points at 0.3 and 0.7 share a height and mirror each other. They respect symmetry but violate the hypothesis.">
+<style>#zero-map svg{display:block;max-width:22em;width:100%;margin:auto}#zero-map output{display:block}</style>
+<svg viewBox="0 0 300 236" role="img" aria-label="Upper critical strip with four known zeros on the central line and two hypothetical mirror points">
+<path d="M40 10V206H260V10M150 10V206" fill="none" stroke="currentColor"/>
+<g fill="currentColor" font-size="12"><text x="35" y="224">0</text><text x="145" y="224">½</text><text x="256" y="224">1</text><text x="15" y="150">10</text><text x="15" y="90">20</text><text x="15" y="30">30</text></g>
+<g fill="var(--accent)"><circle cx="150" cy="121.19" r="4"/><circle cx="150" cy="79.87" r="4"/><circle cx="150" cy="55.94" r="4"/><circle cx="150" cy="23.45" r="4"/></g>
+<g fill="none" stroke="currentColor" stroke-width="2"><circle cx="106" cy="101" r="5"/><circle cx="194" cy="101" r="5"/></g>
+</svg>
+<label>Hypothetical real part <input type="range" min="1" max="99" value="30"></label><output></output>
+<figcaption>Solid dots show four known zeros. Move the hollow example and its reflection. The vertical axis shows imaginary part. The hollow points are invented, even when they overlap.</figcaption>
+<script>
+(()=>{
+ const root=document.getElementById('zero-map'), input=root.querySelector('input');
+ function draw(){
+   const a=Number(input.value)/100;
+   root.querySelectorAll('g[fill="none"] circle').forEach((c,i)=>c.setAttribute('cx',40+220*(i?1-a:a)));
+   root.querySelector('output').value=a===.5?'Both at ½. Compatible with the claim.':a.toFixed(2)+' and '+(1-a).toFixed(2)+' would violate the claim.';
+ }
+ input.oninput=draw; draw();
+})();
+</script>
+</figure>
+<h2>Why previous approaches fell short</h2>
+<p>The zeros mirror across the center line. The hollow points show why that symmetry alone leaves room for exceptions. Numerical checks can rule out exceptions up to a chosen height. Even proving that infinitely many zeros lie on the line leaves a logical gap. Infinitely many whole numbers are even, yet 3 exists.</p>
+<p>Another strategy excluded zeros from regions near the edges. Excluding zeros on the right boundary helped prove the prime number theorem. A narrower strip still allows a point at 0.5001. To see how to rule that out, we need the connection back to counting.</p>
+<h2>How the recent proof was constructed and checked</h2>
+<p>OpenAI’s preprint dated December 11, 2026 covers a family of zeta functions associated with number systems called number fields. Taking the field of rational numbers gives the familiar zeta function. Here is the argument for that case in outline.</p>
+<ol>
+<li><p><strong>Suppose a zero is off the line.</strong> By reflection we can take one with real part <var>b</var> greater than ½. A formula relating prime counts to zeros gives each zero a wave-like contribution. Its height on the plot sets how quickly the wave oscillates as ln(<var>x</var>) changes. Its horizontal coordinate controls a size factor <var>x</var><sup><var>b</var></sup>. For 0.6 that grows faster than the square root, whose exponent is 0.5.</p></li>
+<li><p><strong>Find a detectable excess.</strong> Waves can cancel. The authors show how to select groups of intervals near arbitrarily large values of <var>x</var> where a weighted count of primes exceeds its predicted value by a specific minimum. Selecting intervals matters because counting everything up to one cutoff could mix peaks and troughs.</p></li>
+<li><p><strong>Limit what those primes can do.</strong> Suppose a nonzero integer is divisible by 5, 7 and 11. Its magnitude must be at least 385. A separate bound of 300 would be impossible. The proof needs a much sharper version of this old counting trick. It uses a multidimensional array of integers, called a tensor. For each prime, replace entries by their remainders and measure how much independent information is lost. An arithmetic inequality bounds the combined losses by the size of the original array, measured on a logarithmic scale.</p></li>
+<li><p><strong>Build an array that retains enough information.</strong> The construction encodes digits and reordered copies of them. A separate argument shows how much information survives by reading the digits modulo a fixed prime. This gives a lower bound independent of how the counted primes are distributed. The authors arrange for the ordinary predicted count to use up nearly all the allowance in the inequality. At sufficiently large scales the extra primes from step two would force more loss than is possible. That contradiction rules out the proposed zero.</p></li>
+</ol>
+<p>The crucial estimates are omitted here. The integer example explains the direction of the inequality. Establishing its array counterpart and getting the two bounds close enough are substantial parts of the research.</p>
+<p>An <a href="https://math.uwaterloo.ca/~mrubinst/alpoge_claude_grh/">earlier proof by Levent Alpöge with Claude</a>, announced November 20, 2026, also turns an off-line zero into excess prime weight. It counts prime powers in selected remainder classes and uses a different divisibility construction. Both arguments can confront an exception at an arbitrary height.</p>
+<p>Michael Rubinstein’s <a href="https://mrubinst.github.io/openai-erh-lean-check/">verification report</a> describes checks run at Waterloo on the public Lean development. For the classical case, the target is Mathlib’s existing <code>RiemannHypothesis</code>. Rubinstein also reviewed what the more general statements mean. This guards against proving an accidentally weaker claim.</p>
+<p>The report records successful compilation of 1,083 modules, kernel replay, comparison against the target statements and checks by additional implementations. Only Lean’s three standard axioms appeared in the dependencies, with no <code>sorryAx</code>. This is evidence about the formal proofs. Understanding how the written argument achieves its bounds remains a separate reading task.</p>
+<h2>Implications for mathematics, computing and AI research</h2>
+<p>For mathematicians, results conditional on this hypothesis can use the theorem once the exact assumptions match. For programmers, a tighter bound on prime-count error still leaves work to find individual primes. For AI research, the public proof lets another team check the result without reproducing the search that found it. Those checks alone give no measure of the computing cost or human guidance needed for the next discovery.</p>
+<h2>Check your understanding</h2>
+<ol class="questions"><li>Which additional point would symmetry require for a zero at 0.51 + 80<var>i</var>?</li><li>Why would an upper bound on prime excess be insufficient without the step connecting zeros to excess?</li><li>What could go wrong if an independent checker verified a proof against a definition supplied only by its author?</li></ol>
+<h2>Exercises</h2>
+<ol class="exercises"><li>In a JavaScript console compare <code>x ** 0.6 / Math.sqrt(x)</code> at <code>1e10</code> and <code>1e20</code>. Expect ratios near 10 and 100. Repeat with 0.501 to see why a tiny horizontal displacement can take so long to show up.</li></ol>
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://github.com/openai/math/blob/main/preprints/The-extended-Riemann-hypothesis-for-Dedekind-zeta-functions-December-11-2026/README.md">The extended Riemann hypothesis for Dedekind zeta functions</a> (OpenAI, 2026). Manuscript, source and formal statement.</li>
+<li><a href="https://math.uwaterloo.ca/~mrubinst/openai_erh/openai-rh-guide.pdf">A guide to reading the OpenAI proof of the Riemann Hypothesis</a>. The model-generated guide hosted by Rubinstein compares the two constructions on page 5.</li>
+<li><a href="https://math.uwaterloo.ca/~mrubinst/openai_erh/">OpenAI’s proof of the Extended Riemann Hypothesis</a> (Michael Rubinstein). Follow the verification logs and statement review.</li>
+<li><a href="https://oeis.org/A013629">OEIS A013629</a>. The examples list the zero heights used in the plot.</li>
+</ul>
+<p class="search-terms">Search terms: <span>Euler product</span>, <span>Riemann explicit formula</span>, <span>Dedekind zeta Lean</span></p>
+</main>
+</body>
+</html>

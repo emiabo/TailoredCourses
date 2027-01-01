@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en" data-course="how-computers-prove-things-true">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Programming languages for agents · How computers prove things true</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="reader/reader.css">
+<link rel="stylesheet" href="course.css">
+<script src="reader/reader.js"></script>
+<script src="toc.js" defer></script>
+<script src="reader/course.js" defer></script>
+</head>
+<body data-module="agents">
+<nav class="course-map" aria-label="Course"></nav>
+<main class="module">
+<h1><span class="num">6</span> Programming languages for agents</h1>
+<p>When someone says a language is easy for agents, ask which mistake became easier to avoid and how they measured it. A small change to a cache gives us a way to compare JavaScript, Java and Rust on the same terms.</p>
+
+<h2>How agents generate and revise programs</h2>
+<p>A cache stores a response so the next request can reuse it. A bug report says, “An entry is still visible at the instant it expires.” If an entry expires at time 500, a lookup at 499 should succeed and a lookup at 500 should miss.</p>
+<pre><code>function lookup(entry, now) {
+  if (now &gt; entry.expiresAt) return undefined
+  return entry.value
+}</code></pre>
+<p>A coding agent is a system that can propose a change, observe what happens and choose another action. It might read the report, locate the comparison, change <code>&gt;</code> to <code>&gt;=</code> and try both examples. The old code returned the value at 500. The new code rejects it. That gives the agent a reason to keep the edit.</p>
+<p>Now imagine both tests passed before the edit. Perhaps the second test accidentally asked about 501. Both versions already reject that lookup. The agent needs to question the setup. A passing result alone gives little information about which behavior was exercised.</p>
+
+<h2>Local reasoning and the cost of missing context</h2>
+<p>What does 500 mean? A JavaScript caller might supply milliseconds since 1970 while a server supplies seconds. At 499,000 milliseconds the entry with an expiry of 500 seconds still has one second left. Comparing the raw numbers declares it expired.</p>
+<p>An agent makes a decision using the text available at that step. The function may fit in that text while the server’s conversion code sits several files away. <strong>Local reasoning</strong> means being able to decide something from a small piece of code and its stated assumptions. Naming the inputs <code>nowMs</code> and <code>expiresAtMs</code> makes the intended units visible. It leaves callers free to pass seconds.</p>
+<p>Passing the current time in also reveals that every comparison in one lookup uses the same instant. Reading a global clock twice could straddle the boundary. An explicit input buys that clarity in all three languages.</p>
+
+<h2>Explicit types, inference and ambiguous intent</h2>
+<p>In Java, use <code>Instant</code> for both points in time and <code>Duration</code> for an interval. The library asks you to choose <code>Instant.ofEpochSecond(500)</code> or <code>Instant.ofEpochMilli(500)</code> at the boundary. Once converted, the rule becomes <code>!now.isBefore(expiresAt)</code>. Trying to pass a duration to that comparison fails. Picking the wrong factory still compiles.</p>
+<p>Rust can distinguish units even when both are stored as unsigned 64-bit integers. These declarations create distinct types around the numbers.</p>
+<pre><code>struct Seconds(u64);
+struct Millis(u64);
+
+fn expired(now: Millis, end: Millis) -&gt; bool {
+    now.0 &gt;= end.0
+}</code></pre>
+<p><code>.0</code> reads the first field. Passing <code>Seconds(500)</code> as the second argument fails. Writing <code>let end = Millis(500)</code> still works because the compiler infers the local variable’s type from its constructor. Inference saves repetition while the function boundary keeps its explicit promise. A plain alias for <code>u64</code> would let both units through.</p>
+<p>An agent might repair a rejected call by writing <code>Millis(seconds.0)</code>. That merely relabels the number. A conversion that multiplies by 1,000 needs a policy for values too large to fit. Stronger types move the decision into view, and a test with a known instant can expose a bad decision.</p>
+
+<h2>Expressive power versus predictable ways to write code</h2>
+<p>Now cache the value <code>false</code>. JavaScript’s <code>if (!value)</code> treats it as a miss. A map’s <code>has</code> distinguishes absence even when a stored value is <code>undefined</code>. Rust’s <code>Option&lt;bool&gt;</code> spells out three possibilities, <code>None</code>, <code>Some(false)</code> and <code>Some(true)</code>. Matching them explicitly gives the compiler a chance to flag a missing branch.</p>
+<p>Rust also makes the agent decide who owns a cached object. A lookup returning a borrowed reference can prevent the caller from evicting the entry while that reference is in use. Returning a clone can make the code compile while copying a large response on every hit. Sharing ownership adds another design choice. A Java reference usually keeps the object alive after eviction without asking the caller to choose a copying strategy.</p>
+<p>A single cache method returning a clearly documented result can spare every caller that decision. Conversely, a generic interface supporting several storage strategies can keep one expiry rule consistent across them. To judge that tradeoff, count how many callers must understand the storage strategy after a change.</p>
+
+<h2>Standard libraries and dependency choices</h2>
+<p>Java supplies calendar instants, durations and a replaceable clock in <code>java.time</code>. Rust’s standard library distinguishes <code>SystemTime</code>, suitable for relating a timestamp to the system clock, from <code>Instant</code>, suitable for measuring elapsed time. Despite the shared name, Java and Rust use <code>Instant</code> differently. A Rust agent copying the Java design by name would struggle to reconstruct an expiry received from a server.</p>
+<p>For “reuse for five seconds after arrival,” an elapsed-time clock makes sense. For “invalid after this server timestamp,” the application needs an agreed time reference. A package that parses calendar dates may help if the server sends text. A numeric timestamp with documented units may need only the standard library. Every added package introduces another set of defaults, versions and failure cases for the agent to understand.</p>
+
+<h3>What feedback does a proof give the agent?</h3>
+<p>Ask for an entry to expire exactly at its deadline. In Lean we can check the boundary for every natural-number timestamp at once. Here <code>decide</code> turns a comparison into a Boolean, and <code>simp</code> uses known rules to simplify the goal after opening the definition of <code>expired</code>.</p>
+<pre><code>def expired (now endTime : Nat) : Bool :=
+  decide (now ≥ endTime)
+
+theorem atDeadline (t : Nat) : expired t t = true := by
+  simp [expired]</code></pre>
+<p>Change <code>≥</code> to <code>&gt;</code>. Lean 4.37.1 reduces the remaining goal to <code>False</code>. No amount of searching for a cleverer proof can make a timestamp greater than itself. An agent with the definition and goal in view has a small, reproducible failure to investigate. It can try several edits and ask the checker about each one.</p>
+<p>Now replace the entire comparison with <code>true</code>. The proof succeeds again, but the cache has stopped serving hits. A second theorem for times before expiry would catch this. When reviewing an agent’s patch, check whether it weakened the claim, changed the definitions or left a case uncovered. In a large proof, a checked intermediate result can serve as the starting point for many other steps. Deciding which intermediate result to pursue still takes mathematical judgment.</p>
+<h2>What current evidence says about agent performance across languages</h2>
+<p>Two studies illustrate what we can measure. <a href="https://arxiv.org/abs/2504.02605">Multi-SWE-bench</a> (2025) assembled 1,632 issues across seven languages, including Java, JavaScript and Rust. The researchers evaluated several approaches to producing patches. Each language came with its own repositories and issues. Comparing their success rates also compares those projects and the difficulty of their bugs.</p>
+<p>A <a href="https://arxiv.org/abs/2602.22764">2026 study of Rust issue resolution</a> used 500 tasks from 34 repositories. The strongest baseline resolved 21.2% and the authors’ RustForger system with Claude Sonnet 3.7 resolved 28.6%. That is a difference of 7.4 percentage points with the language held fixed. The researchers identified difficulty understanding repository structure and satisfying Rust’s type and trait rules. A trait specifies behavior a type must supply, so a change to a generic function can require checking implementations far from the edit.</p>
+<p>These results give evidence that Rust’s constraints can cost agents effort. They leave open whether those constraints prevent enough later defects to repay it. Likewise, the idea that explicit units reduce agent mistakes is a testable prediction. Neither study isolates that feature or establishes a ranking for Blood or Rattle.</p>
+<p>To test the prediction, prepare two versions of the same cache in one language, one with plain numbers and one with distinct units. Give fresh sessions the same report, model, budget and examples. Repeat with several tasks. Keep separate counts for rejected patches, accepted patches with wrong behavior, and correct repairs. Include hidden cases for conversion, equality and cached false values. Fewer silent errors alongside more unfinished repairs would be useful information even if the overall success rate stayed flat.</p>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>Which cache bugs can survive a complete match over every possible lookup result?</li>
+<li>An agent clones a response to fix a borrowing error. What workload would reveal the cost, and what behavior should remain unchanged?</li>
+<li>Why could two studies reach different language rankings even if every reported result is accurate?</li>
+<li>How would you distinguish the effect of naming units from the effect of enforcing them?</li>
+</ol>
+
+<h2>Exercises</h2>
+<ol class="exercises"><li>Run the JavaScript lookup in a console with <code>{expiresAt: 500, value: false}</code> at 499, 500 and 501. Compare each result with <code>=== undefined</code>. Change the boundary and repeat. Only the middle result should change. Then express the same cases with Java instants or Rust unit types. Try supplying seconds where milliseconds belong. Record which mistakes fail before execution and which need an expected result to expose them.</li></ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://arxiv.org/abs/2504.02605">Multi-SWE-bench: A Multilingual Benchmark for Issue Resolving</a>. Examine how the authors selected real issues across languages.</li>
+<li><a href="https://arxiv.org/abs/2602.22764">Evaluating and Improving Automated Repository-Level Rust Issue Resolution with LLM-based Agents</a>. Compare failure analysis with the measured change in successful repairs.</li>
+</ul>
+<p class="search-terms">Search terms: <span>Rust-SWE-bench</span>, <span>Rust newtype pattern</span>, <span>java.time Clock fixed</span></p>
+</main>
+</body>
+</html>

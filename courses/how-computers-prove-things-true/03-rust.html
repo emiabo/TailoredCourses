@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en" data-course="how-computers-prove-things-true">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Rust prevents mistakes · How computers prove things true</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="reader/reader.css">
+<link rel="stylesheet" href="course.css">
+<script src="reader/reader.js"></script>
+<script src="toc.js" defer></script>
+<script src="reader/course.js" defer></script>
+</head>
+<body data-module="rust">
+<nav class="course-map" aria-label="Course"></nav>
+<main class="module">
+<h1><span class="num">3</span> How Rust prevents mistakes</h1>
+<p>Suppose a report keeps a reference to the first paid amount while another line adds a new payment. Rust can reject that edit before you run the program. To predict why, follow who can use the list at each line.</p>
+<h2>Generics and types that express alternatives</h2>
+<p>In Java, <code>List&lt;String&gt;</code> tells the compiler that retrieving an element gives you a string. The list implementation can use a placeholder <code>T</code> for its element type. Supplying a type for that placeholder is how you use a <em>generic</em> type.</p>
+<p>Rust’s <code>Vec&lt;u32&gt;</code> is a growable list of unsigned 32-bit integers. We’ll put the paid amounts 500 and 200 in it. What should a search return when the list is empty? Zero is a legitimate price.</p>
+<pre><code>enum Lookup&lt;T&gt; {
+    Found(T),
+    Missing,
+}</code></pre>
+<p>An <em>enum</em> defines alternatives called variants. A value of <code>Lookup&lt;u32&gt;</code> can be <code>Lookup::Found(0)</code> or <code>Lookup::Missing</code>, among other possible successes. The double colon selects a name inside the type. Only the found case carries a price. You can’t accidentally pair a missing flag with yesterday’s amount.</p>
+<p>For comparison, a TypeScript return type <code>User | null</code> says the caller gets either a user or the special value <code>null</code>. The vertical bar means “or.” With strict null checks on, the caller has to narrow the possibilities before accessing the user’s name. In Rust you can give each alternative its own name and data.</p>
+<h2>Ownership and moving values</h2>
+<p>Here’s a complete Rust program. <code>let</code> introduces a binding, a name for a value. <code>vec!</code> builds a vector and <code>println!</code> prints a line. The exclamation marks mark macros, which expand into code during compilation.</p>
+<pre><code>fn main() {
+    let paid: Vec&lt;u32&gt; = vec![500, 200];
+    let report = paid;
+    println!("{}", report.len());
+}</code></pre>
+<p>It prints 2. The vector owns its storage and releases it when the owner goes out of scope. Assignment here <em>moves</em> ownership into <code>report</code>. The buffer stays put. Trying to read <code>paid</code> afterward is a compile error. In Java, assigning a list variable would leave two usable references.</p>
+<p>Use <code>paid.clone()</code> instead when you need an independent copy and can afford to copy every amount. Small values such as <code>u32</code> implement Rust’s <code>Copy</code> trait, a property that permits implicit copying. Assigning one leaves both names usable.</p>
+<h2>Borrowing and lifetimes</h2>
+<p>To read the list without taking ownership, <em>borrow</em> it. <code>&amp;paid</code> makes a shared reference. <code>&amp;mut paid</code> makes an exclusive reference that allows changes. Declare the original binding with <code>let mut</code> to permit mutation.</p>
+<pre><code>fn main() {
+    let mut paid: Vec&lt;u32&gt; = vec![500, 200];
+    let first = &amp;paid[0];
+    println!("{}", first);
+    paid.push(300);
+}</code></pre>
+<p>The <em>lifetime</em> of a reference describes where it must remain valid. Here the borrow can end at the print, even though the name stays in scope. <code>push</code> needs exclusive access and may move the elements to a larger allocation. If the print came later, the reference might lead to released storage.</p>
+<figure class="widget" id="widget-borrow" data-alt="Printing first before push ends the shared borrow in time for the exclusive operation. Printing after push makes the borrow span push and Rust rejects the program. Reserving capacity leaves this conflict unchanged.">
+<style>#widget-borrow pre{white-space:pre-wrap}#widget-borrow output{display:block;min-height:4em}#widget-borrow label{display:block}</style>
+<label><input type="checkbox"> Print after appending</label>
+<label><input type="checkbox"> Reserve extra space before borrowing</label>
+<pre></pre><output></output>
+<figcaption>Change the last use of first. Then reserve space so this append won’t move the buffer. Compare the compiler’s decision in each case.</figcaption>
+<script>
+(() => {
+  const root = document.getElementById("widget-borrow");
+  const [late, reserve] = root.querySelectorAll("input");
+  function draw() {
+    const print = 'println!("{}", first);';
+    const push = "paid.push(300);";
+    const lines = ["let mut paid = vec![500, 200];"];
+    if (reserve.checked) lines.push("paid.reserve(1);");
+    lines.push("let first = &paid[0];", ...(late.checked ? [push,print] : [print,push]));
+    root.querySelector("pre").textContent = lines.join("\n");
+    root.querySelector("output").value = late.checked
+      ? "Rejected · push needs exclusive access while first is still needed." + (reserve.checked ? " Capacity cannot change that requirement." : "")
+      : "Accepted · the last read prints 500 before push takes exclusive access.";
+  }
+  root.onchange = draw;
+  draw();
+})();
+</script>
+</figure>
+<p>Multiple shared borrows can overlap. An exclusive borrow of the same data conflicts with them. The compiler checks the access a method requires, even if you know this call won’t reallocate. If you only need the price, <code>let first = paid[0];</code> copies the integer and frees you to print it later.</p>
+<h2>Representing absence and failure with Option and Result</h2>
+<p>Indexing an empty vector with <code>[0]</code> causes a panic, an interruption of normal execution. Rust’s standard <code>Option&lt;T&gt;</code> expresses the same two possibilities as our Lookup. Calling <code>paid.first()</code> gives an <code>Option&lt;&amp;u32&gt;</code> for our typed vector. The successful case contains a borrowed integer.</p>
+<pre><code>match paid.first() {
+    Some(price) =&gt; println!("First paid amount: {}", price),
+    None =&gt; println!("No paid orders"),
+}</code></pre>
+<p><code>match</code> chooses a branch by the shape of the value and names the contents as <code>price</code> when present. Omit the second branch and the compiler reports an uncovered case.</p>
+<p>When the reason for failure matters, use <code>Result&lt;T, E&gt;</code>. The two placeholders stand for a success type and an error type. For example, <code>"500".parse::&lt;u32&gt;()</code> asks Rust to read text as an unsigned integer. It returns <code>Ok(500)</code>. The text <code>"five"</code> gives <code>Err</code> carrying a parsing error. Calling <code>unwrap()</code> on that error panics. The type makes the decision visible while leaving the response to you.</p>
+<h2>Sharing data between threads</h2>
+<p>Two threads are independent paths of execution. Suppose each reads 700, adds 100 and writes 800. The correct final amount is 900. Unsynchronized conflicting memory accesses, including at least one write, can cause a <em>data race</em>. Safe Rust prevents data races.</p>
+<p>One way to share this counter is <code>Arc&lt;Mutex&lt;u32&gt;&gt;</code>. Read from the inside out. A mutex locks the integer for one thread at a time. A successful lock gives a guard that releases the lock when dropped, just like C++ RAII. An Arc counts owners safely across threads. Rust checks whether types can cross threads or be shared through references using the traits <code>Send</code> and <code>Sync</code>.</p>
+<p>Hold the guard through the entire read, addition and write. If each thread releases it after reading and locks again to write, both can still read 700. Every individual access is protected, yet a payment disappears.</p>
+<h2>What Rust costs and what it leaves unchecked</h2>
+<p>Rust can save you a runtime search for dangling references. In exchange you may need to reorder work, copy a value or redesign who owns a graph of objects. Cloning a whole report to silence a compiler error can make a refresh expensive. Taking locks in inconsistent orders can leave two threads waiting forever.</p>
+<p>The guarantees depend on sound implementations of any underlying <code>unsafe</code> code, where programmers take responsibility for extra conditions the compiler can’t check. Even a completely safe function can count unpaid orders. To prove that a total includes exactly the paid rows, we need to state that property precisely.</p>
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>If you print the first reference twice with a push between prints, which uses conflict?</li>
+<li>Which return type would distinguish a missing order, an order priced at zero and a database failure?</li>
+<li>How could two individually locked withdrawals both pass a balance check and overdraw an account?</li>
+</ol>
+<h2>Exercises</h2>
+<ol class="exercises">
+<li>Run the borrowing program in the <a href="https://play.rust-lang.org/">Rust Playground</a>. Move the print below the push. Expect an error about mutable and immutable borrows. Remove the ampersand from the assignment to first and run again. Expect 500.</li>
+<li>Replace the borrowing program’s last three statements with the match above. Try <code>vec![]</code> and <code>vec![0]</code> while retaining the type annotation. Expect the absence message and then a price of 0.</li>
+</ol>
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://doc.rust-lang.org/book/ch04-02-references-and-borrowing.html">References and Borrowing</a> (The Rust Programming Language) walks through compiler diagnostics for conflicting accesses.</li>
+<li><a href="https://doc.rust-lang.org/book/ch06-01-defining-an-enum.html">Defining an Enum</a> (The Rust Programming Language) shows how variants carry different kinds of data.</li>
+</ul>
+<p class="search-terms">Search terms: <span>Rust non-lexical lifetimes</span>, <span>Send and Sync</span>, <span>mutex guard</span></p>
+</main>
+</body>
+</html>
