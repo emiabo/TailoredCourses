@@ -18,7 +18,7 @@ Bridge your knowledge of any complex topic from A->B with frontier AI. Based on 
 
 #### Why learn anything from AI/LLMs? They hallucinate!
 
-Yes, but not nearly as much as in 2024; you may be more familiar with GPT-4o or Microsoft Copilot. These courses are researched, designed, written, and repeatedly fact-checked by frontier models. I trust them to _generally_ get the details right more than some random forum or Stack Exchange poster.
+Yes, but not nearly as much as in 2024; you may be more familiar with GPT-4o or Microsoft Copilot. These courses are researched, designed, written, and repeatedly fact-checked by frontier models. I trust them to _generally_ get the details right more than some random forum or Stack Exchange poster, even if they're still incomplete.
 
 #### I (or my agent) found a factual inaccuracy, misunderstanding, or risky outdated information in one of your courses. Can I make a correction?
 
