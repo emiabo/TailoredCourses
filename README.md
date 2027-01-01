@@ -1,6 +1,6 @@
 # Tailored Courses
 
-[Browse my courses](https://emiabo.github.io/TailoredCourses/) or [download my collection](https://github.com/emiabo/TailoredCourses/archive/refs/heads/main.zip).
+[Browse my courses](https://emiabo.github.io/TailoredCourses/) or [download this starter folder](https://github.com/emiabo/TailoredCourses/archive/refs/heads/main.zip).
 
 Bridge your knowledge of any complex topic from A->B with frontier AI. Based on andragogy (theory of adult education); assumes you are a self-motivated and intelligent adult with a concrete learning goal.
 

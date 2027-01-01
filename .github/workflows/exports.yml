@@ -1,0 +1,43 @@
+# Rebuilds the PDF and EPUB of every course and replaces the files on the "exports"
+# release. Their addresses never change, so the home page can link straight to them.
+name: Course exports
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - courses/**
+      - .agents/skills/tailored-course/assets/**
+      - .agents/skills/tailored-course/scripts/**
+      - .github/workflows/exports.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: exports
+
+jobs:
+  publish:
+    runs-on: macos-latest  # the books are set in fonts that come with macOS
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SCRIPTS: .agents/skills/tailored-course/scripts
+    steps:
+      - uses: actions/checkout@v7
+      - run: brew install uv
+      - name: Check and export
+        run: |
+          for course in courses/*/; do
+            python3 "$SCRIPTS/course.py" check "$course"
+            python3 "$SCRIPTS/export.py" "$course" epub
+            uv run "$SCRIPTS/export.py" "$course" pdf
+          done
+      - name: Publish
+        run: |
+          gh release view exports > /dev/null 2>&1 ||
+            gh release create exports --target "$GITHUB_SHA" --title "Course books" \
+              --notes "Every course as a PDF and an EPUB, rebuilt whenever a course changes. Interactive widgets are replaced by written descriptions."
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/exports" -f sha="$GITHUB_SHA" -F force=true > /dev/null
+          gh release upload exports exports/* --clobber
