@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en" data-course="how-computers-prove-things-true">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How mathematical proofs work · How computers prove things true</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="reader/reader.css">
+<link rel="stylesheet" href="course.css">
+<script src="reader/reader.js"></script>
+<script src="toc.js" defer></script>
+<script src="reader/course.js" defer></script>
+</head>
+<body data-module="proofs">
+<nav class="course-map" aria-label="Course"></nav>
+<main class="module">
+<h1><span class="num">4</span> How mathematical proofs work</h1>
+<p>A function passes every test in your suite. To decide whether it will work on the next input, try finding a reason that applies to every input at once.</p>
+<h2>Why a million successful tests can still be insufficient</h2>
+<p>A print shop issues two tickets per order. You test a ticket counter for order counts from 0 through 999,999. This implementation passes.</p>
+<pre><code>function tickets(n) {
+  return 2 * (n % 1_000_000)
+}</code></pre>
+<p>The remainder operator discards whole millions. At a million orders you get zero tickets. If the contract really ends at 999,999, testing every allowed input settles the return value for this deterministic function. If the contract says “every whole number from zero up,” there will always be another input beyond a finite test suite.</p>
+<h2>Definitions, axioms, theorems and conjectures</h2>
+<p>Call 0, 1, 2, … the <strong>natural numbers</strong>. We'll work with exact numbers of unlimited size. A <strong>definition</strong> gives a word precise meaning. A natural number is even if it equals <var>k</var> + <var>k</var> for some natural number <var>k</var>. Give me 14 and I can hand you 7 as evidence. This specific value is called a <strong>witness</strong>.</p>
+<p>A <strong>conjecture</strong> is a proposed claim awaiting proof. To turn it into a <strong>theorem</strong>, supply a chain of justified steps. You can use definitions, previous theorems and the starting assumptions of your system, called <strong>axioms</strong>. For example, in Peano arithmetic one axiom says that zero is nobody’s successor. A successor is the number you reach by adding one.</p>
+<h2>Logic, implication and counterexamples</h2>
+<p>“If the number of tickets is even, then we can put them all into pairs” is an <strong>implication</strong>. To refute it you need an even count that leaves a ticket over. Seven tickets leave one over, but seven fails the condition. Try the claim “every count greater than one pairs up” instead. Now seven is a <strong>counterexample</strong>.</p>
+<figure class="widget" id="pairing" data-alt="Six tickets form three pairs. Seven form three pairs with one left over. Zero forms zero pairs with none left over.">
+<style>#pairing .rack{display:flex;gap:.5em;flex-wrap:wrap;margin:1em 0;min-height:2em}#pairing .rack span{border:1px solid currentColor;padding:.2em .45em;color:var(--accent)}#pairing .rack span:last-child.single{border-style:dashed}</style>
+<label>Tickets <input type="range" min="0" max="19" value="7"></label>
+<div class="rack" aria-hidden="true"></div><output></output>
+<figcaption>Change the count by one. Each solid box holds a pair. A dashed box holds a spare.</figcaption>
+<script>
+(()=>{
+ const root=document.getElementById('pairing'), slider=root.querySelector('input');
+ function draw(){
+   const n=Number(slider.value), rack=root.querySelector('.rack');
+   rack.replaceChildren();
+   for(let i=0;i<n;i+=2){
+     const box=document.createElement('span');
+     box.className=i+1===n?'single':'';
+     box.textContent=box.className?'●':'● ●';
+     rack.append(box);
+   }
+   root.querySelector('output').value=n+' tickets · pairs formed: '+Math.floor(n/2)+' · left over: '+n%2;
+ }
+ slider.oninput=draw; draw();
+})();
+</script>
+</figure>
+<h2>Direct proof and proof by contradiction</h2>
+<p>Here’s a <strong>direct proof</strong> that adding two even counts gives an even count. By definition the two counts have the form <var>a</var> + <var>a</var> and <var>b</var> + <var>b</var>. Rearrange the four terms to get (<var>a</var> + <var>b</var>) + (<var>a</var> + <var>b</var>). We’ve supplied the witness, <var>a</var> + <var>b</var>. No step depended on which counts you chose.</p>
+<p>What about two <strong>odd</strong> counts? Set the slider to five. You have two pairs and one spare. Imagine a second rack with seven tickets, three pairs and one spare. Slide the two spares together. You’ve made a sixth pair.</p>
+<p>To cover every case, give the two racks <var>a</var> and <var>b</var> pairs, each with one spare. The spares always supply exactly one new pair. Written out, the same move is</p>
+<math display="block"><mrow><mo>(</mo><mn>2</mn><mi>a</mi><mo>+</mo><mn>1</mn><mo>)</mo><mo>+</mo><mo>(</mo><mn>2</mn><mi>b</mi><mo>+</mo><mn>1</mn><mo>)</mo><mo>=</mo><mn>2</mn><mo>(</mo><mi>a</mi><mo>+</mo><mi>b</mi><mo>+</mo><mn>1</mn><mo>)</mo></mrow></math>
+<p>The number in the last parentheses counts the pairs. That makes it the witness we need, even if one rack started with just a single ticket.</p>
+<p>For a <strong>proof by contradiction</strong>, suppose the claim is false and derive an impossibility. For example, can there be a largest even number? Suppose there is one, <var>M</var>. Since 2 is even, the theorem we just proved says <var>M</var> + 2 is even too. It’s larger than the supposed largest. So no largest even number exists.</p>
+<h2>Mathematical induction</h2>
+<p>The shop now counts tickets by starting at zero and adding two for each order. Why does that agree with making two separate stacks of one ticket per order?</p>
+<figure class="widget" id="stacks" data-alt="At three orders two rows hold three tickets each. The fourth order adds one outlined ticket to each row, changing 3 + 3 into 4 + 4. Starting at zero the first pair alone makes 1 + 1.">
+<style>#stacks .row{display:flex;gap:1%;margin:.5em 0}#stacks i{width:7%;height:1.5em;background:var(--accent)}#stacks i:last-child{background:none;border:2px dashed var(--accent);box-sizing:border-box}</style>
+<label>Existing orders <input type="range" min="0" max="10" value="3"></label>
+<div class="row"></div><div class="row"></div><output></output>
+<figcaption>Choose a starting count. Read the solid tickets first, then include the two outlined ones for the next order.</figcaption>
+<script>
+(()=>{
+ const root=document.getElementById('stacks'), input=root.querySelector('input');
+ function draw(){
+   const n=Number(input.value);
+   for(const row of root.querySelectorAll('.row')) row.innerHTML='<i></i>'.repeat(n+1);
+   root.querySelector('output').value=n+' + '+n+' + 2 = '+(n+1)+' + '+(n+1);
+ }
+ input.oninput=draw; draw();
+})();
+</script>
+</figure>
+<p><strong>Induction</strong> lets us prove a whole sequence of claims with two obligations.</p>
+<ol><li><strong>Base case.</strong> For zero orders, the counter starts at 0 and the two empty stacks contain 0 + 0.</li>
+<li><strong>Step.</strong> Take any natural number <var>n</var>. Assume the counter after <var>n</var> orders equals <var>n</var> + <var>n</var>. This temporary assumption is the <strong>induction hypothesis</strong>. The next order adds two. Put one in each stack to get (<var>n</var> + 1) + (<var>n</var> + 1), exactly the claim for the next count.</li></ol>
+<p>Why can we assume anything? The step proves an implication. The base gives us its first usable input. Apply the step to zero to get the claim for one, then to one to get two, and so on. Every natural number is a finite number of steps away from zero. Without the base, even the false claim “the counter is always one too high” would survive the step.</p>
+<h2>Proving that an algorithm works</h2>
+<pre><code>function countTickets(n) {
+  let total = 0n
+  for (let i = 0n; i &lt; n; i++) total += 2n
+  return total
+}</code></pre>
+<p>JavaScript’s <code>2n</code> means the BigInt value two. Assume the input is a nonnegative BigInt and there are enough resources. At each loop test, <code>total === i + i</code>. A fact preserved at this point is called a <strong>loop invariant</strong>. Initialization and preservation are precisely the base and step above.</p>
+<p>We also need termination. The gap <code>n - i</code> starts nonnegative and shrinks by one on each pass until it reaches zero. At exit <code>i === n</code>, so the invariant gives the required return value. Next we'll express the same argument in Lean, where we can ask a computer to check each step.</p>
+<h2>Check your understanding</h2>
+<ol class="questions"><li>What changes in the proof if the counter starts at two?</li><li>Does an even total imply that both contributing counts were even? Justify your answer.</li><li>If the loop increments <code>i</code> by two, which parts of the argument fail for five orders?</li></ol>
+<h2>Exercises</h2>
+<ol class="exercises"><li>Run the loop in a browser console with <code>4n</code>. Add <code>console.assert(total === i + i)</code> just before the addition. Change the addition to <code>3n</code> and find the first failed assertion. Explain why <code>1n</code> can still finish silently with a wrong answer.</li></ol>
+<h2>Further reading</h2>
+<ul class="reading"><li><a href="https://live.ocw.mit.edu/courses/6-042j-mathematics-for-computer-science-fall-2010/resources/lecture-2-induction/">Lecture 2: Induction</a> (MIT). More examples of choosing the claim to prove.</li><li><a href="https://leanprover-community.github.io/mathematics_in_lean/C02_Basics.html">Mathematics in Lean, Basics</a>. See how rearranging a sum becomes a sequence of named steps.</li></ul>
+<p class="search-terms">Search terms: <span>induction hypothesis</span>, <span>loop invariant termination</span></p>
+</main>
+</body>
+</html>

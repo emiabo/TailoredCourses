@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en" data-course="how-computers-prove-things-true">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>From objects to functions · How computers prove things true</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="reader/reader.css">
+<link rel="stylesheet" href="course.css">
+<script src="reader/reader.js"></script>
+<script src="toc.js" defer></script>
+<script src="reader/course.js" defer></script>
+</head>
+<body data-module="functions">
+<nav class="course-map" aria-label="Course"></nav>
+<main class="module">
+<h1><span class="num">1</span> From objects to functions</h1>
+<p>A checkout screen and a monthly report disagree about paid sales. How much of the app do you have to run to find out which one is right?</p>
+<h2>Objects, methods and changing state</h2>
+<p>Imagine a Java class with a field called <code>total</code> and a method <code>record(order)</code> that adds the order’s price if it’s paid. The field remembers earlier calls. That stored information is the object’s <em>state</em>. Pass the same paid order twice and the second call adds it again.</p>
+<p>That’s useful for a running tally. For a report you can refresh, you’d prefer to ask a question about a particular list. Here’s the list in JavaScript, with prices in cents.</p>
+<pre><code>const orders = [
+  {id: "A", paid: true,  cents: 500},
+  {id: "B", paid: false, cents: 900},
+  {id: "C", paid: true,  cents: 200}
+];
+
+function paidTotal(rows) {
+  let sum = 0;
+  for (const row of rows) {
+    if (row.paid) sum += row.cents;
+  }
+  return sum;
+}</code></pre>
+<p>Each call starts with its own zero. After A the sum is 500. B leaves it alone and C brings it to 700. Refreshing the report repeats the calculation.</p>
+<h2>Functions as values</h2>
+<p>Suppose tomorrow’s report needs unpaid orders. You can pass the selection rule around just as you pass an array. A function you hand to another function for it to call is a <em>callback</em>.</p>
+<pre><code>const isPaid = row =&gt; row.paid;
+const paid = orders.filter(isPaid);</code></pre>
+<p>Read the arrow as “given a row, return its paid field.” <code>isPaid(orders[0])</code> calls the function now and gives you <code>true</code>. Writing <code>isPaid</code> alone gives <code>filter</code> the function itself. It calls it once per order here. Callbacks can run immediately, even with no timer or network involved.</p>
+<h2>Map, filter and reduce</h2>
+<pre><code>const amounts = paid.map(row =&gt; row.cents);
+const total = amounts.reduce((sum, cents) =&gt; sum + cents, 0);</code></pre>
+<p><code>filter</code> keeps the rows that pass the test, A and C. <code>map</code> turns each surviving row into one result, giving <code>[500, 200]</code>. <code>reduce</code> carries a value called the accumulator between calls. Its starting value is the final argument, 0. The callback returns 0 + 500, then 500 + 200. With no paid orders the starting value itself becomes the answer.</p>
+<figure class="widget" id="widget-sales" data-alt="The loop visits A, B and C with sums 500, 500 and 700. The pipeline first keeps A and C, then extracts 500 and 200, then adds them in two steps to reach 700.">
+<style>#widget-sales output{display:block;min-height:5em;font-variant-numeric:tabular-nums;white-space:pre-line}</style>
+<label>Step <input type="range" min="0" max="7" value="1"></label>
+<output></output>
+<figcaption>Move one step per callback or loop iteration. Watch when each version first adds money.</figcaption>
+<script>
+(() => {
+  const root = document.getElementById("widget-sales");
+  const step = root.querySelector("input");
+  const loop = ["Start at 0","A adds 500 → 500","Skip B → 500","C adds 200 → 700"];
+  const pipeline = ["Start with A, B, C","Filter A → [A]","Skip B → [A]","Filter C → [A, C]","Map A → [500]","Map C → [500, 200]","Reduce 0 + 500 → 500","Reduce 500 + 200 → 700"];
+  function draw() {
+    const i = Number(step.value);
+    root.querySelector("output").value = i + " of 7\nLoop · " + (loop[i] ?? "Finished at 700") + "\nPipeline · " + pipeline[i];
+  }
+  step.oninput = draw;
+  draw();
+})();
+</script>
+</figure>
+<h2>Pure functions, immutability and side effects</h2>
+<p>A <em>pure function</em> gives the same result for the same input values and causes no observable changes outside the call. Writing a receipt to disk or modifying a caller’s order would be a <em>side effect</em>. Changing the loop’s private sum is invisible outside the call, so the loop qualifies too, assuming ordinary data like ours.</p>
+<p>Immutability means leaving existing data unchanged. JavaScript’s <code>const</code> prevents reassignment of a variable. It still allows <code>paid[0].cents = 1</code>. The filtered array shares A with the original, so that edit changes both reports. To correct A while keeping the old report reproducible, copy the changed row.</p>
+<pre><code>const revised = orders.map(row =&gt;
+  row.id === "A" ? {...row, cents: 1} : row
+);</code></pre>
+<p>The dots copy the fields before overriding the price. B and C are still shared. This works as long as later code also leaves those objects alone.</p>
+<h2>A first look at lambda calculus</h2>
+<p>Lambda calculus strips computation down to names, defining functions and applying them. Write the identity function <code>x =&gt; x</code> as <code>λx. x</code>. The dot separates the parameter on the left from the function body on the right. In JavaScript the arrow plays the same role. To apply a function, put its argument after it.</p>
+<pre><code>(λx. λy. x) A B
+→ (λy. A) B
+→ A</code></pre>
+<p>Take A and B as names for two orders. The first application substitutes A for x, leaving a function waiting for y. Its body never mentions y, so supplying B leaves A. In JavaScript try <code>(x =&gt; y =&gt; x)("A")("B")</code>. This substitution step is called <em>beta reduction</em>. Replacing a call by its value gets trickier if doing so would erase a receipt printout.</p>
+<p>Why study something so small? To ask what a computer can calculate, you need a definition of computation precise enough to reason about. Alonzo Church’s calculus lets you ask that question without choosing a processor. Even a yes-or-no decision can be a function. Call the function above <code>yes</code>, since it picks the first alternative. Define <code>no</code> to pick the second.</p>
+<pre><code>const yes = x =&gt; y =&gt; x;
+const no  = x =&gt; y =&gt; y;
+
+yes("paid")("unpaid")  // "paid"
+no("paid")("unpaid")   // "unpaid"</code></pre>
+<p>Here the Boolean itself does the choosing. Both arguments are evaluated before the choice finishes in JavaScript, so keep the options as values. If one option charged a card, you’d want to pass a function that postpones the charge. A JavaScript arrow function can do all kinds of work that the bare calculus has no primitive operation for.</p>
+<h2>Where functional programming earns its keep</h2>
+<p>Keep the payment connection in an object that controls when it opens and closes. Give both screens the same pure calculation on a snapshot of orders. Now a failing report can become a test with three rows and an expected number. If the report processes millions of rows, the loop avoids two intermediate arrays. If the rules change independently, named selection and pricing functions can make each change easier to review.</p>
+<p>Both versions count duplicate rows. Agreement between them still leaves us with a business question. Can one order appear twice?</p>
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>How would mapping to cents before filtering affect your ability to exclude unpaid orders?</li>
+<li>Someone sets B’s paid field to true after you create revised. What will paidTotal return for orders and for revised?</li>
+<li>How would you make a discount based on today’s date reproducible next month?</li>
+</ol>
+<h2>Exercises</h2>
+<ol class="exercises"><li>Run the examples in a browser console. Rewrite <code>paidTotal</code> with the three array methods, using its argument throughout. Check the original, revised and empty lists. Expect 700, 201 and 0. Call it twice on each.</li></ol>
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/map">Array.prototype.map()</a> (MDN) shows what arguments a callback receives and how extra arguments can surprise you.</li>
+<li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/reduce">Array.prototype.reduce()</a> (MDN) traces the accumulator with and without an initial value.</li>
+</ul>
+<p class="search-terms">Search terms: <span>pure functions</span>, <span>lambda calculus beta reduction</span></p>
+</main>
+</body>
+</html>

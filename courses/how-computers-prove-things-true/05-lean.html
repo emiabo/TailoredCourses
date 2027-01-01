@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en" data-course="how-computers-prove-things-true">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mathematics in Lean · How computers prove things true</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="reader/reader.css">
+<link rel="stylesheet" href="course.css">
+<script src="reader/reader.js"></script>
+<script src="toc.js" defer></script>
+<script src="reader/course.js" defer></script>
+</head>
+<body data-module="lean">
+<nav class="course-map" aria-label="Course"></nav>
+<main class="module">
+<h1><span class="num">5</span> Mathematics in Lean</h1>
+<p>When an agent says it proved a program correct, look for the exact claim the checker accepted. We'll read one such claim about the ticket counter and follow the evidence line by line.</p>
+<h2>Lean as a pure functional programming language</h2>
+<p>The examples here use Lean 4.37.1. Lean lets us write both a function and a proof about it in the same file. In its pure core, calling a function gives a value without changing the caller’s variables. We can replace a call with its result in an equation. This is how we'll take the first step of the proof.</p>
+<pre><code>def twoStacks (n : Nat) : Nat := n + n
+#eval twoStacks 3</code></pre>
+<p><code>def</code> names a definition. The first <code>Nat</code> says the input is a natural number, the second says the same about the result. Read <code>:=</code> as “is defined to be.” Spaces supply arguments, so the last line asks Lean to evaluate what JavaScript would spell <code>twoStacks(3)</code>. The result is 6.</p>
+<h2>Recursion and pattern matching</h2>
+<p>Instead of updating a running total, describe how the answer depends on the previous answer. Calling the same function on a smaller input is <strong>recursion</strong>.</p>
+<pre><code>def tickets : Nat → Nat
+  | 0 => 0
+  | Nat.succ n => tickets n + 2
+
+#eval tickets 3</code></pre>
+<p><code>Nat → Nat</code> describes a function from natural numbers to natural numbers. Each bar starts a case. Lean chooses a case by the shape of the input, called <strong>pattern matching</strong>. Every natural number is either zero or the successor of another number. For 3, the second pattern binds <code>n</code> to 2. The recursive call uses the smaller number, so Lean can see why this recursion ends.</p>
+<table><thead><tr><th>Call</th><th>Rule applied</th><th>Result</th></tr></thead><tbody><tr><td>tickets 0</td><td>0</td><td>0</td></tr><tr><td>tickets 1</td><td>tickets 0 + 2</td><td>2</td></tr><tr><td>tickets 2</td><td>tickets 1 + 2</td><td>4</td></tr><tr><td>tickets 3</td><td>tickets 2 + 2</td><td>6</td></tr></tbody></table>
+<h2>How propositions become types</h2>
+<p>A <strong>proposition</strong> is a statement that can be true or false. Lean gives propositions their own category, <code>Prop</code>. Each proposition in turn acts as a type whose values are proofs of that particular statement.</p>
+<pre><code>#check tickets 3
+#check tickets 3 = 6
+example : tickets 3 = 6 := by
+  rfl</code></pre>
+<p>The first expression has type <code>Nat</code>. The second has type <code>Prop</code>. In the example, the type demanded after the colon is the entire equality. Returning the number 6 there would be a type error. The instruction <code>rfl</code> supplies evidence of equality because both sides reduce by definition to the very same value.</p>
+<h2>Writing a theorem in Lean</h2>
+<pre><code>theorem tickets_eq (n : Nat) : tickets n = n + n := by
+  induction n with
+  | zero => rfl
+  | succ k ih =>
+    rw [tickets, ih, Nat.succ_add]
+    rfl</code></pre>
+<p>The name <code>tickets_eq</code> lets us reuse this result. The parameter <code>n</code> is unrestricted within <code>Nat</code>. Supply 3 and <code>tickets_eq 3</code> is a proof of <code>tickets 3 = 3 + 3</code>. The word <code>by</code> starts a sequence of proof-building commands called <strong>tactics</strong>. Each tactic works on a goal, a statement still owed.</p>
+<h2>Following a proof one step at a time</h2>
+<p>Read <code>⊢</code> as “still to show.” Above it are the facts available in this case. The <code>rw</code> line lists three rewrites. Each replaces part of the goal by something known to be equal to it.</p>
+<figure class="widget" id="lean-steps" data-alt="Induction splits tickets n = n + n into zero and successor cases. Zero reduces immediately. The successor rule exposes tickets k + 2. Using ih gives (k + k) + 2. Moving the successor outside the sum makes both sides reduce to two successors of k + k.">
+<style>#lean-steps pre{white-space:pre-wrap;overflow-wrap:anywhere;min-height:6em}#lean-steps button{font:inherit;color:var(--accent);background:var(--bg);border:1px solid currentColor;padding:.3em .7em}#lean-steps button:disabled{opacity:.45}#lean-steps output{margin:0 .65em}</style>
+<button type="button">Back</button><output></output><button type="button">Next</button>
+<div aria-live="polite"><pre></pre><p></p></div>
+<figcaption>Step through a simplified trace of the Lean proof. Before each rewrite, predict which expression will change.</figcaption>
+<script>
+(()=>{
+ const root=document.getElementById('lean-steps'), [back,next]=root.querySelectorAll('button');
+ const context='k : Nat\nih : tickets k = k + k\n⊢ ';
+ const steps=[
+ ['n : Nat\n⊢ tickets n = n + n','The theorem starts with an arbitrary order count.'],
+ ['⊢ tickets 0 = 0 + 0\n\nAlso pending: the successor case','induction n splits the goal. The first case computes to 0 = 0.'],
+ [context+'tickets (Nat.succ k) = Nat.succ k + Nat.succ k','rfl closed the zero case. In the other case ih names the induction hypothesis for k.'],
+ [context+'tickets k + 2 = Nat.succ k + Nat.succ k','tickets unfolds one call. Now the left side contains exactly the call mentioned in ih.'],
+ [context+'(k + k) + 2 = Nat.succ k + Nat.succ k','ih replaces that call by the sum of the two stacks.'],
+ [context+'(k + k) + 2 = Nat.succ (k + Nat.succ k)','Nat.succ_add moves the first successor outside the sum. Lean defines addition by inspecting its second argument.'],
+ ['No goals remaining','Both sides now reduce to Nat.succ (Nat.succ (k + k)). The final rfl closes this equality.']
+ ];
+ let i=0;
+ function show(){
+   root.querySelector('output').value=(i+1)+' / '+steps.length;
+   root.querySelector('pre').textContent=steps[i][0];
+   root.querySelector('p').textContent=steps[i][1];
+   back.disabled=i===0; next.disabled=i===steps.length-1;
+ }
+ back.onclick=()=>{i--;show()}; next.onclick=()=>{i++;show()}; show();
+})();
+</script>
+</figure>
+<p>Why that last rule? Lean computes <code>a + Nat.succ b</code> as <code>Nat.succ (a + b)</code>. To pull a successor out of the <em>first</em> argument, we used the previously proved theorem <code>Nat.succ_add</code>. Mathematics lets us treat the stacks symmetrically. A particular definition of addition can make one direction easier to check.</p>
+<h3>Where the two spare tickets go</h3>
+<p>For the two odd counts, our proof supplied a witness. Read <code>∃ k : Nat</code> as “there exists a natural number k.” Here we can hand Lean the number of pairs directly.</p>
+<pre><code>theorem twoOdd (a b : Nat) :
+    ∃ k : Nat, (2*a + 1) + (2*b + 1) = k + k := by
+  refine ⟨a + b + 1, ?_⟩
+  omega</code></pre>
+<p>The angle brackets package two things together. The first is our proposed count. The question mark and underscore leave a hole for the proof that the count works. The tactic <code>refine</code> turns that hole into the remaining goal. The tactic <code>omega</code> can build proofs about sums and comparisons of integers and natural numbers, including multiplication by fixed constants like 2. Try leaving off the extra pair and see which step fails.</p>
+<h2>What the kernel checks and what we still have to trust</h2>
+<p>Tactics build a proof value. Lean’s <strong>kernel</strong>, the component that checks the basic rules, verifies that this value has exactly the stated type. A buggy tactic that builds an invalid proof should get a type error. A tactic that proves a weaker claim than you intended can succeed if you also wrote the weaker claim in the header.</p>
+<p>For example, <code>tickets 0 = 0</code> would pass even if the second branch added three. Read the statement and the definitions it mentions. Then run <code>#print axioms tickets_eq</code> to inspect the assumptions used. Lean allows unfinished proofs via <code>sorry</code>, which introduces a dependency on <code>sorryAx</code>. A file can compile with that warning.</p>
+<p>We rely on the underlying logic and the checker running correctly. We also supplied a Lean model of the ticket calculation. Connecting that model to the actual JavaScript loop takes a separate argument about how JavaScript executes it.</p>
+<h2>Check your understanding</h2>
+<ol class="questions"><li>Why can't the first rewrite use <code>ih</code> before unfolding the call?</li><li>Which goal survives if the zero branch of the function returns 1?</li><li>An agent proves <code>tickets n = tickets n</code> without axioms. What faulty implementations could pass?</li></ol>
+<h2>Exercises</h2>
+<ol class="exercises"><li>Optionally paste the <code>tickets</code> definition and <code>tickets_eq</code> theorem into <a href="https://live.lean-lang.org/">Lean Web</a>. Add <code>#print axioms tickets_eq</code>. Expect a finished proof without <code>sorryAx</code>. Remove <code>ih</code> from the rewrite list and inspect the remaining goal. Restore it, then change the function’s 2 to 3 and see which case breaks.</li></ol>
+<h2>Further reading</h2>
+<ul class="reading"><li><a href="https://lean-lang.org/theorem_proving_in_lean4/Tactics/">Theorem Proving in Lean 4, Tactics</a>. Follow rewrites and changes of goal.</li><li><a href="https://lean-lang.org/theorem_proving_in_lean4/Induction-and-Recursion/">Induction and Recursion</a>. See how Lean generates induction rules for new types.</li></ul>
+<p class="search-terms">Search terms: <span>Lean 4 proof terms</span>, <span>definitional equality</span>, <span>Lean print axioms</span></p>
+</main>
+</body>
+</html>

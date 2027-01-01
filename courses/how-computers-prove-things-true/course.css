@@ -1,0 +1,21 @@
+[data-course="how-computers-prove-things-true"] {
+  --bg: light-dark(#f8f8f1, #141a23);
+  --surface: light-dark(#e6eceb, #202b36);
+  --text: light-dark(#162337, #e6eef3);
+  --accent: light-dark(#2548a4, #a3baff);
+  --cover: #263d8b;
+  --on-cover: #fffce9;
+  --part-0: light-dark(#2749a7, #9abaff);
+  --part-1: light-dark(#006959, #75d9c1);
+  --part-2: light-dark(#984322, #ffad85);
+  --heading-font: "Avenir Next", system-ui, sans-serif;
+  --body-font: Charter, "Bitstream Charter", "Sitka Text", Cambria, serif;
+  --emblem: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 100'%3E%3Cpath d='M18 7 Q39 -2 46 19 L71 79 Q75 89 85 83 L87 91 Q65 105 57 85 L44 52 L23 95 H7 L37 36 L32 21 Q29 13 18 16 Z'/%3E%3C/svg%3E");
+}
+[data-course="how-computers-prove-things-true"] .emblem { --emblem-fill: #c0f5ca; }
+[data-course="how-computers-prove-things-true"] a:not(.done) .node-icon {
+  border: 0;
+  border-radius: 0;
+  background: var(--block);
+  mask: var(--emblem) center / contain no-repeat;
+}

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en" data-course="how-computers-prove-things-true">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blood · How computers prove things true</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="reader/reader.css">
+<link rel="stylesheet" href="course.css">
+<script src="reader/reader.js"></script>
+<script src="toc.js" defer></script>
+<script src="reader/course.js" defer></script>
+</head>
+<body data-module="blood">
+<nav class="course-map" aria-label="Course"></nav>
+<main class="module">
+<h1><span class="num">S1</span> Blood</h1>
+<p>Ask an agent to make a note editor survive a failed save. Blood puts several clues about the repair in a function declaration. How much of the job can the language check?</p>
+
+<h2>Which problems Blood inherits from Rust</h2>
+<p>The editor stores a note in one buffer. To display the first line as a title without copying it, the editor remembers where that line sits. A paste forces the buffer to move. Who stops the editor from reading the old address?</p>
+<p>Like Rust, Blood gives storage an owner and restricts access while someone borrows it. A bad edit can be rejected before anyone reproduces the paste. An agent may also have to reorganize seemingly unrelated code to make the sharing rules clear.</p>
+<aside class="note"><p>This account follows Anomaly’s <a href="https://github.com/anomalyco/blood/tree/b9826d9bc633036c0f51c7a87f86b41e0563baee">development snapshot b9826d9</a> and demos on 31 December 2026. Blood was in early pre-alpha with known gaps in its ownership checker. These are the intended rules.</p></aside>
+
+<h2>Borrowing without explicit lifetime annotations</h2>
+<p>For the ASCII note <code>Tea\nBuy milk</code>, <code>let title = note[0..3]</code> borrows the three bytes spelling <code>Tea</code>. Blood calls this window a <strong>view</strong>. A function returning <code>view str</code> lends text to its caller.</p>
+<p>Read the title, then replace the buffer, and the loan can end before the edit. Move the read below the replacement and the checker sees a conflict. For an undo record, <code>title.to_owned()</code> makes an independent copy before the edit.</p>
+<p>Rust already infers many loan durations. The difference shows up when a function can return text from either of two inputs. Rust may require a named lifetime linking both inputs and the result. Blood tracks possible origins and can bound them with <code>from { a, b }</code>. The caller still has to keep every possible lender available while using the result.</p>
+
+<h2>Declaring dependencies and possible failures</h2>
+<p>The editor writes a note and returns the time of the save. A Java class might take a filesystem and clock through its constructor and declare an <code>IOException</code> on its save method. Here is a sketch in Blood.</p>
+<pre><code>fn save_note(path: str, data: [u8]) -&gt; u64
+    needs { std.sys.Fs, std.sys.Clock }
+    fails { std.sys.IoError }</code></pre>
+<p>The arguments say which bytes go where. <code>needs</code> lists services the function can call. <code>fails</code> lists errors its caller must handle or pass along. Together these describe <strong>effects</strong>, interactions beyond returning a value. A helper forwarding the error with <code>?</code> must allow that failure too.</p>
+<pre><code>provide { std.sys.MemFs, std.sys.Clock.Fixed } {
+    assert save_note("/draft", b"Tea")? == 0
+}</code></pre>
+<p><code>provide</code> selects implementations for the block. The same save now writes into memory and sees a clock fixed at zero. An agent can discover both dependencies without following every helper. It still has to learn whether a failed save should preserve the previous file.</p>
+
+<h2>Refinement types and restricted values</h2>
+<p>Suppose the editor files notes by month. A byte admits 256 possibilities and only twelve belong here. Blood can attach that restriction to the type itself.</p>
+<pre><code>type Month = u8 where self &gt;= 1 &amp;&amp; self &lt;= 12</code></pre>
+<p>This is a <strong>refinement type</strong>. A literal 7 satisfies the condition. A byte read from disk still needs evidence, such as a successful range check. Inside the function, subtracting one gives an index from 0 through 11. JavaScript’s <code>getMonth()</code> numbers January as zero. Passing February’s 1 straight through is legal and files the note in January.</p>
+
+<h2>Structured concurrency and deterministic testing</h2>
+<p>Fetch a backup from two mirrors. One returns an error at 10 ms and one returns the note at 28 ms. <code>race</code> accepts the first outcome and cancels the other request. <code>race_ok</code> waits for a success, so here it gets the note. For a save requiring both copies, <code>all</code> cancels outstanding siblings on failure. Cancellation cannot undo a completed write.</p>
+<p>Each group waits for its children to finish cleanup before returning. This is <strong>structured concurrency</strong>. A winning result at 28 ms can mean a return at 34 ms if another task takes six more milliseconds to stop.</p>
+<p>To reproduce a failed local save, Blood’s demo supplies a simulated disk and filesystem. Write <code>first</code>, set the disk to report an I/O error on write two, attempt <code>second</code>, then read back <code>first</code>. Fixing the fault position makes this test repeatable. A real disk could instead accept half a write. That needs another scenario.</p>
+
+<p>How many failures should we try? A <strong>property test</strong> generates examples, perhaps hundreds of combinations of note lengths and failure positions. A <strong>model checker</strong> explores every reachable state in a finite description of the problem. With Blood’s <code>verify</code> library you could model the temporary file and the saved file as each holding one of three values, missing, old or new. After each permitted crash, ask whether the saved file still contains a complete note. A disk that silently corrupts one byte lies outside those three possibilities. The guarantee depends on the model.</p>
+<h2>What the performance claims establish</h2>
+<p>A scan for recent notes needs only timestamps. Put those in one contiguous array, titles in another and bodies in a third. Entry 17 in each array belongs to the same note. This <strong>structure of arrays</strong> (SoA) can fit more useful timestamps in each block the processor fetches. Opening a whole note now requires several separate reads.</p>
+<p>Keeping those arrays aligned invites repetitive code. Blood’s <code>@derive</code> generates operations from declarations during compilation. Its documented examples include generating JSON support from record fields. For the editor, a generator could emit an append operation that updates all three arrays together. Blood’s <a href="https://github.com/anomalyco/blood/blob/dev/pkg/tui/README.md">terminal UI library</a> uses SoA for data such as text spans and hit regions. The layout and the decision to generate code are independent. Compare Zig’s <code>MultiArrayList</code> for the layout and Rust’s <code>derive</code> for generating operations.</p>
+<p>On a 50 MB log search, Anomaly reports 36.3 ms for its program and 86.2 ms for ripgrep 14. Divide 86.2 by 36.3 to get about 2.37. That compares two implementations of one search. Changing the algorithm alone could change the ratio. The project’s roughly 0.2 seconds for checking a small compiler edit measures a different activity again. To evaluate an agent, count successful repairs under a fixed budget and check whether the original note survives.</p>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>An undo entry must outlive the open document. What should it store and when should it obtain it?</li>
+<li>Both mirrors charge for a completed write. Can cancellation guarantee a single charge? Construct a timeline.</li>
+<li>How would you isolate the effect of column storage on search time?</li>
+</ol>
+
+<h2>Exercises</h2>
+<ol class="exercises"><li>Open the <a href="https://blood-lang.org/">Blood demos</a> and find the note example. Compare the memory and simulated filesystems. Trace the service chosen for each write and the assertion after it. You should find a timestamp check in one case and a check of the original contents in the other.</li></ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://github.com/anomalyco/blood">Blood</a>. Start with the project’s warning and measurements.</li>
+<li><a href="https://github.com/anomalyco/blood/blob/b9826d9bc633036c0f51c7a87f86b41e0563baee/docs/guide/ownership.md">ownership.md</a>. Follow the rules for views stored in objects.</li>
+<li><a href="https://github.com/anomalyco/blood/blob/b9826d9bc633036c0f51c7a87f86b41e0563baee/docs/guide/effects.md">effects.md</a>. Compare handling a failure with passing it to the caller.</li>
+<li><a href="https://github.com/anomalyco/blood/blob/b9826d9bc633036c0f51c7a87f86b41e0563baee/docs/guide/concurrency.md">concurrency.md</a>. Check what happens when every request fails.</li>
+</ul>
+<p class="search-terms">Search terms: <span>Blood SimFs</span>, <span>Zig MultiArrayList</span>, <span>Blood race_ok</span></p>
+</main>
+</body>
+</html>

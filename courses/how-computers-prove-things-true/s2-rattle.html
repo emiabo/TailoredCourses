@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en" data-course="how-computers-prove-things-true">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rattle · How computers prove things true</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="reader/reader.css">
+<link rel="stylesheet" href="course.css">
+<script src="reader/reader.js"></script>
+<script src="toc.js" defer></script>
+<script src="reader/course.js" defer></script>
+</head>
+<body data-module="rattle">
+<nav class="course-map" aria-label="Course"></nav>
+<main class="module">
+<h1><span class="num">S2</span> Rattle</h1>
+<p>A proof about a function is useful only if you know how it connects to the file you run. Anthropic’s Rattle lets us follow that connection through a small compiler that produces Linux executables.</p>
+
+<h2>Specifying what a program should do</h2>
+<p>Read <code>1 2 add 7 mul neg</code> from left to right. Keep numbers on a stack. Addition replaces 1 and 2 with 3. Multiplication replaces 3 and 7 with 21. Negation leaves −21. The expected output is the text <code>-21</code> followed by a newline.</p>
+<p>Rattle’s <code>exprc</code> example gives the expression two routes to that output. An interpreter computes the text directly. A compiler produces a file that prints the text when run. The specification says that for every expression the file must print what the interpreter returns. Even a missing newline matters.</p>
+<p>Notice where the statement starts. The compiler receives an expression already organized into operations and operands. If a command-line parser silently drops <code>neg</code>, both routes can agree on 21. A claim about the original keystrokes needs another argument.</p>
+
+<h2>Connecting Rust-style systems programming to formal proofs</h2>
+<p>Here is the example’s compiler declaration. As in Rust, <code>Vec&lt;u8&gt;</code> is a growable sequence of bytes. Read <code>ensures</code> as a promise about the returned value, called a <strong>postcondition</strong>.</p>
+<pre><code>pub fn compile(expr: Expr) -&gt; Vec&lt;u8&gt;
+    ensures { Prints result (twin.interpret expr) }</code></pre>
+<p><code>Prints</code> relates executable bytes to expected text. The promise depends on the particular input expression. Rattle uses AnTT, its own proof assistant, to express and check such statements. Like Lean, it can express types that depend on values.</p>
+<p>In this example AnTT uses a mathematical counterpart of the interpreter called a <em>twin</em>. Why trust a second implementation? The authors prove two things. The ordinary interpreter returns the twin’s text, and the compiled file prints the twin’s text. Equality lets us connect the two results. Both could still implement a convention you dislike, such as how to interpret a large 64-bit result as a signed integer.</p>
+
+<h2>Following a source program down to machine instructions</h2>
+<p>There are two compilers here. The example translates arithmetic into a runnable file. Rattle’s own compiler translates the Rust-like code that implements the example. Follow the second one first.</p>
+<ol>
+<li><p>The front end reads a Rattle function and converts it into simpler operations and branches. This form is called MIR, the compiler’s intermediate representation.</p></li>
+<li><p>Rattle turns the contract into statements to prove about MIR. For the interpreter, one step establishes that appending a newline preserves the earlier digits and adds the required final byte.</p></li>
+<li><p>The back end chooses machine instructions and encodes them in an executable. Its proof connects the behavior of those bytes on a model of x86 Linux to the behavior allowed by MIR.</p></li>
+</ol>
+<p>Now run the resulting expression compiler. Its own <code>Prints</code> contract covers the second file it produces. Verifying Rattle’s back end alone would still allow a perfectly translated arithmetic compiler that implemented multiplication as addition.</p>
+
+<h2>Verifying the compiler itself</h2>
+<p>Imagine an optimization replaces an addition by an instruction that also changes a processor flag. A later conditional jump reads that flag. Checking only the sum could miss a changed branch. A compiler proof must account for every difference that could affect the promised behavior. It can allow different temporary values when subsequent code cannot observe them.</p>
+<p>As documented on Rattle’s <code>main</code> branch on 31 December 2026, the formal meaning starts at MIR. The team trusts the front end to translate the source and contract correctly. The team reports actual cases where the front end selects an unexpected method. The proof then covers the method selected. The verified back-end source also has to become a working compiler executable. The initial build process, called <strong>bootstrapping</strong>, remains trusted, as do the build driver and caches.</p>
+<p>AnTT checks evidence produced by the borrow checker and proof generator. An error in either can leave an obligation unproved. An error in AnTT’s own checking machinery could instead let a false claim through. That difference determines which components belong to the <strong>trusted base</strong>, the parts whose correctness the guarantee relies on.</p>
+
+<h2>Hardware, operating systems and remaining assumptions</h2>
+<p>The project assumes a covered x86-64-v3 processor and Linux 6.18 behavior, including open standard input, output and error descriptors at startup. A debugger rewriting registers breaks the assumptions. Testing a processor model against hardware gives evidence about the model. A proof inside that model cannot establish the match by itself.</p>
+<p>Even a verified program can exhaust its stack. The back-end theorem allows this at any call, including the first. A contract about a write can describe the request to Linux while the disk still loses power before storing the data. Termination requires additional conditions, including a total program, fair scheduling and responses from Linux. A potentially blocking I/O operation complicates that promise.</p>
+<aside class="note"><p>The prototype is unaudited. The project explicitly excludes hostile inputs to the build system and warns that builds without proofs can corrupt memory even in safe code. The threat model also reports known soundness issues, meaning mistakes that can invalidate a guarantee.</p></aside>
+
+<h2>Practical prospects for software engineers and mathematicians</h2>
+<p>For an engineer, a good candidate is a fast decoder with a short, readable reference definition. Rattle’s zlib demo compares several implementations against one specification. Review what that specification requires on malformed input before relying on their agreement.</p>
+<p>For a mathematician, imagine a program checking a list of cases for a theorem. Showing that the executable checks every supplied entry correctly still leaves the mathematical question of whether the list covers every possible case. A Lean proof of coverage and an AnTT proof of execution would also need an explicit connection between their definitions of a case.</p>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>Which guarantee could survive a printer that omits a newline if the interpreter also omits it?</li>
+<li>A compiler misreads a source comparison before producing MIR. Which later proofs could still succeed?</li>
+<li>What extra evidence would you want before promising that an output file survives a reboot?</li>
+<li>How could a verified program fail to print anything on a machine with little memory?</li>
+</ol>
+
+<h2>Exercises</h2>
+<ol class="exercises"><li>Open the expression compiler example below. Evaluate <code>4 5 add neg</code> by hand. Follow <code>interpret</code> and <code>compile</code> to their contracts and write down the common text, including its final character. Then use the threat model to list one assumption each about the build, processor and operating system. You should be able to separate the shared output from the conditions needed to observe it.</li></ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://github.com/anthropics/rattle">Rattle</a>. Locate AnTT and the machine models in the repository.</li>
+<li><a href="https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/examples/exprc/README.md">exprc README</a>. Trace the interpreter and compiler contracts to the generated proof obligations.</li>
+<li><a href="https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/THREAT_MODEL.md">THREAT_MODEL.md</a>. Read the exceptions to the executable guarantee and the list of trusted components.</li>
+</ul>
+<p class="search-terms">Search terms: <span>Rattle AnTT MIR</span>, <span>exprc Prints</span>, <span>verified compiler bootstrap</span></p>
+</main>
+</body>
+</html>
