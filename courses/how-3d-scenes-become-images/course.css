@@ -40,19 +40,8 @@
   @media print { & .compare:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, 1fr); } }
   & .compare > div { font: .84em/1.4 var(--sans); }
 
-  /* Node graphs drawn like Blender's node editor, with its socket colors. */
+  /* Wide node graphs scroll sideways on small screens. */
   & .graph-scroll { overflow-x: auto; }
-  & .graph { display: block; width: 100%; min-width: 34rem; height: auto; font: 10.5px var(--sans); }
-  & .graph text { fill: var(--text); }
-  & .graph .nt { font-weight: 600; }
-  & .graph .nb { fill: var(--surface); stroke: color-mix(in oklab, var(--text), transparent 70%); }
-  & .graph .nh { fill: color-mix(in oklab, var(--surface), var(--text) 12%); }
-  & .graph .nf { fill: color-mix(in oklab, var(--surface), var(--text) 8%); }
-  & .graph .wires path { fill: none; stroke: var(--muted); stroke-width: 1.6; }
-  & .graph .s { stroke: color-mix(in oklab, var(--text), transparent 40%); stroke-width: 1; }
-  & .graph .flt { fill: #a1a1a1; }
-  & .graph .vec { fill: #6363c7; }
-  & .graph .col { fill: #c7c729; }
-  & .graph .sh { fill: #63c763; }
+  & .graph { display: block; width: 100%; min-width: 34rem; height: auto; }
   & .compare img { display: block; width: 100%; height: auto; margin-bottom: .35rem; border-radius: calc(var(--radius) / 2); }
 }
