@@ -228,6 +228,29 @@ window.COURSE = {
       "exercise": "Build the tumbler's materials with Principled BSDF and compare with the photo."
     },
     {
+      "id": "node-graphs",
+      "num": "S4",
+      "part": 0,
+      "row": 1,
+      "side": true,
+      "rejoins": "lighting",
+      "file": "s4-node-graphs.html",
+      "title": "Node graphs",
+      "goal": "Read a node graph in Blender’s shader, geometry and compositor editors as the program it stands for, and recognize the same idea in game engines.",
+      "after": ["materials"],
+      "sections": [
+        "A graph is a program",
+        "Reading the desk’s materials",
+        "Values that change from point to point",
+        "Geometry Nodes",
+        "The world, the compositor and node groups",
+        "Nodes in other programs"
+      ],
+      "widget": "The matte shader from Module 7 as a node graph on a sphere. Click a node to preview its output on the sphere, and a point on the sphere to see the value on every wire.",
+      "exercise": "Preview each stage of the paint and wood materials, rebuild the matte shader from nodes and match it with a Diffuse BSDF, and generate the coaster's slats with Geometry Nodes.",
+      "notes": "Modules 1 (Geometry Nodes workspace), 6 (procedural textures) and 7 (node editor as a shader program) point here. Modules 5, 11 and 13 also use nodes."
+    },
+    {
       "id": "lighting",
       "num": "9",
       "part": 0,

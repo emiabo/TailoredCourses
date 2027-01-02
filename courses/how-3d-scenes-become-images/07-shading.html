@@ -48,7 +48,7 @@ void main() {
     fragColor = vec4(albedo * lightColor * nDotL, 1.0);
 }</code></pre>
 
-<p>(A real one would also convert the result to sRGB, Module 6, unless the graphics API does that on output.) Blender’s node editor, in the Shading workspace, is a visual way of writing the same kind of program: each node is a function, and each wire passes a value from one to the next. EEVEE turns the node tree into GPU shader code. Cycles evaluates the tree at every ray hit, and can also run shaders you write as text in <strong>OSL</strong> (Open Shading Language), a language designed for film-style renderers.</p>
+<p>(A real one would also convert the result to sRGB, Module 6, unless the graphics API does that on output.) Blender’s node editor, in the Shading workspace, is a visual way of writing the same kind of program: each node is a function, and each wire passes a value from one to the next (Side module S4 builds this shader from nodes). EEVEE turns the node tree into GPU shader code. Cycles evaluates the tree at every ray hit, and can also run shaders you write as text in <strong>OSL</strong> (Open Shading Language), a language designed for film-style renderers.</p>
 
 <h2>The dot product</h2>
 

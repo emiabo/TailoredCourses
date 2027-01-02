@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en" data-course="how-3d-scenes-become-images">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Node graphs · How 3D Scenes Become Images</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="reader/reader.css">
+<link rel="stylesheet" href="course.css">
+<script src="reader/reader.js"></script>
+<script src="toc.js" defer></script>
+<script src="reader/course.js" defer></script>
+</head>
+<body data-module="node-graphs">
+<nav class="course-map" aria-label="Course"></nav>
+<main class="module">
+<h1><span class="num">S4</span> Node graphs</h1>
+
+<p>Several modules have already had you wire nodes together: the procedural paint and wood in Module 6, the Principled BSDF in Module 8. This module reads a node graph as what it is, a program drawn as boxes and wires. The same way of working runs through Blender’s geometry tools and compositor, and through the material editors of game engines, where artists build most materials this way instead of writing shader code.</p>
+
+<h2>A graph is a program</h2>
+
+<p>Each <strong>node</strong> is a function. Its inputs are on the left, its outputs on the right, and a <strong>link</strong> (or wire) carries an output’s value to an input. An input with nothing linked to it shows a field where you type a constant. The colored dot on each <strong>socket</strong> gives the kind of value it carries: gray for a single number, purple for a vector, yellow for a color and green for a shader. Blender converts between some of these on its own, so a number plugged into a color input becomes a gray, but a shader output can only go to a shader input.</p>
+
+<p>Here is the matte shader from Module 7, in GLSL, next to the nodes that do the same work:</p>
+
+<table style="overflow-wrap:normal">
+<tr><th>GLSL</th><th>Node</th></tr>
+<tr><td><code>normalize(normal)</code></td><td><em>Geometry</em>, output Normal (already unit length)</td></tr>
+<tr><td><code>lightDir</code></td><td><em>Combine XYZ</em> holding a unit vector toward the light</td></tr>
+<tr><td><code>dot(…, lightDir)</code></td><td><em>Vector Math</em> set to Dot Product</td></tr>
+<tr><td><code>max(…, 0.0)</code></td><td><em>Math</em> set to Maximum, with 0 in its second input</td></tr>
+<tr><td><code>albedo * …</code></td><td><em>Mix</em> set to Color and Multiply, with the albedo in A</td></tr>
+<tr><td><code>fragColor = …</code></td><td><em>Emission</em> into the <em>Material Output</em></td></tr>
+</table>
+
+<p>The graph leaves out the light’s color, which would be one more Multiply. It ends in Emission because Emission sends out exactly the color it is given. A BSDF node such as Principled would instead ask the renderer to light the surface on top of the calculation already done. The Geometry node’s Normal output already follows smooth shading (Module 4), so it varies smoothly across each face.</p>
+
+<figure class="widget" id="widget-graph" data-alt="A matte pink sphere seen from the front, lit by a graph of six nodes: Geometry and Combine XYZ feed a Dot Product, then Maximum with 0, then a Multiply by the albedo (0.56, 0.30, 0.28), then Emission into the Material Output. With the light 45° to the left and 45° up, l is (−0.50, −0.50, 0.71). At a point on the upper left of the sphere the Normal wire carries (−0.40, −0.85, 0.35), the Dot Product 0.87, the Maximum 0.87 and the color (0.49, 0.26, 0.24). At the center of the sphere the dot product is 0.50. At a point on the lower right it is −0.34, the Maximum outputs 0 and the color is black. Previewing the Geometry node colors the sphere by its normal: red toward the right, blue toward the top and black where both components are negative. Previewing the Dot Product shows a gray gradient that turns black where the light is behind the surface. Moving the light behind the sphere makes every point on the visible side black.">
+<style>
+#widget-graph .stage { display: grid; grid-template-columns: minmax(0, 13rem) minmax(0, 1fr); gap: 1rem; align-items: center; margin-bottom: .75rem; }
+@media (max-width: 34rem) { #widget-graph .stage { grid-template-columns: minmax(0, 1fr); } }
+#widget-graph canvas { display: block; width: 100%; max-width: 13rem; aspect-ratio: 1; margin: 0 auto; touch-action: none; cursor: crosshair; }
+#widget-graph .controls { display: grid; gap: .5rem; font: .9em var(--sans); }
+#widget-graph .controls label { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+#widget-graph .controls input { flex: 1; min-width: 8rem; }
+#widget-graph output, #widget-graph .status { font-variant-numeric: tabular-nums; }
+#widget-graph .status { color: var(--muted); margin: 0; }
+#widget-graph .rows { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .2rem .75rem; margin: .25rem 0 0; }
+#widget-graph .rows b { font-weight: 600; font-variant-numeric: tabular-nums; }
+#widget-graph .gn[data-node] { cursor: pointer; }
+#widget-graph .gn[data-node]:focus-visible { outline: none; }
+#widget-graph .gn[data-node]:focus-visible .nb { stroke: var(--text); stroke-width: 2; stroke-dasharray: 3 2; }
+#widget-graph .gn[aria-pressed="true"] .nb { stroke: var(--accent); stroke-width: 2.5; }
+#widget-graph .albedo { fill: rgb(196 149 143); }
+</style>
+<div class="stage">
+<canvas width="416" height="416" role="img" aria-label="The sphere as shaded by the graph, or by the node being previewed"></canvas>
+<div class="controls">
+<label>Light around <input type="range" name="az" min="-180" max="180" value="-45"> <output data-for="az"></output></label>
+<label>Light height <input type="range" name="el" min="-60" max="90" value="45"> <output data-for="el"></output></label>
+<div class="rows">
+<span>Normal</span><b data-v="geo"></b>
+<span>Light direction</span><b data-v="light"></b>
+<span>Dot Product</span><b data-v="dot"></b>
+<span>Maximum</span><b data-v="max"></b>
+<span>Multiply</span><b data-v="mul"></b>
+</div>
+<p class="status"></p>
+</div>
+</div>
+<div class="graph-scroll">
+<svg class="graph" viewBox="0 0 718 174" role="img" aria-label="The matte shader as a node graph: Geometry's Normal and a Combine XYZ holding the light direction feed a Dot Product, which goes through a Maximum with 0, is multiplied by the pink albedo color, and drives an Emission shader connected to the Material Output.">
+<g class="wires"><path d="M104 38.5C124 38.5 110 77.5 130 77.5"/><path d="M104 106.5C124 106.5 110 94.5 130 94.5"/><path d="M230 60.5C250 60.5 236 77.5 256 77.5"/><path d="M352 60.5C372 60.5 358 94.5 378 94.5"/><path d="M482 60.5C502 60.5 488 77.5 508 77.5"/><path d="M596 60.5C616 60.5 598 82.5 618 82.5"/></g>
+<g class="gn" tabindex="0" role="button" aria-pressed="false" data-node="geo"><rect x="4" y="8" width="100" height="42" rx="5" class="nb"/><path d="M4 28V13a5 5 0 0 1 5 -5H99a5 5 0 0 1 5 5V28z" class="nh"/><text x="12" y="22" class="nt">Geometry</text><text x="95" y="42.5" text-anchor="end">Normal</text><circle cx="104" cy="38.5" r="4" class="s vec"/></g>
+<g class="gn" tabindex="0" role="button" aria-pressed="false" data-node="light"><rect x="4" y="76" width="100" height="93" rx="5" class="nb"/><path d="M4 96V81a5 5 0 0 1 5 -5H99a5 5 0 0 1 5 5V96z" class="nh"/><text x="12" y="90" class="nt">Combine XYZ</text><text x="95" y="110.5" text-anchor="end">Vector</text><circle cx="104" cy="106.5" r="4" class="s vec"/><rect x="10" y="116.5" width="88" height="14" rx="3" class="nf"/><text x="14" y="127.5">X</text><text x="94" y="127.5" text-anchor="end">−0.50</text><rect x="10" y="133.5" width="88" height="14" rx="3" class="nf"/><text x="14" y="144.5">Y</text><text x="94" y="144.5" text-anchor="end">−0.50</text><rect x="10" y="150.5" width="88" height="14" rx="3" class="nf"/><text x="14" y="161.5">Z</text><text x="94" y="161.5" text-anchor="end">0.71</text></g>
+<g class="gn" tabindex="0" role="button" aria-pressed="false" data-node="dot"><rect x="130" y="30" width="100" height="76" rx="5" class="nb"/><path d="M130 50V35a5 5 0 0 1 5 -5H225a5 5 0 0 1 5 5V50z" class="nh"/><text x="138" y="44" class="nt">Dot Product</text><text x="221" y="64.5" text-anchor="end">Value</text><circle cx="230" cy="60.5" r="4" class="s flt"/><text x="139" y="81.5">Vector</text><circle cx="130" cy="77.5" r="4" class="s vec"/><text x="139" y="98.5">Vector</text><circle cx="130" cy="94.5" r="4" class="s vec"/></g>
+<g class="gn" tabindex="0" role="button" aria-pressed="false" data-node="max"><rect x="256" y="30" width="96" height="76" rx="5" class="nb"/><path d="M256 50V35a5 5 0 0 1 5 -5H347a5 5 0 0 1 5 5V50z" class="nh"/><text x="264" y="44" class="nt">Maximum</text><text x="343" y="64.5" text-anchor="end">Value</text><circle cx="352" cy="60.5" r="4" class="s flt"/><text x="265" y="81.5">Value</text><circle cx="256" cy="77.5" r="4" class="s flt"/><rect x="262" y="87.5" width="84" height="14" rx="3" class="nf"/><text x="266" y="98.5">Value</text><text x="342" y="98.5" text-anchor="end">0</text></g>
+<g class="gn" tabindex="0" role="button" aria-pressed="false" data-node="mul"><rect x="378" y="30" width="104" height="76" rx="5" class="nb"/><path d="M378 50V35a5 5 0 0 1 5 -5H477a5 5 0 0 1 5 5V50z" class="nh"/><text x="386" y="44" class="nt">Multiply</text><text x="473" y="64.5" text-anchor="end">Result</text><circle cx="482" cy="60.5" r="4" class="s col"/><rect x="384" y="70.5" width="92" height="14" rx="3" class="nf"/><text x="388" y="81.5">A</text><text x="472" y="81.5" text-anchor="end"></text><text x="387" y="98.5">B</text><circle cx="378" cy="94.5" r="4" class="s col"/></g>
+<g class="gn" tabindex="0" role="button" aria-pressed="false" data-node="em"><rect x="508" y="30" width="88" height="59" rx="5" class="nb"/><path d="M508 50V35a5 5 0 0 1 5 -5H591a5 5 0 0 1 5 5V50z" class="nh"/><text x="516" y="44" class="nt">Emission</text><text x="587" y="64.5" text-anchor="end">Emission</text><circle cx="596" cy="60.5" r="4" class="s sh"/><text x="517" y="81.5">Color</text><circle cx="508" cy="77.5" r="4" class="s col"/></g>
+<g class="gn"><rect x="618" y="52" width="96" height="42" rx="5" class="nb"/><path d="M618 72V57a5 5 0 0 1 5 -5H709a5 5 0 0 1 5 5V72z" class="nh"/><text x="626" y="66" class="nt">Material Output</text><text x="627" y="86.5">Surface</text><circle cx="618" cy="82.5" r="4" class="s sh"/></g>
+<rect x="402" y="72.5" width="70" height="10" rx="2" class="albedo"/></svg>
+</div>
+<figcaption>The sphere is seen from the front, with Z up as in Blender’s viewport. Click or drag on it to choose a point, and the list shows the value on each wire there. Click a node to preview its output on the whole sphere, as Ctrl+Shift+click does in Blender. Colors are shown with plain sRGB encoding (the Standard view transform, Module 13).</figcaption>
+<script>
+(() => {
+  const root = document.getElementById("widget-graph");
+  const canvas = root.querySelector("canvas"), ctx = canvas.getContext("2d");
+  const az = root.querySelector('[name="az"]'), el = root.querySelector('[name="el"]');
+  const nodes = [...root.querySelectorAll(".gn[data-node]")];
+  const lightText = [...root.querySelectorAll('[data-node="light"] text[text-anchor="end"]')].slice(-3);
+  const ALBEDO = [0.56, 0.30, 0.28];
+  const NAMES = { geo: "Geometry", light: "Combine XYZ", dot: "Dot Product", max: "Maximum", mul: "Multiply", em: "Emission, the whole graph" };
+  let preview = "em", pick = [-0.4, 0.35];
+
+  const num = v => (Math.abs(v) < 0.005 ? 0 : v).toFixed(2).replace("-", "−");
+  const vec = v => `(${v.map(num).join(", ")})`;
+  const srgb = c => { c = Math.min(Math.max(c, 0), 1); return c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055; };
+
+  function light() {
+    const a = az.value * Math.PI / 180, e = el.value * Math.PI / 180;
+    return [Math.cos(e) * Math.sin(a), -Math.cos(e) * Math.cos(a), Math.sin(e)];
+  }
+
+  // Front view with Z up: screen x is world X, screen up is world Z, the camera looks along +Y.
+  function evaluate(x, z, l) {
+    const n = [x, -Math.sqrt(Math.max(0, 1 - x * x - z * z)), z];
+    const dot = n[0] * l[0] + n[1] * l[1] + n[2] * l[2];
+    const max = Math.max(0, dot);
+    const mul = ALBEDO.map(a => a * max);
+    return { geo: n, light: l, dot, max, mul, em: mul };
+  }
+
+  function render() {
+    const l = light(), W = canvas.width, H = canvas.height, img = ctx.createImageData(W, H);
+    for (let j = 0; j < H; j++) {
+      for (let i = 0; i < W; i++) {
+        const x = ((i + 0.5) / W) * 2.2 - 1.1, z = 1.1 - ((j + 0.5) / H) * 2.2, r = Math.hypot(x, z);
+        const cover = Math.min(Math.max((1 - r) * W / 2.2 + 0.5, 0), 1);
+        if (!cover) continue;
+        const s = r > 1 ? 1 / r : 1;
+        let v = evaluate(x * s, z * s, l)[preview];
+        if (!Array.isArray(v)) v = [v, v, v];
+        const k = (j * W + i) * 4;
+        img.data[k] = 255 * srgb(v[0]);
+        img.data[k + 1] = 255 * srgb(v[1]);
+        img.data[k + 2] = 255 * srgb(v[2]);
+        img.data[k + 3] = 255 * cover;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    const px = (pick[0] + 1.1) / 2.2 * W, py = (1.1 - pick[1]) / 2.2 * H;
+    ctx.lineWidth = W / 90;
+    for (const [color, radius] of [["#000", W / 30], ["#fff", W / 30 - W / 90]]) {
+      ctx.strokeStyle = color;
+      ctx.beginPath(); ctx.arc(px, py, radius, 0, 2 * Math.PI); ctx.stroke();
+    }
+
+    const v = evaluate(pick[0], pick[1], l);
+    for (const key of ["geo", "light", "mul"]) root.querySelector(`[data-v="${key}"]`).textContent = vec(v[key]);
+    for (const key of ["dot", "max"]) root.querySelector(`[data-v="${key}"]`).textContent = num(v[key]);
+    l.forEach((c, i) => { lightText[i].textContent = num(c); });
+    root.querySelector('[data-for="az"]').textContent = num(+az.value).replace(".00", "") + "°";
+    root.querySelector('[data-for="el"]').textContent = num(+el.value).replace(".00", "") + "°";
+    root.querySelector(".status").textContent = `Previewing: ${NAMES[preview]}`;
+    nodes.forEach(n => n.setAttribute("aria-pressed", n.dataset.node === preview));
+  }
+
+  function choose(e) {
+    const box = canvas.getBoundingClientRect();
+    let x = (e.clientX - box.left) / box.width * 2.2 - 1.1, z = 1.1 - (e.clientY - box.top) / box.height * 2.2;
+    const r = Math.hypot(x, z);
+    if (r > 0.98) { x *= 0.98 / r; z *= 0.98 / r; }
+    pick = [x, z];
+    render();
+  }
+  let dragging = false;
+  canvas.addEventListener("pointerdown", e => { dragging = true; canvas.setPointerCapture(e.pointerId); choose(e); });
+  canvas.addEventListener("pointermove", e => { if (dragging) choose(e); });
+  canvas.addEventListener("pointerup", () => { dragging = false; });
+  canvas.addEventListener("pointercancel", () => { dragging = false; });
+  for (const n of nodes) {
+    const select = () => { preview = n.dataset.node; render(); };
+    n.addEventListener("click", select);
+    n.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(); } });
+  }
+  az.addEventListener("input", render);
+  el.addEventListener("input", render);
+  render();
+})();
+</script>
+</figure>
+
+<p>Pick a few points on the sphere and the values on the wires change while the graph stays the same. That is the practical difference from reading code: the graph is evaluated once for every point the renderer shades, and each wire holds a different value each time. Preview the Dot Product and you see the same negative numbers Module 7 warned about. They show as black, because a screen can’t show less than nothing, but they are still on the wire until the Maximum removes them.</p>
+
+<p>Blender evaluates a graph backward from its output. A node with no path to the Material Output is ignored, however many wires it has, which is handy for keeping experiments around. So read a graph right to left to see what a node affects, and left to right to see what it depends on. Pressing <kbd>M</kbd> mutes a node: its input passes straight through to the output, like commenting out a line.</p>
+
+<p>Neither engine draws the graph as it stands. EEVEE turns it into GLSL and compiles that for the graphics card, which is the “Compiling shaders” pause after you change a material. Cycles translates the graph into a compact list of instructions for its own shader interpreter, or runs it through OSL (Module 7).</p>
+
+<p>To look at any stage while you build, hover over a node and press <kbd>Ctrl</kbd>+<kbd>Shift</kbd> and click. In the shader editor this connects the node straight to the Material Output, so the model shows that value, as in the widget. Reconnect the real shader when you are done, or undo.</p>
+
+<h2>Reading the desk’s materials</h2>
+
+<p>The tumbler’s paint, as the course’s <a href="scene/desk.py">scene/desk.py</a> builds it, is two chains into one Principled BSDF:</p>
+
+<ul>
+<li><strong>Color.</strong> <em>Texture Coordinate</em> &gt; Object gives each point’s position in the tumbler’s own space. <em>Separate XYZ</em> keeps only Z, the height. <em>Map Range</em> turns 0 to 0.195 m into 0 to 1, and a <em>Color Ramp</em> with four stops looks that number up as a color for Base Color: the gradient from deep pink to pale you saw in Module 6.</li>
+<li><strong>Surface texture.</strong> A very fine <em>Noise Texture</em> (Scale 1400) feeds a <em>Bump</em> node (Strength 0.12, Distance 0.2 mm), and Bump’s output goes to Normal. This is the faint orange-peel unevenness of paint.</li>
+</ul>
+
+<p>Both chains have the same shape, and nearly every procedural material is made of chains like them: <strong>coordinates</strong> (where is this point?), then a <strong>pattern</strong> or measurement (noise, a gradient, a height), then a <strong>remap</strong> into a useful range or palette, then a <strong>shader input</strong>. When a graph looks tangled, find the chains that end at each input of the shader node and read them one at a time.</p>
+
+<p>The wood of the coaster follows the same plan with two extra steps:</p>
+
+<figure>
+<div class="graph-scroll">
+<svg class="graph" viewBox="0 0 712 186" role="img" aria-label="The Pine material's node graph. Texture Coordinate's Object output and Object Info's Random value are added, scaled by a Mapping node by 1.2, 14 and 14, and fed into a Noise Texture. The noise's Factor goes to a Color Ramp, whose color feeds the Principled BSDF's Base Color, and also to a Bump node, whose normal feeds the Principled BSDF's Normal.">
+<g class="wires"><path d="M108 38.5C128 38.5 106 77.5 126 77.5"/><path d="M108 116.5C128 116.5 106 94.5 126 94.5"/><path d="M218 60.5C238 60.5 216 77.5 236 77.5"/><path d="M336 60.5C356 60.5 334 69.5 354 69.5"/><path d="M460 52.5C480 52.5 460 55.5 480 55.5"/><path d="M460 52.5C480 52.5 460 168.5 480 168.5"/><path d="M576 38.5C596 38.5 576 73.5 596 73.5"/><path d="M576 134.5C596 134.5 576 107.5 596 107.5"/></g>
+<g class="gn"><rect x="4" y="8" width="104" height="42" rx="5" class="nb"/><path d="M4 28V13a5 5 0 0 1 5 -5H103a5 5 0 0 1 5 5V28z" class="nh"/><text x="12" y="22" class="nt">Texture Coordinate</text><text x="99" y="42.5" text-anchor="end">Object</text><circle cx="108" cy="38.5" r="4" class="s vec"/></g>
+<g class="gn"><rect x="4" y="86" width="104" height="42" rx="5" class="nb"/><path d="M4 106V91a5 5 0 0 1 5 -5H103a5 5 0 0 1 5 5V106z" class="nh"/><text x="12" y="100" class="nt">Object Info</text><text x="99" y="120.5" text-anchor="end">Random</text><circle cx="108" cy="116.5" r="4" class="s flt"/></g>
+<g class="gn"><rect x="126" y="30" width="92" height="76" rx="5" class="nb"/><path d="M126 50V35a5 5 0 0 1 5 -5H213a5 5 0 0 1 5 5V50z" class="nh"/><text x="134" y="44" class="nt">Add</text><text x="209" y="64.5" text-anchor="end">Vector</text><circle cx="218" cy="60.5" r="4" class="s vec"/><text x="135" y="81.5">Vector</text><circle cx="126" cy="77.5" r="4" class="s vec"/><text x="135" y="98.5">Vector</text><circle cx="126" cy="94.5" r="4" class="s vec"/></g>
+<g class="gn"><rect x="236" y="30" width="100" height="76" rx="5" class="nb"/><path d="M236 50V35a5 5 0 0 1 5 -5H331a5 5 0 0 1 5 5V50z" class="nh"/><text x="244" y="44" class="nt">Mapping</text><text x="327" y="64.5" text-anchor="end">Vector</text><circle cx="336" cy="60.5" r="4" class="s vec"/><text x="245" y="81.5">Vector</text><circle cx="236" cy="77.5" r="4" class="s vec"/><rect x="242" y="87.5" width="88" height="14" rx="3" class="nf"/><text x="246" y="98.5">Scale</text><text x="326" y="98.5" text-anchor="end">1.2, 14, 14</text></g>
+<g class="gn"><rect x="354" y="22" width="106" height="110" rx="5" class="nb"/><path d="M354 42V27a5 5 0 0 1 5 -5H455a5 5 0 0 1 5 5V42z" class="nh"/><text x="362" y="36" class="nt">Noise Texture</text><text x="451" y="56.5" text-anchor="end">Factor</text><circle cx="460" cy="52.5" r="4" class="s flt"/><text x="363" y="73.5">Vector</text><circle cx="354" cy="69.5" r="4" class="s vec"/><rect x="360" y="79.5" width="94" height="14" rx="3" class="nf"/><text x="364" y="90.5">Scale</text><text x="450" y="90.5" text-anchor="end">14</text><rect x="360" y="96.5" width="94" height="14" rx="3" class="nf"/><text x="364" y="107.5">Detail</text><text x="450" y="107.5" text-anchor="end">8</text><rect x="360" y="113.5" width="94" height="14" rx="3" class="nf"/><text x="364" y="124.5">Distortion</text><text x="450" y="124.5" text-anchor="end">0.6</text></g>
+<g class="gn"><rect x="480" y="8" width="96" height="59" rx="5" class="nb"/><path d="M480 28V13a5 5 0 0 1 5 -5H571a5 5 0 0 1 5 5V28z" class="nh"/><text x="488" y="22" class="nt">Color Ramp</text><text x="567" y="42.5" text-anchor="end">Color</text><circle cx="576" cy="38.5" r="4" class="s col"/><text x="489" y="59.5">Factor</text><circle cx="480" cy="55.5" r="4" class="s flt"/></g>
+<g class="gn"><rect x="480" y="104" width="96" height="76" rx="5" class="nb"/><path d="M480 124V109a5 5 0 0 1 5 -5H571a5 5 0 0 1 5 5V124z" class="nh"/><text x="488" y="118" class="nt">Bump</text><text x="567" y="138.5" text-anchor="end">Normal</text><circle cx="576" cy="134.5" r="4" class="s vec"/><rect x="486" y="144.5" width="84" height="14" rx="3" class="nf"/><text x="490" y="155.5">Strength</text><text x="566" y="155.5" text-anchor="end">0.15</text><text x="489" y="172.5">Height</text><circle cx="480" cy="168.5" r="4" class="s flt"/></g>
+<g class="gn"><rect x="596" y="26" width="110" height="93" rx="5" class="nb"/><path d="M596 46V31a5 5 0 0 1 5 -5H701a5 5 0 0 1 5 5V46z" class="nh"/><text x="604" y="40" class="nt">Principled BSDF</text><text x="697" y="60.5" text-anchor="end">BSDF</text><circle cx="706" cy="56.5" r="4" class="s sh"/><text x="605" y="77.5">Base Color</text><circle cx="596" cy="73.5" r="4" class="s col"/><rect x="602" y="83.5" width="98" height="14" rx="3" class="nf"/><text x="606" y="94.5">Roughness</text><text x="696" y="94.5" text-anchor="end">0.55</text><text x="605" y="111.5">Normal</text><circle cx="596" cy="107.5" r="4" class="s vec"/></g>
+</svg>
+</div>
+<figcaption>The Pine material. One Noise Texture feeds both the color and the bump, so the grain you see and the grain you would feel line up.</figcaption>
+</figure>
+
+<ul>
+<li>The <em>Mapping</em> node scales the coordinates by 1.2 along X and 14 across it, so the noise changes about twelve times faster across the slat than along it. Stretched noise reads as grain running the length of the slat.</li>
+<li>Each slat is its own object of the same size, so without help they would all have the same object coordinates and show identical grain, as if cut from one board. <em>Object Info</em> &gt; Random gives every object its own number between 0 and 1. Added to the coordinates, it moves each slat to a different part of the noise.</li>
+</ul>
+
+<p>An output can feed as many inputs as you like, as the Noise Texture’s Factor does here. An input takes only one link.</p>
+
+<h2>Values that change from point to point</h2>
+
+<p>There are two kinds of value in the graphs so far. A constant typed into a socket, such as the Noise Texture’s Scale, is the same at every point. A value arriving on a wire from something like Texture Coordinate or Geometry is different at every point. In the GLSL of Module 7 these were a <code>uniform</code> and an <code>in</code> variable. A node graph doesn’t mark the difference, because in a material everything is evaluated per shading point anyway.</p>
+
+<p><strong>Geometry Nodes</strong>, the node system for making and changing meshes, has to make the difference explicit, and calls a value that varies from element to element a <strong>field</strong>. Take the <em>Position</em> node. On its own it has no value at all. Connect it, through some math, to the Offset input of a <em>Set Position</em> node, and Set Position asks the field for a value once for every vertex of the mesh passing through it. The Blender manual puts it this way: “All field nodes work in the context of the data flow node they are connected to.” The same little chain of nodes can be evaluated on vertices by one node and on faces by another, and gives different answers each time.</p>
+
+<p>The socket shapes say which inputs accept fields. A <strong>diamond</strong> is a field. A <strong>circle</strong> is a socket that can take either a single value or a field. (Tutorials from before Blender 5.0 also show a diamond with a dot inside, a shape that has since been retired.)</p>
+
+<p>Values stored on the geometry itself, such as a UV map (Module 5) or a vertex color, are called <strong>attributes</strong>. A field can read an attribute, and a node can write a field’s results into a new one, which is how a value computed in Geometry Nodes reaches a material later.</p>
+
+<h2>Geometry Nodes</h2>
+
+<p>A Geometry Nodes graph runs as a <strong>modifier</strong>, like the Screw and Bevel modifiers of Module 4. The <em>Group Input</em> node brings in the object’s mesh, the <em>Group Output</em> node returns whatever geometry should replace it, and the teal sockets between them pass whole meshes instead of single values. The mesh you modeled stays as it is underneath. Change a number and everything after it in the graph is computed again.</p>
+
+<p>Any extra socket you add to Group Input appears as a setting in the modifier’s panel. That turns a graph into a small tool with its own controls. The coaster shows why this is useful. In <code>desk.py</code> its five slats come from a loop in Python. As nodes, a <em>Mesh Line</em> places a point at the center of each slat, a <em>Cube</em> node makes one slat, and <em>Instance on Points</em> puts a copy of the slat on every point. With Count as an input of the group, and Math nodes working out each slat’s width from the coaster’s depth divided by Count, you can drag Count from 5 to 7 and get seven narrower slats that still fill 88 mm. The last exercise builds it.</p>
+
+<p>Those copies are <strong>instances</strong>: one mesh, plus a transform (Module 2) for each place it appears. A thousand pebbles scattered with <em>Distribute Points on Faces</em> and Instance on Points cost little more memory than one, and the renderer treats them as repeats. <em>Realize Instances</em> turns them into one ordinary mesh with every vertex stored separately, which you need before editing the copies individually and which gives up the saving. Games draw grass, rocks and crowds the same way, sending one mesh to the graphics card with a list of transforms.</p>
+
+<p>The renderer never sees the graph. What reaches EEVEE or Cycles is a mesh and some instances, as if you had modeled them by hand, just as a simulation (Side module S3) delivers positions and nothing else. Geometry Nodes can in fact run simulations, with a Simulation zone that carries its state from one frame to the next. An exporter writes that result only when told to apply modifiers, an option the glTF exporter leaves off by default.</p>
+
+<p>In the Geometry Nodes editor, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+click sends a node’s output to a <em>Viewer</em> node, which shows that geometry in the viewport and its values in the spreadsheet.</p>
+
+<h2>The world, the compositor and node groups</h2>
+
+<p>Three more places in Blender use the same editor.</p>
+
+<ul>
+<li><strong>The world</strong> has its own shader graph, in World properties or the shader editor’s World mode. The desk’s dim blue fill (Module 9) is a single <em>Background</em> node with a color and a strength. Replace the color with an <em>Environment Texture</em> holding an HDRI and the surroundings that light the scene become a photograph.</li>
+<li><strong>The compositor</strong> (Module 13) works on the finished render. Its wires carry whole images, and each node, such as Glare, runs on every pixel of the image it receives. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+click shows a node’s result through a Viewer node here too.</li>
+<li><strong>Baking</strong> (Module 11) uses a node as a target: the active Image Texture node in a material is where Blender writes the result.</li>
+</ul>
+
+<p>A large graph is kept readable the way long code is. Select some nodes and press <kbd>Ctrl</kbd>+<kbd>G</kbd> to make a <strong>node group</strong>: they collapse into one new node whose inputs and outputs you choose, and <kbd>Tab</kbd> opens it to edit. A group is a function, reusable in any material or file, and the same group edited once changes everywhere it is used. <strong>Frames</strong> (<kbd>Ctrl</kbd>+<kbd>J</kbd>) draw a labeled box around related nodes, and reroute points tidy long wires.</p>
+
+<p>Some things remain easier as text. A long formula takes a dozen Math nodes. Repeating something a variable number of times needs a special Repeat zone. A <code>.blend</code> file can’t be compared line by line in version control the way a shader source file can. For these cases the systems let you drop code into the graph: Cycles has a Script node that runs OSL, and Unreal Engine’s material editor has a Custom node that runs HLSL.</p>
+
+<h2>Nodes in other programs</h2>
+
+<p>Blender is not unusual. In most 3D and video software, artists build look and procedural logic as node graphs, and programmers write code when the graph runs out.</p>
+
+<table>
+<tr><th>Program</th><th>Node editor</th><th>What it builds</th></tr>
+<tr><td>Unreal Engine</td><td>Material Editor</td><td>Materials, translated to HLSL</td></tr>
+<tr><td>Unreal Engine</td><td>Blueprints</td><td>Game logic, not graphics</td></tr>
+<tr><td>Unity</td><td>Shader Graph</td><td>Materials</td></tr>
+<tr><td>Godot</td><td>Visual shaders</td><td>Materials, translated to Godot’s shading language</td></tr>
+<tr><td>Houdini</td><td>Node networks for everything</td><td>Procedural geometry, simulation and effects; the closest relative of Geometry Nodes</td></tr>
+<tr><td>Substance 3D Designer</td><td>Texture graphs</td><td>Procedural materials, output as the image maps of Module 6</td></tr>
+<tr><td>Nuke, DaVinci Resolve (Fusion)</td><td>Compositing trees</td><td>Finished images from renders and footage</td></tr>
+</table>
+
+<p>In Unreal’s Material Editor you can open <em>Window &gt; Shader Code &gt; HLSL Code</em> and read the code the graph becomes. It runs to thousands of lines, because the engine wraps your part in everything its passes need (Module 16).</p>
+
+<p>The ideas carry over between programs: coordinates, pattern, remap and shader input; a graph evaluated per point; groups as functions. Node names differ. Unreal and Unity call Blender’s Mix “Lerp”, short for linear interpolation, and their texture coordinates node is TexCoord or UV.</p>
+
+<p>The files don’t carry over. A Blender material graph means nothing to a game engine, and the glTF exporter recognizes only a Principled BSDF with image textures connected to it in <a href="https://docs.blender.org/manual/en/5.3/addons/scene_gltf2.html">a few standard arrangements</a>. Everything procedural has to be baked into images first (Modules 6 and 11). MaterialX, an open format for describing node-based materials, exists to close some of that gap, and is worth knowing by name if you move assets between programs.</p>
+
+<h2>Check your understanding</h2>
+<ol class="questions">
+<li>In the widget’s graph you delete the Maximum node and wire the Dot Product straight into Multiply. With one light the sphere looks the same. Why, and what change to the scene would make the difference visible?</li>
+<li>The paint’s Map Range maps 0 to 0.195 m onto the color ramp. You make the tumbler 10 cm taller in Edit Mode. What happens to the gradient, and which value would you change?</li>
+<li>You delete the Object Info node from the Pine material and reconnect Texture Coordinate straight to Mapping. What changes on the coaster, and why?</li>
+<li>A Geometry Nodes graph scatters 20,000 pebbles as instances and the file stays small. A colleague adds Realize Instances at the end. What changes, and when would that be worth it?</li>
+<li>A model exported from Blender arrives in a game engine as plain gray, though it looked textured in Blender. What is the likely cause, and what would you do?</li>
+</ol>
+
+<h2>Exercises</h2>
+<ol class="exercises">
+<li><p><strong>Preview every stage.</strong> Save the scene with <code>blender -b --factory-startup -P desk.py -- save desk.blend</code> from the <code>scene</code> folder and open it in the Shading workspace. Select the tumbler and pick the Painted steel material. Before each preview, predict what you will see, then <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+click in turn on Map Range, Color Ramp and the Noise Texture. Map Range should run from black at the base to white near the steel ring. Do the same on the Pine material for Mapping and the Noise Texture, and look at how the slats differ. Undo to restore each material.</p></li>
+<li><p><strong>Rebuild the matte shader and check it against Blender’s.</strong> Add two UV spheres side by side and shade them smooth. Give the first the graph from the widget, with the Combine XYZ set to (−0.5, −0.5, 0.707) and the albedo (0.56, 0.30, 0.28). Give the second a Diffuse BSDF of the same color. Add a Sun lamp with rotation X 45°, Y 0°, Z −45°, Angle 0° and Strength 3.1416, set the world’s strength to 0 and render with Cycles. Sample a pixel at the same place on each sphere in the render window: the values should match. Explain, using Module 7, why the Sun needs a strength of π for them to agree.</p></li>
+<li><p><strong>Make the coaster slats with Geometry Nodes.</strong> Add any mesh, give it a Geometry Nodes modifier and press New. Add three inputs to Group Input: Count (integer, 5), Depth (0.088) and Gap (0.0014). With Math and Combine XYZ nodes, compute the slat pitch as Depth ÷ Count, then feed a Mesh Line (Offset mode) with Count, a Start Location of (0, (pitch − Depth) ÷ 2, 0.018) and an Offset of (0, pitch, 0). Instance a Cube of size (0.104, pitch − Gap, 0.004) on its points, add a Set Material node with the Pine material, and connect the result to Group Output. With Count at 5, the object’s Dimensions in the sidebar should read 104 × 86.6 × 4 mm, the same slats <code>desk.py</code> makes. Set Count to 7 and check that the slats narrow and still span the same depth.</p></li>
+</ol>
+
+<h2>Further reading</h2>
+<ul class="reading">
+<li><a href="https://www.blenderguru.com/tutorials/blender-donut-v5-tutorial">Blender Donut Tutorial</a> (Blender Guru, for Blender 5.0). The best-known free beginner walkthrough of Blender. Earlier editions built the donut’s materials in the shader editor and scattered its sprinkles with Geometry Nodes, step by step on screen.</li>
+<li><a href="https://studio.blender.org/training/geometry-nodes-from-scratch/">Geometry Nodes from Scratch</a> (Blender Studio, Simon Thommes). Fields, instances and attributes explained by an artist at the studio that develops Blender. Recorded for Blender 3, so socket shapes differ from 5.x, with later videos on newer features.</li>
+<li><a href="https://docs.blender.org/manual/en/latest/modeling/geometry_nodes/fields.html">Fields</a> (Blender manual). The official account of how field nodes are evaluated, with diagrams.</li>
+<li><a href="https://www.youtube.com/channel/UCoG9TB1eL6dm9eNbLFueHBQ">Ben Cloward’s shader tutorials</a> (YouTube). Long-running series on building shaders as node graphs in Unreal’s Material Editor and Unity’s Shader Graph, by a technical artist who worked on Shader Graph.</li>
+<li><a href="https://dev.epicgames.com/documentation/en-us/unreal-engine/essential-unreal-engine-material-concepts">Essential Material Concepts</a> (Epic Games). How Unreal’s material graphs are organized, for comparison with Blender’s.</li>
+</ul>
+<p class="search-terms">Search terms: <span>Blender shader nodes procedural material</span>, <span>geometry nodes fields</span>, <span>instance on points</span>, <span>Blender node groups</span>, <span>Unreal material editor</span>, <span>Unity Shader Graph</span>, <span>MaterialX</span></p>
+
+</main>
+</body>
+</html>
