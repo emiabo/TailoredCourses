@@ -229,7 +229,7 @@ window.COURSE = {
     },
     {
       "id": "node-graphs",
-      "num": "8🔗",
+      "num": "S1",
       "part": 0,
       "row": 1,
       "side": true,
@@ -290,7 +290,7 @@ window.COURSE = {
     },
     {
       "id": "clear-cup",
-      "num": "10🥤",
+      "num": "S2",
       "part": 0,
       "row": 1,
       "side": true,
@@ -309,7 +309,7 @@ window.COURSE = {
     },
     {
       "id": "lenses",
-      "num": "10📷",
+      "num": "S3",
       "part": 0,
       "row": 2,
       "side": true,
@@ -367,7 +367,7 @@ window.COURSE = {
     },
     {
       "id": "physics",
-      "num": "12🏀",
+      "num": "S4",
       "part": 0,
       "row": 1,
       "side": true,

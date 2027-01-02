@@ -48,7 +48,7 @@ Turn the tree into a linear sequence (every module after its prerequisites), gro
 
 Once the outline is approved, write every module in order, in one pass. Don't stop to ask whether to continue or for review of individual modules. As each module is written, post a one-line progress note with its final title, since titles may shift slightly during research and drafting. If something truly blocks the writing, finish every module it doesn't affect first, then ask.
 
-This skill produces courses only long enough to satisfy the core outcome and module outline approved in phases 1-3, but this can still turn out long: some end up book-length at 40,000+ words! You can't afford to draft all that copy yourself sequentially, so if at all possible, delegate to parallel writer subagents on a cheaper model. Report what model, provider/harness, and effort level are being used for writers, and for new courses record on the index page the planner (yourself) and writer models used for modules, and keep updated when module content changes in follow-up requests. Model quality has an observable impact on the content readability, and users can come with strong opinions about which one will write the clearest copy for them. If the learner provides a specific writer model, use it, otherwise pick yourself.
+This skill produces courses only long enough to satisfy the core outcome and module outline approved in phases 1-3, but this can still turn out long: some end up book-length at 40,000+ words! You can't afford to draft all that copy yourself sequentially, so if at all possible, delegate to parallel writer subagents on a cheaper model. Report what model, provider/harness, and effort level are being used for writers, and credit them on the pages they write (see Credits below). Model quality has an observable impact on the content readability, and users can come with strong opinions about which one will write the clearest copy for them. If the learner provides a specific writer model, use it, otherwise pick yourself.
 
 Give every writer the same brief: the approved outline, the learner's background, the writing rules in this file, and the figures, notation and sources to use. Ask each one to list the claims it couldn't verify. Then read every page in full yourself, verify its calculations and code, check questionable claims against their sources, and fix what you find before publishing. A writer's own report that a page is finished doesn't replace this, you are responsible for their mistakes and to maintain a consistent voice throughout the course.
 
@@ -66,13 +66,21 @@ Close each module (except very short bridging ones) with:
 2. **Exercises** where the topic allows hands-on practice: optional tasks to do in the learner's own environment or with real tools, in the spirit of *MIT's The Missing Semester of Your CS Education* (https://missing.csail.mit.edu/). Say what to do and what they should see, not every keystroke. If the topic doesn't lead itself to this format, skip it rather than inventing simulations in an artificial environment.
 3. **Further reading**: 2–5 resources (books, courses, docs, papers, videos) with one line each on what it's good for, followed by a few search terms. Verify every link and title with web search when it's available. Never invent a resource; if you can't confirm one, give search terms instead.
 
+**Credits.** The last element of a page's `<main>` is one small line naming the models behind its content:
+
+```html
+<p class="credits">Written or edited by: Claude Opus 5.5, GPT-6.3 Astra</p>
+```
+
+Add a model, unless it is already listed, when it makes content choices the learner engages with, such as prose, titles or widgets. Rearranging, renumbering, code fixes and other minor edits don't need a credit. Use the exact model name, or the harness name (Claude Code, Codex, Antigravity, OpenCode) if you don't know it. Don't add dates or notes.
+
 Build the files as described in `references/output.md` and give the course its own look with `references/design.md`. Run `scripts/course.py check` and fix what it reports. Then give the path to the course's `index.html` and summarize the outline in a few lines.
 
 Each course stands alone. A home page listing several courses, or links between them, are the learner's to ask for and design; if the workspace already has them, follow what is there.
 
 ## Revising a course
 
-The learner will come back citing a page and what needs changing. Read `toc.js` and the cited page, re-enter whichever phase the change touches, rewrite only the affected modules, and log which model touched it on the index. Update `toc.js` when the outline changes, then run `sync` and `check`. Keep module IDs stable so saved progress survives.
+The learner will come back citing a page and what needs changing. Read `toc.js` and the cited page, re-enter whichever phase the change touches, rewrite only the affected modules, and update the credits line of pages whose content you change. Update `toc.js` when the outline changes, then run `sync` and `check`. Keep module IDs stable so saved progress survives.
 
 ## Other formats
 

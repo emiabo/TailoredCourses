@@ -115,7 +115,7 @@ window.COURSE = {
     },
     {
       "id": "game-loops",
-      "num": "6🔁",
+      "num": "S1",
       "part": 1,
       "row": 1,
       "side": true,
@@ -147,7 +147,7 @@ window.COURSE = {
     },
     {
       "id": "inheritance-vs-ecs",
-      "num": "8🧬",
+      "num": "S2",
       "part": 1,
       "row": 1,
       "side": true,
@@ -189,7 +189,7 @@ window.COURSE = {
     },
     {
       "id": "voxel-meshing",
-      "num": "11🧊",
+      "num": "S3",
       "part": 1,
       "row": 1,
       "side": true,
@@ -201,7 +201,7 @@ window.COURSE = {
     },
     {
       "id": "java-performance",
-      "num": "11☕",
+      "num": "S4",
       "part": 1,
       "row": 2,
       "side": true,
@@ -213,7 +213,7 @@ window.COURSE = {
     },
     {
       "id": "shader-pack-anatomy",
-      "num": "11🔬",
+      "num": "S5",
       "part": 1,
       "row": 3,
       "side": true,
@@ -233,7 +233,7 @@ window.COURSE = {
     },
     {
       "id": "shader-packs-compared",
-      "num": "11⚖️",
+      "num": "S6",
       "part": 1,
       "row": 3,
       "side": true,
@@ -252,7 +252,7 @@ window.COURSE = {
     },
     {
       "id": "write-a-shader-pack",
-      "num": "11✏️",
+      "num": "S7",
       "part": 1,
       "row": 3,
       "side": true,
@@ -303,7 +303,7 @@ window.COURSE = {
     },
     {
       "id": "forge-history",
-      "num": "13🔨",
+      "num": "S8",
       "part": 2,
       "row": 2,
       "side": true,

@@ -218,7 +218,7 @@ window.COURSE = {
     },
     {
       "id": "noise-error-correction",
-      "num": "8🛡️",
+      "num": "S1",
       "part": 1,
       "row": 1,
       "side": true,

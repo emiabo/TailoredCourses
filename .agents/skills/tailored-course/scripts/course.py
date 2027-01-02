@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Keep a course folder in step with its toc.js. Needs Python 3.9 or later and nothing else.
 
-    python3 course.py sync path/to/course     create missing files, refresh page headers and reader/
+    python3 course.py sync path/to/course     create missing files, refresh page headers, module numbers and reader/
     python3 course.py check path/to/course    report broken links, unfinished pages and outline mismatches
     python3 course.py reader path/to/folder   copy only reader/, for a home page that uses it
 
-sync never touches a page's <main>, course.css, icons or the manifest once they exist.
+sync never touches course.css, icons, the manifest or a page's <main> once they exist, except for the module number
+in the page's heading.
 """
 import argparse
 import html
@@ -81,6 +82,7 @@ GENERATED = re.compile(
     r'<(meta charset|meta name="viewport"|title>|link rel="(icon|apple-touch-icon|manifest)"'
     r'|link rel="stylesheet" href="([^"]*reader/reader|course)\.css"'
     r'|script src="([^"]*reader/(reader|course)|toc|course-map)\.js")')
+NUMBER = re.compile(r'(<h1><span class="num">)[^<]*(?=</span>)')
 HEADER = re.compile(r'\A.*?<body[^>]*>\s*(?:<nav class="course-map"[^>]*></nav>\s*)?', re.S)
 
 
@@ -111,13 +113,16 @@ def header(toc, slug, module=None, extra=()):
 
 
 def with_header(page, toc, slug, module=None):
-    """The page with a current header, or None if it has no <body> to attach one to."""
+    """The page with a current header and module number, or None if it has no <body> to attach one to."""
     old = HEADER.match(page)
     if not old:
         return None
     head = re.search(r"<head>\n?(.*?)</head>", old[0], re.S)
     extra = [line for line in (head[1].splitlines() if head else []) if line.strip() and not GENERATED.match(line.strip())]
-    return header(toc, slug, module, extra) + page[old.end():]
+    rest = page[old.end():]
+    if module:
+        rest = NUMBER.sub(lambda m: m[1] + html.escape(module["num"], quote=False), rest, count=1)
+    return header(toc, slug, module, extra) + rest
 
 
 def new_module(module):
@@ -208,7 +213,7 @@ def sync(folder):
                 sys.exit(f"{path} has no <body>, so its header can't be refreshed.")
             if new != old:
                 write(path, new)
-                print("refreshed the header of", path)
+                print("refreshed", path)
         else:
             write(path, header(toc, slug, module) + (new_module(module) if module else new_contents(toc)))
             print("created", path)

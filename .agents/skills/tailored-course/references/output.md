@@ -9,7 +9,7 @@ home-espresso/
   toc.js              the approved outline, and the data behind the navigation
   index.html          title, outcome, assumptions, outline
   01-<name>.html      one page per module, numbered in main-line order
-  s1-<name>.html      side modules
+  side-<name>.html    side modules
   course.css          the course's colors, fonts, node icon and any rules of its own
   icons/              icon.svg (tab), app.svg and the PNGs made from it
   manifest.webmanifest
@@ -26,14 +26,14 @@ Run these from this skill's folder. Apart from PDF export, they need Python 3.9 
 
 | Command | What it does |
 |---|---|
-| `python3 scripts/course.py sync <course>` | Creates whatever `toc.js` calls for and the folder lacks, then refreshes every page's header and `reader/`. |
+| `python3 scripts/course.py sync <course>` | Creates whatever `toc.js` calls for and the folder lacks, then refreshes every page's header, module number and `reader/`. |
 | `python3 scripts/course.py check <course>` | Reports broken links, unfinished or unlisted pages, unclosed tags, remote assets, and pages that disagree with `toc.js`. |
 | `python3 scripts/export.py <course> epub` | Writes one file for another reader: `epub` or `md`. |
 | `uv run scripts/export.py <course> pdf` | Typesets the course as a PDF book. Needs [uv](https://docs.astral.sh/uv/) and Chrome, Edge or another Chromium browser. |
 
 To start a course, save `toc.js` in an empty folder and run `sync`. Each new page arrives with its header, title, planned section headings and closing sections, so write the lesson between them. Run `sync` again after any change to `toc.js`. It leaves existing lessons, `course.css`, icons and the manifest alone, and it never deletes or renames a page.
 
-Don't write or edit what `sync` maintains: everything above `<main>`, and the files in `reader/`. Changes to those files are overwritten; put a course's own styles in `course.css`. Lines a page adds to its `<head>` are kept.
+Don't write or edit what `sync` maintains: everything above `<main>`, the module number in the page heading, and the files in `reader/`. Changes to those files are overwritten; put a course's own styles in `course.css`. Lines a page adds to its `<head>` are kept.
 
 Delete a closing section that a module doesn't need. `check` reports headings and lists left empty.
 
@@ -70,7 +70,7 @@ window.COURSE = {
       "exercise": "Time two shots at different grind settings while holding dose and yield steady."
     },
     {
-      "id": "lever-history", "num": "S1", "part": 0, "row": 1, "side": true, "file": "s1-lever-history.html",
+      "id": "lever-history", "num": "S1", "part": 0, "row": 1, "side": true, "file": "side-lever-history.html",
       "title": "Where the lever machine came from",
       "goal": "Explain how a lever creates pressure.",
       "after": ["extraction"]
@@ -95,6 +95,7 @@ window.COURSE = {
 | `parts` | Titles are numbered ("Part 1: Fundamentals") unless they carry their own label, such as "Interlude: Inside the GPU". |
 | `order` | Main-line reading order, by module ID. Leave out side modules. |
 | `modules[].id` | Progress is saved under this. Keep it stable when renaming or reordering. |
+| `modules[].num` | The number shown to readers. Main-line modules count up in reading order, with letters for parallel branches (14a, 14b). Side modules count separately, S1, S2, S3, in the order they are listed. To add one in the middle, renumber the later ones here and run `sync`, which updates the page headings. Leave these numbers out of IDs, filenames and the text, where a side module is named by its subject. |
 | `modules[].part` | Position in `parts`, counting from 0. |
 | `modules[].row` | Lane on the course map, counting from 0 for the main line. |
 | `modules[].after` | The modules this one builds on. The map draws a line from each. |
@@ -133,7 +134,11 @@ Keep the lesson's text in the HTML, in reading order, so it still reads correctl
 <li><a href="https://example.com">Title</a> (Author, year). What it is good for.</li>
 </ul>
 <p class="search-terms">Search terms: <span>espresso brew ratio</span>, <span>extraction yield</span></p>
+
+<p class="credits">Written or edited by: Claude Opus 5.5</p>
 ```
+
+The credits line stays last in `<main>`; `reader/course.js` moves it below the navigation it adds.
 
 **Equations.** Use MathML, which browsers draw without a library: `<math display="block">` for an equation on its own line. Short inline expressions are easier to read and write as plain text with `<var>`, `<sub>` and `<sup>`. `sync` adds a math font of about 540 KB to courses that contain MathML, so run it after adding the first equation.
 

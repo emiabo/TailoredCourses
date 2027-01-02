@@ -119,7 +119,7 @@ window.COURSE = {
       ]
     },
     {
-      "num": "3🩸",
+      "num": "S1",
       "id": "blood",
       "title": "Blood",
       "goal": "Evaluate Blood’s tradeoffs for agents.",
@@ -183,7 +183,7 @@ window.COURSE = {
       ]
     },
     {
-      "num": "5🪇",
+      "num": "S2",
       "id": "rattle",
       "title": "Rattle",
       "goal": "Trace a guarantee from specification to machine instructions.",
@@ -226,7 +226,7 @@ window.COURSE = {
       ]
     },
     {
-      "num": "6🧮",
+      "num": "S3",
       "id": "riemann",
       "title": "The Riemann hypothesis",
       "goal": "Explain the problem, the reported advance and the role of machine checking.",
