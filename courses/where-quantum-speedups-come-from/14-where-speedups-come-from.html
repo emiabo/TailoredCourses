@@ -68,7 +68,7 @@
 <p>In practice, a quadratic speedup is smaller than it sounds:</p>
 
 <ul>
-<li><strong>Each step is slow.</strong> A Grover iteration has to run on an error-corrected machine (Side module S1). There each logical operation is built from many physical ones, so it takes far longer than a classical CPU instruction, which runs in under a nanosecond. In a 2021 analysis, Babbush and colleagues concluded that quadratic speedups won’t give a runtime advantage on early error-corrected machines unless error correction improves significantly. They also found that algorithms with a fourth-power speedup look much more practical.</li>
+<li><strong>Each step is slow.</strong> A Grover iteration has to run on an error-corrected machine (see the side module on noise and error correction). There each logical operation is built from many physical ones, so it takes far longer than a classical CPU instruction, which runs in under a nanosecond. In a 2021 analysis, Babbush and colleagues concluded that quadratic speedups won’t give a runtime advantage on early error-corrected machines unless error correction improves significantly. They also found that algorithms with a fourth-power speedup look much more practical.</li>
 <li><strong>It doesn’t parallelize well.</strong> Grover iterations must run one after another. Splitting a search across <em>k</em> quantum machines gives each a list of <em>N</em>/<em>k</em> items and a running time of √(<em>N</em>/<em>k</em>), so <em>k</em> machines only make it √<em>k</em> times faster. Splitting a search across <em>k</em> classical machines makes it <em>k</em> times faster.</li>
 </ul>
 
@@ -136,7 +136,7 @@
 <li><strong>Compared with which classical method, and is it still the best?</strong> The 2019 claim estimated that a supercomputer would need 10,000 years. By 2021, a tensor-network method produced comparable samples in about 15 hours on a cluster of 512 GPUs. Classical methods often improve after a claim is published, so look for responses from classical-simulation researchers.</li>
 <li><strong>What kind of speedup is it, and is it proven?</strong> A constant factor (“13,000 times faster”) on one problem size says nothing about how the gap grows with size. A quadratic speedup may never win in practice (see above). Superpolynomial speedups are proven only for black-box problems, and only conjectured for real-world problems like factoring.</li>
 <li><strong>Is loading the input and reading the output included?</strong> If a quantum computer is said to process a large dataset quickly, ask how the data got in and what came out.</li>
-<li><strong>Physical or logical qubits, and what error rates?</strong> A qubit count says little about what a machine can do. Side module S1 explains why thousands of physical qubits may make only a few reliable logical ones.</li>
+<li><strong>Physical or logical qubits, and what error rates?</strong> A qubit count says little about what a machine can do. The side module on noise and error correction explains why thousands of physical qubits may make only a few reliable logical ones.</li>
 <li><strong>Was the instance actually hard?</strong> Several demonstrations of “quantum factoring” simplified the circuit using knowledge of the answer. In 2013, Smolin, Smith and Vargo showed that this kind of shortcut can “factor” any product of two primes with just two qubits. Their point was that the honest measure of a Shor demonstration is the size of the period found, not the size of the number.</li>
 <li><strong>Can the output be checked?</strong> Factors can be verified by multiplying them. Samples from a random circuit can’t be checked classically at scale, which is part of why those claims stay contested. Google’s October 2025 “Quantum Echoes” experiment was presented as a <em>verifiable</em> advantage: it measured a physical quantity that another quantum computer, or eventually nature itself, could check. Critics questioned whether better classical methods could close the gap.</li>
 </ol>
@@ -181,6 +181,7 @@
 </ul>
 <p class="search-terms">Search terms: <span>BQP vs NP</span>, <span>quantum advantage random circuit sampling classical simulation</span>, <span>dequantization quantum machine learning</span>, <span>quantum RAM data loading problem</span>, <span>BBBV lower bound Grover optimal</span></p>
 
+<p class="credits">Written or edited by: Claude Opus 5.5</p>
 </main>
 </body>
 </html>

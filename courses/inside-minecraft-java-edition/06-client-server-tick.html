@@ -374,13 +374,13 @@ void tick(BooleanSupplier hasTimeLeft) {
 
 <h2>Why the tick stays on one thread</h2>
 
-<p>A modern desktop CPU has 8 or more cores, and the <code>Server thread</code> uses one of them. Vanilla already moves a lot of work elsewhere. The client renders on its own thread, network traffic runs on separate I/O threads, worker threads generate, load, save and light chunks (module 9), and the client builds chunk meshes on workers too (side module S3). What stays on the <code>Server thread</code> is the list in <code>ServerLevel#tick</code> above: scheduled and random ticks, block events, spawning, entities and block entities.</p>
+<p>A modern desktop CPU has 8 or more cores, and the <code>Server thread</code> uses one of them. Vanilla already moves a lot of work elsewhere. The client renders on its own thread, network traffic runs on separate I/O threads, worker threads generate, load, save and light chunks (module 9), and the client builds chunk meshes on workers too (see the side module on voxel meshing). What stays on the <code>Server thread</code> is the list in <code>ServerLevel#tick</code> above: scheduled and random ticks, block events, spawning, entities and block entities.</p>
 
 <p>It isn't that nobody expected more cores. By 2009, CPU makers had already turned from faster single cores to more cores, and quad-core desktop chips were common. Minecraft began as one person's prototype, and a single loop running everything in a fixed order is the simplest design that works. That fixed order is also why the tick is so hard to split now:</p>
 
 <ul>
 <li><strong>Order is behavior.</strong> Redstone, pistons, hoppers and many farms depend on which block or entity updates first within a tick, and technical players build around that order. Run two parts of the tick at once and the order depends on which thread happens to finish first, so the same contraption can behave differently from one run to the next.</li>
-<li><strong>Anything can touch anything.</strong> During its tick, an entity can read and change blocks, other entities and block entities anywhere in the level, and a hopper can pull from a chest in a neighboring chunk. Running those in parallel safely means either locking shared data, which is slow and can deadlock, or knowing in advance what each piece touches. Entity-component-system engines get that knowledge by having each system declare what it reads and writes (side module S2). Minecraft's object model has no such declarations.</li>
+<li><strong>Anything can touch anything.</strong> During its tick, an entity can read and change blocks, other entities and block entities anywhere in the level, and a hopper can pull from a chest in a neighboring chunk. Running those in parallel safely means either locking shared data, which is slow and can deadlock, or knowing in advance what each piece touches. Entity-component-system engines get that knowledge by having each system declare what it reads and writes (see the side module on entity-component systems). Minecraft's object model has no such declarations.</li>
 <li><strong>Mods assume one thread.</strong> Hundreds of mods keep caches and lookup tables in ordinary collections that are safe only if a single thread uses them.</li>
 <li><strong>The serial part sets the limit.</strong> Amdahl's law says that if a fraction of the work has to stay serial, no number of cores can make the whole run faster than that fraction allows. If half a tick has to run in order, a perfect split of the other half at most doubles the speed.</li>
 </ul>
@@ -398,7 +398,7 @@ void tick(BooleanSupplier hasTimeLeft) {
 </tbody>
 </table>
 
-<p>For a player, the most effective control over tick load is the <strong>simulation distance</strong> setting, which sets how far from you chunks are ticked at all. For how much of Minecraft's speed comes down to Java, engine design or hardware, see side module S4.</p>
+<p>For a player, the most effective control over tick load is the <strong>simulation distance</strong> setting, which sets how far from you chunks are ticked at all. For how much of Minecraft's speed comes down to Java, engine design or hardware, see the side module on Java performance.</p>
 
 <h2>Check your understanding</h2>
 <ol class="questions">
@@ -427,6 +427,7 @@ void tick(BooleanSupplier hasTimeLeft) {
 </ul>
 <p class="search-terms">Search terms: <span>MinecraftServer tickServer nextTickTimeNanos</span>, <span>ServerLevel tick hasTimeLeft</span>, <span>Minecraft DeltaTracker getGameTimeDeltaPartialTick</span>, <span>Minecraft F3+F6 debug profiles</span>, <span>Amdahl's law</span>, <span>Folia regionised multithreading</span></p>
 
+<p class="credits">Written or edited by: Claude Opus 5.5</p>
 </main>
 </body>
 </html>

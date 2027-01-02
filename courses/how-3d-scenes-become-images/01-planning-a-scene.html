@@ -112,7 +112,7 @@
 
 <p>The order is a guide. In practice you loop back: a light reveals that an edge is too sharp, so you return to modeling, or the camera shows that an object nobody can see needs no texture at all.</p>
 
-<p>Three workspaces are not steps in that list. <strong>Sculpting</strong> pushes and pulls a dense mesh like clay, for organic shapes. <strong>Geometry Nodes</strong> builds shapes from rules connected as a graph, for things like scattering pebbles or generating many variations (Side module S4). <strong>Scripting</strong> runs Python against the scene, which this course uses now and then to check numbers. The <strong>Animation</strong> workspace belongs to Module 12, which changes the scene over time.</p>
+<p>Three workspaces are not steps in that list. <strong>Sculpting</strong> pushes and pulls a dense mesh like clay, for organic shapes. <strong>Geometry Nodes</strong> builds shapes from rules connected as a graph, for things like scattering pebbles or generating many variations (see the side module on node graphs). <strong>Scripting</strong> runs Python against the scene, which this course uses now and then to check numbers. The <strong>Animation</strong> workspace belongs to Module 12, which changes the scene over time.</p>
 
 <p>A game performs the same chain with a different split. Shapes, textures and materials are made in advance by artists. Placing objects, positioning the camera, lighting and rendering happen again for every frame, which is why those steps are where most graphics settings act (Part 2).</p>
 
@@ -120,7 +120,7 @@
 
 <p>A <strong>blockout</strong> is a first version of the scene made only of simple solids: cylinders, boxes and flat planes, all one dull material. It is quick, and it settles the things that are expensive to change later: sizes, positions and the composition seen by the camera. If the tumbler looks too large against the notepad, you find out before spending an evening on its handle.</p>
 
-<p><strong>Real-world scale</strong> means building each object at its true size. Blender’s default unit is the meter, so a 214 mm tumbler is 0.214 units tall. This is worth doing from the start. Light weakens with distance (Module 7), shadow softness depends on the sizes of lights and objects (Module 9), and camera blur depends on distance in meters (Side module S2). A scene built at ten times the size can be made to look right only by compensating in each of those places.</p>
+<p><strong>Real-world scale</strong> means building each object at its true size. Blender’s default unit is the meter, so a 214 mm tumbler is 0.214 units tall. This is worth doing from the start. Light weakens with distance (Module 7), shadow softness depends on the sizes of lights and objects (Module 9), and camera blur depends on distance in meters (see the side module on lenses). A scene built at ten times the size can be made to look right only by compensating in each of those places.</p>
 
 <p>The three primitives you need are under Add › Mesh in the 3D Viewport: Plane, Cube and Cylinder. A new cube is 2 m across, so shrink it by typing its true size into the Dimensions fields in the sidebar (press N, Item tab). Afterwards choose Object › Apply › Scale (Ctrl+A). That rewrites the mesh so its stored size is the real one and its scale reads 1 again, which prevents odd results when you add rounded edges later (Module 2 explains what scale does). A primitive’s reference point starts at its center, so an object 0.020 m tall resting on a desk at height 0 has a Z location of 0.010.</p>
 

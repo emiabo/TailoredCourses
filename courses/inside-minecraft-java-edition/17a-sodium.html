@@ -44,7 +44,7 @@
 <p>Rather than issuing separate buffer binds and draw calls for every individual chunk section, <code>RenderRegionManager</code> (under <code>net.caffeinemc.mods.sodium.client.render.chunk.region</code>) groups nearby sections into <strong>render regions</strong> backed by shared GPU buffers. <code>DefaultChunkRenderer</code> and <code>ShaderChunkRenderer</code> then draw visible sections in batches, cutting driver overhead per frame. Because macOS caps OpenGL at 4.1 (and Apple has deprecated it), Sodium targets widely supported OpenGL features rather than assuming newer desktop extensions are always present.</p>
 
 <h3>Occlusion culling</h3>
-<p><code>OcclusionCuller</code> performs breadth-first graph traversal from the camera's section outward to discard chunk sections hidden behind solid terrain before issuing draw calls, implementing the same family of cave/visibility culling ideas discussed in side module S3.</p>
+<p><code>OcclusionCuller</code> performs breadth-first graph traversal from the camera's section outward to discard chunk sections hidden behind solid terrain before issuing draw calls, implementing the same family of cave/visibility culling ideas discussed in the side module on voxel meshing.</p>
 
 <h3>Translucency sorting</h3>
 <p>Early versions of Sodium skipped complex translucent sorting for raw speed, which caused water, stained glass, and tinted blocks to occasionally render out of order. Starting with <strong>Sodium 0.6</strong> (for Minecraft 1.21+), Sodium added indexed quad-based translucency sorting based on contributor douira's Master's thesis. It combines heuristics with:</p>
@@ -111,6 +111,7 @@
 </ul>
 <p class="search-terms">Search terms: <span>douira translucency sorting Minecraft thesis</span>, <span>Sodium CompactChunkVertex format</span>, <span>Sodium sodium-mixins.properties</span>, <span>Fabric Rendering API Indium Sodium 0.6</span>, <span>macOS OpenGL 4.1 cap Minecraft</span></p>
 
+<p class="credits">Written or edited by: Claude Opus 5.5</p>
 </main>
 </body>
 </html>

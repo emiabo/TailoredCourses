@@ -28,7 +28,7 @@
 
 <ol>
 <li><strong>Camera and partial-tick interpolation:</strong> Computes the camera position, angle, and projection matrix using the fractional progress between the last client tick and the next so motion looks smooth above 20 Hz.</li>
-<li><strong>Chunk updates and culling:</strong> Applies finished chunk mesh uploads from worker threads (respecting a per-frame budget so rebuilds do not completely stall the frame), then determines which 16×16×16 chunk sections are visible using frustum culling and cave/occlusion culling (covered in Side Module S3).</li>
+<li><strong>Chunk updates and culling:</strong> Applies finished chunk mesh uploads from worker threads (respecting a per-frame budget so rebuilds do not completely stall the frame), then determines which 16×16×16 chunk sections are visible using frustum culling and cave/occlusion culling (covered in the side module on voxel meshing).</li>
 <li><strong>Terrain passes:</strong> Draws visible opaque chunk sections first (solid and cutout layers), letting the GPU's depth buffer reject distant hidden surfaces early.</li>
 <li><strong>Entities and block entities:</strong> Loops over visible entities (<code>EntityRenderDispatcher</code>) and block entities with custom renderers (<code>BlockEntityRenderDispatcher</code>) and submits their geometry dynamically.</li>
 <li><strong>Translucent terrain and particles:</strong> Draws see-through terrain (water, stained glass, ice) and particles, which must blend with whatever sits behind them rather than simply overwriting it.</li>
@@ -57,7 +57,7 @@
 
 <h2>Chunk meshing and render layers</h2>
 
-<p>Terrain blocks rarely move, so re-evaluating every block in your view distance every frame would be absurdly slow. Instead, the client groups blocks into 16×16×16 <strong>render sections</strong> and compiles each section into static GPU vertex buffers (a <strong>mesh</strong>) on background worker threads managed by <code>SectionRenderDispatcher</code>. Side Module S3 walks through the meshing algorithms themselves.</p>
+<p>Terrain blocks rarely move, so re-evaluating every block in your view distance every frame would be absurdly slow. Instead, the client groups blocks into 16×16×16 <strong>render sections</strong> and compiles each section into static GPU vertex buffers (a <strong>mesh</strong>) on background worker threads managed by <code>SectionRenderDispatcher</code>. The side module on voxel meshing walks through the meshing algorithms themselves.</p>
 
 <p>Whenever a block changes, a piston fires, or lighting updates inside a section, that section is marked dirty and queued for rebuild. If the change sits on the section boundary, neighboring sections get marked dirty too so exposed faces and neighbor lighting stay consistent. Massive rapid edits—exploding TNT, filling areas with WorldEdit, or fast flickering redstone lamps—flood the rebuild queue and cause frame hitches when finished meshes upload to the GPU.</p>
 
@@ -102,7 +102,7 @@
 
 <p>Full <strong>shader packs</strong> (dynamic shadows, volumetric fog, water reflections, bloom) are <em>not</em> a built-in Java Edition feature; they are added by a mod such as <strong>Iris</strong> (bundled in Fabulously Optimized 15.0.0 alongside Sodium). Shader packs multiply GPU fragment work—especially shadow maps, which effectively re-render the world from the sun's perspective every frame—making them the single fastest way to turn a CPU-bound machine into a GPU-bound one.</p>
 
-<p>Three optional modules go further: <a href="s6-shader-pack-anatomy.html">how a shader pack is put together</a>, <a href="s7-shader-packs-compared.html">how three packs differ</a>, and <a href="s8-write-a-shader-pack.html">writing a small one yourself</a>.</p>
+<p>Three optional modules go further: <a href="side-shader-pack-anatomy.html">how a shader pack is put together</a>, <a href="side-shader-packs-compared.html">how three packs differ</a>, and <a href="side-write-a-shader-pack.html">writing a small one yourself</a>.</p>
 
 <h2>Where FPS goes, and reading F3</h2>
 
@@ -141,6 +141,7 @@
 </ul>
 <p class="search-terms">Search terms: <span>Another step towards Vibrant Visuals for Java Edition</span>, <span>Minecraft 26.3 Order-Independent Transparency</span>, <span>Minecraft Blaze3D Vulkan MoltenVK</span>, <span>Minecraft ChunkSectionLayer cutout_mipped</span>, <span>NeoForge primer 26.3</span></p>
 
+<p class="credits">Written or edited by: Claude Opus 5.5</p>
 </main>
 </body>
 </html>

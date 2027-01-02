@@ -16,7 +16,7 @@
 <body data-module="node-graphs">
 <nav class="course-map" aria-label="Course"></nav>
 <main class="module">
-<h1><span class="num">S4</span> Node graphs</h1>
+<h1><span class="num">8🔗</span> Node graphs</h1>
 
 <p>Several modules have already had you wire nodes together: the procedural paint and wood in Module 6, the Principled BSDF in Module 8. This module reads a node graph as what it is, a program drawn as boxes and wires. The same way of working runs through Blender’s geometry tools and compositor, and through the material editors of game engines, where artists build most materials this way instead of writing shader code.</p>
 
@@ -236,7 +236,7 @@
 
 <p>Those copies are <strong>instances</strong>: one mesh, plus a transform (Module 2) for each place it appears. A thousand pebbles scattered with <em>Distribute Points on Faces</em> and Instance on Points cost little more memory than one, and the renderer treats them as repeats. <em>Realize Instances</em> turns them into one ordinary mesh with every vertex stored separately, which you need before editing the copies individually and which gives up the saving. Games draw grass, rocks and crowds the same way, sending one mesh to the graphics card with a list of transforms.</p>
 
-<p>The renderer never sees the graph. What reaches EEVEE or Cycles is a mesh and some instances, as if you had modeled them by hand, just as a simulation (Side module S3) delivers positions and nothing else. Geometry Nodes can in fact run simulations, with a Simulation zone that carries its state from one frame to the next. An exporter writes that result only when told to apply modifiers, an option the glTF exporter leaves off by default.</p>
+<p>The renderer never sees the graph. What reaches EEVEE or Cycles is a mesh and some instances, as if you had modeled them by hand, just as a simulation (see the side module on physics) delivers positions and nothing else. Geometry Nodes can in fact run simulations, with a Simulation zone that carries its state from one frame to the next. An exporter writes that result only when told to apply modifiers, an option the glTF exporter leaves off by default.</p>
 
 <p>In the Geometry Nodes editor, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+click sends a node’s output to a <em>Viewer</em> node, which shows that geometry in the viewport and its values in the spreadsheet.</p>
 

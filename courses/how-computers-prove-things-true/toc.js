@@ -119,7 +119,7 @@ window.COURSE = {
       ]
     },
     {
-      "num": "S1",
+      "num": "3🩸",
       "id": "blood",
       "title": "Blood",
       "goal": "Evaluate Blood’s tradeoffs for agents.",
@@ -135,7 +135,7 @@ window.COURSE = {
       "part": 0,
       "row": 1,
       "side": true,
-      "file": "s1-blood.html",
+      "file": "side-blood.html",
       "after": [
         "rust"
       ]
@@ -183,7 +183,7 @@ window.COURSE = {
       ]
     },
     {
-      "num": "S2",
+      "num": "5🪇",
       "id": "rattle",
       "title": "Rattle",
       "goal": "Trace a guarantee from specification to machine instructions.",
@@ -199,7 +199,7 @@ window.COURSE = {
       "part": 1,
       "row": 1,
       "side": true,
-      "file": "s2-rattle.html",
+      "file": "side-rattle.html",
       "after": [
         "lean"
       ]
@@ -226,7 +226,7 @@ window.COURSE = {
       ]
     },
     {
-      "num": "S3",
+      "num": "6🧮",
       "id": "riemann",
       "title": "The Riemann hypothesis",
       "goal": "Explain the problem, the reported advance and the role of machine checking.",
@@ -242,7 +242,7 @@ window.COURSE = {
       "part": 2,
       "row": 1,
       "side": true,
-      "file": "s3-riemann.html",
+      "file": "side-riemann.html",
       "after": [
         "agents"
       ]

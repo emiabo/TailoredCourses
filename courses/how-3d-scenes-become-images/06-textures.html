@@ -33,7 +33,7 @@
 </tbody>
 </table>
 
-<p>The course’s desk uses procedural textures. The tumbler’s paint takes each point’s height and looks it up in a color ramp, pale at the top and deep pink lower down. The wood stretches a noise pattern much further along one axis than the others, which reads as grain. Side module S4 reads both node graphs step by step.</p>
+<p>The course’s desk uses procedural textures. The tumbler’s paint takes each point’s height and looks it up in a color ramp, pale at the top and deep pink lower down. The wood stretches a noise pattern much further along one axis than the others, which reads as grain. The side module on node graphs reads both step by step.</p>
 
 <p>A procedural texture has no pixels, so you can zoom in forever and it never turns blocky (though it has only as much detail as the formula produces). That independence disappears on export. A Blender node graph means nothing to a game engine or to most file formats, which expect images. So the procedural result is <strong>baked</strong>: evaluated once for every texel and saved as an image at a resolution you pick. Games also often prefer this because reading a stored value is predictable and cheap compared with a complicated formula.</p>
 

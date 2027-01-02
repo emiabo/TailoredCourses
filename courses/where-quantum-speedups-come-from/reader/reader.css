@@ -310,7 +310,7 @@ mtd { padding: .1em .45em; }
 .map li { margin: 0; }
 .map-node {
   display: grid;
-  grid-template-columns: var(--rail) 2.1em 1fr;
+  grid-template-columns: var(--rail) 2.6em 1fr;
   column-gap: .45rem;
   padding: .34em .6rem;
   border-radius: .45rem;
@@ -319,7 +319,7 @@ mtd { padding: .1em .45em; }
 }
 .map-node:hover { background: var(--surface); }
 .map-node[aria-current] { background: var(--accent-soft); font-weight: 600; }
-.map-node .num { color: var(--muted); font-variant-numeric: tabular-nums; }
+.map-node .num { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .map-node[aria-current] .num { color: var(--text); }
 .map-node .rail { position: relative; height: 1.38em; }
 .map-edges { position: absolute; z-index: 1; inset: 0; overflow: visible; pointer-events: none; }

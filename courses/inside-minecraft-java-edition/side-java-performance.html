@@ -16,7 +16,7 @@
 <body data-module="java-performance">
 <nav class="course-map" aria-label="Course"></nav>
 <main class="module">
-<h1><span class="num">S4</span> Is Java why Minecraft was slow?</h1>
+<h1><span class="num">11☕</span> Is Java why Minecraft was slow?</h1>
 
 <p>For years, the stock explanation for Minecraft's poor performance was "it's written in Java." The modules so far give you enough to test that claim: you know what the JVM and its garbage collector do (module 3), how the tick and the frame divide the work (module 6), and where a frame's time goes (module 11). This side module separates what the language costs from what the engine's design, the Java setups players ran, and the hardware of 2009–2012 cost. That separation is useful when you read a profile today, because it tells you which problems a mod can fix and which ones it can't.</p>
 
@@ -26,7 +26,7 @@
 
 <ul>
 <li><strong>The server tick</strong> runs entities, block entities, redstone, and chunk ticking on a single <code>Server thread</code> (module 6). Extra cores don't speed it up.</li>
-<li><strong>Chunk meshing</strong> happens on the CPU. Players can change any block, so the world's geometry can't be prepared ahead of time the way a level in most 3D games is. Every change means rebuilding the mesh of its 16×16×16 section (side module S3).</li>
+<li><strong>Chunk meshing</strong> happens on the CPU. Players can change any block, so the world's geometry can't be prepared ahead of time the way a level in most 3D games is. Every change means rebuilding the mesh of its 16×16×16 section (see the side module on voxel meshing).</li>
 <li><strong>Draw submission</strong> under OpenGL costs CPU time in the graphics driver for every draw call. At render distance 32 the game tracks tens of thousands of chunk sections.</li>
 </ul>
 
@@ -114,7 +114,7 @@
 
 <p>Bedrock Edition shows what rewriting in C++ buys. It grew from Pocket Edition, which was written in C++ for phones, and it runs better than Java Edition on low-end hardware. It also behaves differently in many small ways, from movement and redstone to which settings it offers, and it has its own performance problems and bugs. Its modding is mostly data-driven add-ons, because a compiled C++ binary is far harder to patch than Java bytecode.</p>
 
-<p>Rust comes up often in this debate. Rust is an imperative language with mutable state, but it enforces one rule at compile time: a piece of data can have one writer or many readers at a time, never both. That rule prevents data races and use-after-free bugs. It also makes Minecraft's style of design awkward, because entities, levels, and block entities all hold references to each other and change each other's state during a tick. Rust game engines such as Bevy use the entity-component-system design from side module S2 partly because it fits that rule: data lives in tables by component type, and systems declare which tables they read and write. Memory safety and safe parallelism don't make code fast by themselves. The layout and the algorithm do.</p>
+<p>Rust comes up often in this debate. Rust is an imperative language with mutable state, but it enforces one rule at compile time: a piece of data can have one writer or many readers at a time, never both. That rule prevents data races and use-after-free bugs. It also makes Minecraft's style of design awkward, because entities, levels, and block entities all hold references to each other and change each other's state during a tick. Rust game engines such as Bevy use the entity-component-system design from the side module on entity-component systems partly because it fits that rule: data lives in tables by component type, and systems declare which tables they read and write. Memory safety and safe parallelism don't make code fast by themselves. The layout and the algorithm do.</p>
 
 <h2>What Java gave Minecraft</h2>
 
@@ -168,6 +168,7 @@
 </ul>
 <p class="search-terms">Search terms: <span>Minecraft 1.8 BlockPos allocation</span>, <span>Java escape analysis scalar replacement</span>, <span>Java value classes heap flattening</span>, <span>JEP 519 compact object headers</span>, <span>data-oriented design cache misses</span>, <span>CPU bound vs GPU bound test</span>, <span>Rust borrow checker game development ECS</span>, <span>OptiFine alternatives Sodium Lithium FerriteCore</span></p>
 
+<p class="credits">Written or edited by: Claude Opus 5.5</p>
 </main>
 </body>
 </html>

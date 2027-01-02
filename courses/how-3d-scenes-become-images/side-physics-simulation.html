@@ -16,7 +16,7 @@
 <body data-module="physics">
 <nav class="course-map" aria-label="Course"></nav>
 <main class="module">
-<h1><span class="num">S3</span> Physics simulation</h1>
+<h1><span class="num">12🏀</span> Physics simulation</h1>
 
 <p>This is a short introduction, enough to tell simulation apart from rendering and to know where to begin. Simulation is a large subject of its own.</p>
 
@@ -67,7 +67,7 @@ for hz in (10, 60, 240, 10000):
 
 <p>This update order, velocity first and then position using the new velocity, is called <strong>semi-implicit Euler</strong>. Swapping the two lines so that position uses the old velocity gives <strong>explicit Euler</strong>, which in springs and other oscillating systems tends to gain energy on its own until things fly apart. Semi-implicit Euler costs the same and behaves much better, so it is a common choice in game physics.</p>
 
-<p>Because the answer depends on the step size, a game that steps its physics by however long the last frame took can behave differently at 30 and 120 frames per second. The usual remedy is a fixed time step that runs as many times per rendered frame as needed. If you’ve played Minecraft, the <a href="../inside-minecraft-java-edition/s1-game-loops.html">game loops module</a> in the Minecraft course is an optional look at a real example.</p>
+<p>Because the answer depends on the step size, a game that steps its physics by however long the last frame took can behave differently at 30 and 120 frames per second. The usual remedy is a fixed time step that runs as many times per rendered frame as needed. If you’ve played Minecraft, the <a href="../inside-minecraft-java-edition/side-game-loops.html">game loops module</a> in the Minecraft course is an optional look at a real example.</p>
 
 <h2>Where to learn more</h2>
 

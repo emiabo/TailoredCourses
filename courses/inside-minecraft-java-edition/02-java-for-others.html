@@ -155,7 +155,7 @@ List&lt;Entity&gt; alive2 = entities.stream()
 <pre><code>public record ChunkKey(int x, int z) {}
 ChunkKey k = new ChunkKey(3, -1);
 int cx = k.x(); // not k.getX()</code></pre>
-Minecraft uses records extensively for packet payloads, registry keys, and codec-backed data objects. A record is still an ordinary heap object with its own identity, so <code>new ChunkKey(3, -1) == new ChunkKey(3, -1)</code> is <code>false</code>. Side module S4 covers why that costs performance and what Java's planned value classes change.</li>
+Minecraft uses records extensively for packet payloads, registry keys, and codec-backed data objects. A record is still an ordinary heap object with its own identity, so <code>new ChunkKey(3, -1) == new ChunkKey(3, -1)</code> is <code>false</code>. The side module on Java performance covers why that costs performance and what Java's planned value classes change.</li>
 <li><strong>Enums</strong> define a fixed set of named constants, and unlike TypeScript string unions they are real classes that can have fields and methods. Examples: <code>Direction.NORTH</code>, <code>InteractionHand.MAIN_HAND</code>.</li>
 <li><strong><code>switch</code> expressions</strong> (Java 14+) return a value using <code>-&gt;</code> arrows with no fall-through bugs and compiler-checked exhaustiveness over enums and sealed types:
 <pre><code>int yOffset = switch (dir) {
@@ -243,6 +243,7 @@ public class StairBlockMixin {
 </ul>
 <p class="search-terms">Search terms: <span>java records vs classes</span>, <span>java boxing unboxing NullPointerException</span>, <span>java lambda stack trace synthetic method</span>, <span>java functional interface method reference</span></p>
 
+<p class="credits">Written or edited by: Claude Opus 5.5</p>
 </main>
 </body>
 </html>
