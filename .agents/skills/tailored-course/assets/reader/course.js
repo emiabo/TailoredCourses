@@ -275,6 +275,8 @@
     if (prev) pager.append(el("a", { className: "prev", href: prev.file }, el("small", { textContent: "Previous" }), label(prev)));
     if (next) pager.append(el("a", { className: "next", href: next.file }, el("small", { textContent: nextWord }), label(next)));
     main.append(pager);
+    const credits = main.querySelector(":scope > .credits");
+    if (credits) main.append(credits);
   }
 
   contents();

@@ -207,6 +207,7 @@ figure { margin: 1.5em 0; }
 figcaption, .search-terms { font-size: .85em; }
 aside.note, figure.widget { padding: .1em 1em; border: 1px solid #999; }
 .search-terms span + span::before { content: "· "; }
+.credits { margin-top: 2em; font-size: .7em; color: #666; }
 """
 
 
